@@ -1819,36 +1819,59 @@ function SystemMaintenance() {
               <Download className="h-4 w-4 text-violet-400" /> Share with Cursor / External Tools
             </h3>
             <p className="text-xs text-gray-400 mb-3">
-              Download all books and drafts as a single JSON file. Share this file with Cursor or any other tool that needs a snapshot of the library.
-              <span className="block mt-1 text-gray-500">✓ Same database confirmed for dev &amp; production — no sync needed between Replit environments.</span>
+              Downloads a ZIP with the library JSON plus real cover image files (PNG/JPG) in a{" "}
+              <code className="text-violet-300">covers/</code> folder — upload the whole ZIP to Replit or Cursor.
             </p>
             <Button
               size="sm"
               onClick={async () => {
                 setSyncing("download-cursor");
+                toast({
+                  title: "Building export…",
+                  description: "Gathering JSON + cover images — can take 1–3 minutes on production.",
+                });
                 try {
                   const adminToken = localStorage.getItem("ebgz_admin_token") || "";
+                  const timeoutMs = 600_000;
+                  const controller = new AbortController();
+                  const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
                   const res = await fetch("/api/admin/download-books-json", {
                     headers: { "x-admin-token": adminToken },
+                    signal: controller.signal,
                   });
+                  window.clearTimeout(timeoutId);
                   if (!res.ok) {
-                    const err = await res.json().catch(() => ({ error: "Download failed" }));
-                    toast({ title: "Download Failed", description: err.error, variant: "destructive" });
+                    const text = await res.text();
+                    let message = `HTTP ${res.status}`;
+                    try {
+                      const err = JSON.parse(text);
+                      message = err.error || message;
+                    } catch {
+                      if (text) message = text.slice(0, 200);
+                    }
+                    toast({ title: "Download Failed", description: message, variant: "destructive" });
                     return;
                   }
                   const blob = await res.blob();
                   const disposition = res.headers.get("Content-Disposition") || "";
                   const nameMatch = disposition.match(/filename="([^"]+)"/);
-                  const filename = nameMatch?.[1] || `ebookgamez-books-${new Date().toISOString().slice(0, 10)}.json`;
+                  const filename = nameMatch?.[1] || `ebookgamez-books-${new Date().toISOString().slice(0, 10)}.zip`;
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement("a");
                   a.href = url;
                   a.download = filename;
                   a.click();
                   URL.revokeObjectURL(url);
-                  toast({ title: "Download Ready", description: `Saved as ${filename}` });
+                  toast({
+                    title: "Export Ready",
+                    description: `${filename} — JSON + covers/*.jpg/png inside`,
+                  });
                 } catch (err: any) {
-                  toast({ title: "Error", description: err.message, variant: "destructive" });
+                  const message =
+                    err?.name === "AbortError"
+                      ? "Export timed out after 10 minutes — try the Replit shell script instead."
+                      : err?.message || "Download failed";
+                  toast({ title: "Error", description: message, variant: "destructive" });
                 } finally {
                   setSyncing(null);
                 }
@@ -1857,9 +1880,17 @@ function SystemMaintenance() {
               className="bg-violet-600 hover:bg-violet-500 text-white"
               data-testid="button-download-cursor-json"
             >
-              {syncing === "download-cursor" ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Download className="h-4 w-4 mr-1" />}
-              Download Books JSON
+              {syncing === "download-cursor" ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-1" />
+              ) : (
+                <Download className="h-4 w-4 mr-1" />
+              )}
+              Download Books JSON + Cover Images (ZIP)
             </Button>
+            <p className="text-xs text-gray-500 mt-2">
+              JSON-only (no images): add{" "}
+              <code className="text-gray-400">?metadataOnly=1</code> to the API URL if a tool needs metadata without files.
+            </p>
 
             <Button
               size="sm"

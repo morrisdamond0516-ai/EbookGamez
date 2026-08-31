@@ -9320,12 +9320,44 @@ Respond in JSON format only:
     }
   });
 
-  // Download all books + drafts as a single JSON file — for sharing with Cursor or other environments
+  // Download books + drafts as ZIP: JSON metadata + cover images (covers/*)
+  app.get("/api/admin/download-books-pack", async (req, res) => {
+    if (!isAdminAuthenticated(req)) {
+      return res.status(401).json({ error: "Admin authentication required" });
+    }
+    if (typeof req.setTimeout === "function") {
+      req.setTimeout(600_000);
+    }
+    try {
+      const { pipeBooksExportZip } = await import("./bookExportPack");
+      await pipeBooksExportZip(res);
+    } catch (error: any) {
+      console.error("[Download Books Pack] Error:", error);
+      if (!res.headersSent) {
+        res.status(500).json({ error: error?.message || "Failed to generate export pack" });
+      }
+    }
+  });
+
+  // Library export — default ZIP (JSON + PNG/JPG in covers/); ?metadataOnly=1 for JSON without images
   app.get("/api/admin/download-books-json", async (req, res) => {
     if (!isAdminAuthenticated(req)) {
       return res.status(401).json({ error: "Admin authentication required" });
     }
+    if (typeof req.setTimeout === "function") {
+      req.setTimeout(600_000);
+    }
+    const metadataOnly =
+      req.query.metadataOnly === "1" ||
+      req.query.metadataOnly === "true" ||
+      req.query.metadataOnly === "yes";
     try {
+      if (!metadataOnly) {
+        const { pipeBooksExportZip } = await import("./bookExportPack");
+        await pipeBooksExportZip(res);
+        return;
+      }
+
       const [allBooks, allDrafts] = await Promise.all([
         db.select().from(books).orderBy(books.id),
         db.select({
@@ -9350,6 +9382,7 @@ Respond in JSON format only:
         totalDrafts: allDrafts.length,
         books: allBooks,
         drafts: allDrafts,
+        note: "Metadata only — no cover image files. Omit ?metadataOnly=1 for ZIP with PNG/JPG covers.",
       };
 
       const filename = `ebookgamez-books-${new Date().toISOString().slice(0, 10)}.json`;
@@ -9358,7 +9391,9 @@ Respond in JSON format only:
       res.send(JSON.stringify(payload, null, 2));
     } catch (error: any) {
       console.error("[Download JSON] Error:", error);
-      res.status(500).json({ error: "Failed to generate export" });
+      if (!res.headersSent) {
+        res.status(500).json({ error: error?.message || "Failed to generate export" });
+      }
     }
   });
 
