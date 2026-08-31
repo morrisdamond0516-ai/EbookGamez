@@ -1819,61 +1819,63 @@ function SystemMaintenance() {
               <Download className="h-4 w-4 text-violet-400" /> Share with Cursor / External Tools
             </h3>
             <p className="text-xs text-gray-400 mb-3">
-              Downloads a ZIP with the library JSON plus real cover image files (PNG/JPG) in a{" "}
-              <code className="text-violet-300">covers/</code> folder — upload the whole ZIP to Replit or Cursor.
+              Exports library JSON plus real cover images (PNG/JPG) in a{" "}
+              <code className="text-violet-300">covers/</code> folder. The full ZIP is ~2&nbsp;GB — in Cursor it
+              saves to <code className="text-violet-300">tmp/exports/</code> (browser download cannot hold that much
+              in memory).
             </p>
             <Button
               size="sm"
               onClick={async () => {
                 setSyncing("download-cursor");
+                const adminToken = localStorage.getItem("ebgz_admin_token") || "";
+                const isLocalDev =
+                  window.location.hostname === "localhost" ||
+                  window.location.hostname === "127.0.0.1";
                 toast({
                   title: "Building export…",
-                  description: "Gathering JSON + cover images — can take 1–3 minutes on production.",
+                  description: isLocalDev
+                    ? "Writing ZIP to tmp/exports/ — usually 1–3 minutes."
+                    : "Streaming ZIP to your Downloads folder — usually 1–3 minutes.",
                 });
                 try {
-                  const adminToken = localStorage.getItem("ebgz_admin_token") || "";
-                  const timeoutMs = 600_000;
-                  const controller = new AbortController();
-                  const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
-                  const res = await fetch("/api/admin/download-books-json", {
-                    headers: { "x-admin-token": adminToken },
-                    signal: controller.signal,
-                  });
-                  window.clearTimeout(timeoutId);
-                  if (!res.ok) {
-                    const text = await res.text();
-                    let message = `HTTP ${res.status}`;
-                    try {
-                      const err = JSON.parse(text);
-                      message = err.error || message;
-                    } catch {
-                      if (text) message = text.slice(0, 200);
+                  if (isLocalDev) {
+                    const res = await fetch("/api/admin/export-books-pack-to-disk", {
+                      method: "POST",
+                      headers: { "x-admin-token": adminToken },
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                      toast({
+                        title: "Export Failed",
+                        description: data.error || `HTTP ${res.status}`,
+                        variant: "destructive",
+                      });
+                      return;
                     }
-                    toast({ title: "Download Failed", description: message, variant: "destructive" });
+                    toast({
+                      title: "Export saved to project",
+                      description: `${data.path} (${data.sizeMb} MB, ${data.coverFiles} covers)`,
+                    });
                     return;
                   }
-                  const blob = await res.blob();
-                  const disposition = res.headers.get("Content-Disposition") || "";
-                  const nameMatch = disposition.match(/filename="([^"]+)"/);
-                  const filename = nameMatch?.[1] || `ebookgamez-books-${new Date().toISOString().slice(0, 10)}.zip`;
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement("a");
-                  a.href = url;
-                  a.download = filename;
-                  a.click();
-                  URL.revokeObjectURL(url);
-                  toast({
-                    title: "Export Ready",
-                    description: `${filename} — JSON + covers/*.jpg/png inside`,
-                  });
+                  // Production: stream directly — fetch+blob OOMs on ~2GB ZIP
+                  const url = `/api/admin/download-books-json?adminToken=${encodeURIComponent(adminToken)}`;
+                  window.location.assign(url);
+                  window.setTimeout(() => {
+                    toast({
+                      title: "Download started",
+                      description: "Check your Downloads folder for ebookgamez-books-*.zip",
+                    });
+                  }, 3000);
                 } catch (err: any) {
-                  const message =
-                    err?.name === "AbortError"
-                      ? "Export timed out after 10 minutes — try the Replit shell script instead."
-                      : err?.message || "Download failed";
-                  toast({ title: "Error", description: message, variant: "destructive" });
+                  toast({
+                    title: "Error",
+                    description: err?.message || "Export failed",
+                    variant: "destructive",
+                  });
                 } finally {
-                  setSyncing(null);
+                  window.setTimeout(() => setSyncing(null), 2000);
                 }
               }}
               disabled={syncing !== null}
@@ -1885,11 +1887,12 @@ function SystemMaintenance() {
               ) : (
                 <Download className="h-4 w-4 mr-1" />
               )}
-              Download Books JSON + Cover Images (ZIP)
+              Export Books JSON + Covers (ZIP)
             </Button>
             <p className="text-xs text-gray-500 mt-2">
-              JSON-only (no images): add{" "}
-              <code className="text-gray-400">?metadataOnly=1</code> to the API URL if a tool needs metadata without files.
+              Cursor: file lands in <code className="text-gray-400">tmp/exports/</code>. Replit: use this button or{" "}
+              <code className="text-gray-400">npx tsx script/export-books-pack.ts</code>. JSON-only:{" "}
+              <code className="text-gray-400">?metadataOnly=1</code>.
             </p>
 
             <Button

@@ -111,6 +111,14 @@ function isAdminAuthenticated(req: any): boolean {
   return !!token && adminSessions.has(token);
 }
 
+/** Large file downloads: accept token in query string so the browser can stream without fetch+blob. */
+function isAdminDownloadAuthenticated(req: any): boolean {
+  const token =
+    (req.headers["x-admin-token"] as string) ||
+    (req.query.adminToken as string);
+  return !!token && adminSessions.has(token);
+}
+
 /** Cursor → Replit sync scripts may send ADMIN_PASSWORD directly (no session token). */
 function isAdminSyncAuthenticated(req: any): boolean {
   if (isAdminAuthenticated(req)) return true;
@@ -9322,7 +9330,7 @@ Respond in JSON format only:
 
   // Download books + drafts as ZIP: JSON metadata + cover images (covers/*)
   app.get("/api/admin/download-books-pack", async (req, res) => {
-    if (!isAdminAuthenticated(req)) {
+    if (!isAdminDownloadAuthenticated(req)) {
       return res.status(401).json({ error: "Admin authentication required" });
     }
     if (typeof req.setTimeout === "function") {
@@ -9339,9 +9347,41 @@ Respond in JSON format only:
     }
   });
 
+  // Cursor/local dev: write ZIP to project folder (~2GB — too large for fetch+blob in browser)
+  app.post("/api/admin/export-books-pack-to-disk", async (req, res) => {
+    if (!isAdminAuthenticated(req)) {
+      return res.status(401).json({ error: "Admin authentication required" });
+    }
+    if (typeof req.setTimeout === "function") {
+      req.setTimeout(600_000);
+    }
+    try {
+      const { writeBooksExportZip } = await import("./bookExportPack");
+      const label = new Date().toISOString().slice(0, 10);
+      const outDir = path.join(process.cwd(), "tmp", "exports");
+      fs.mkdirSync(outDir, { recursive: true });
+      const outPath = path.join(outDir, `ebookgamez-books-${label}.zip`);
+      console.log("[Export to disk] Writing", outPath);
+      const payload = await writeBooksExportZip(outPath);
+      const sizeMb = Math.round((fs.statSync(outPath).size / (1024 * 1024)) * 10) / 10;
+      res.json({
+        ok: true,
+        path: outPath,
+        sizeMb,
+        books: payload.totalBooks,
+        drafts: payload.totalDrafts,
+        coverFiles: payload.uniqueCoverFiles,
+        coversMissing: payload.coversMissing,
+      });
+    } catch (error: any) {
+      console.error("[Export to disk] Error:", error);
+      res.status(500).json({ error: error?.message || "Failed to write export ZIP" });
+    }
+  });
+
   // Library export — default ZIP (JSON + PNG/JPG in covers/); ?metadataOnly=1 for JSON without images
   app.get("/api/admin/download-books-json", async (req, res) => {
-    if (!isAdminAuthenticated(req)) {
+    if (!isAdminDownloadAuthenticated(req)) {
       return res.status(401).json({ error: "Admin authentication required" });
     }
     if (typeof req.setTimeout === "function") {
