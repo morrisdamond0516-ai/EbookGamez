@@ -87,6 +87,10 @@ function AdminDashboardMain() {
   useEffect(() => {
     async function verifyAndRefreshSession() {
       const token = localStorage.getItem("ebgz_admin_token") || "";
+      if (!token) {
+        setSessionVerified(false);
+        return;
+      }
       const verifyRes = await fetch("/api/admin/verify", {
         headers: { "x-admin-token": token },
       });
@@ -95,7 +99,8 @@ function AdminDashboardMain() {
         setSessionVerified(true);
         return;
       }
-      setSessionVerified(true);
+      localStorage.removeItem("ebgz_admin_token");
+      setSessionVerified(false);
     }
     verifyAndRefreshSession();
   }, []);
@@ -1840,15 +1845,33 @@ function SystemMaintenance() {
                 });
                 try {
                   if (isLocalDev) {
+                    const verifyRes = await fetch("/api/admin/verify", {
+                      headers: { "x-admin-token": adminToken },
+                    });
+                    const verifyData = await verifyRes.json().catch(() => ({}));
+                    if (!verifyData.authenticated) {
+                      localStorage.removeItem("ebgz_admin_token");
+                      toast({
+                        title: "Admin session expired",
+                        description:
+                          "After a server restart you must log in again: triple-click the site logo → Admin Login → enter password → retry export.",
+                        variant: "destructive",
+                      });
+                      return;
+                    }
                     const res = await fetch("/api/admin/export-books-pack-to-disk", {
                       method: "POST",
                       headers: { "x-admin-token": adminToken },
                     });
                     const data = await res.json().catch(() => ({}));
                     if (!res.ok) {
+                      const message =
+                        res.status === 401
+                          ? "Admin session expired — log in again (triple-click logo → Admin Login), then retry."
+                          : data.error || `HTTP ${res.status}`;
                       toast({
                         title: "Export Failed",
-                        description: data.error || `HTTP ${res.status}`,
+                        description: message,
                         variant: "destructive",
                       });
                       return;
