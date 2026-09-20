@@ -209,9 +209,20 @@ export function Navbar() {
                   </Button>
                 </SheetTrigger>
                 <SheetContent side="right" className="bg-background border-l border-white/10 w-[85vw] max-w-xs flex flex-col">
-                  {/* Brand header */}
+                  {/* Brand header — same stylish Playfair Z as desktop logo */}
                   <div className="text-center pt-2 pb-5 border-b border-white/10">
-                    <span className="font-display tracking-widest text-xl text-white">EBOOK<span className="text-primary">GAMEZ</span></span>
+                    <span className="font-display tracking-widest text-xl text-primary">
+                      EBOOKGAME
+                      <span
+                        className="italic text-white"
+                        style={{
+                          fontFamily: "'Playfair Display', serif",
+                          textShadow: "0 0 8px rgba(201, 169, 113, 0.5)",
+                        }}
+                      >
+                        Z
+                      </span>
+                    </span>
                   </div>
 
                   {/* Search */}
