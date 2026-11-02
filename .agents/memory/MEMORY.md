@@ -2,3 +2,4 @@
 - [Stripe SDK current_period fields](stripe-type-gaps.md) — missing from Response<Subscription> type; cast (updated as any) when reading these fields.
 - [Express wildcard params](express-wildcard-params.md) — (req.params as any)[0] required for numeric access on wildcard routes.
 - [async functions in blocks](ts1252-arrow-functions.md) — use const arrow functions instead of async function declarations inside route handler callbacks.
+- [Preview error attribution](preview-error-attribution.md) — anonymous embedded-preview errors need fresh-browser reproduction or a script location before blaming app source.
