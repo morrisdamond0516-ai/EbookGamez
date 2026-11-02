@@ -44,19 +44,6 @@ export async function setupVite(server: Server, app: Express) {
 
       // always reload the index.html file from disk incase it changes
       let template = await fs.promises.readFile(clientTemplate, "utf-8");
-      template = template.replace("<head>", `<head>
-        <script>
-          window.addEventListener("error", function (event) {
-            if (!event.message) return;
-            console.error("[PreviewErrorSource]", JSON.stringify({
-              message: event.message,
-              filename: event.filename,
-              line: event.lineno,
-              column: event.colno,
-              stack: event.error && event.error.stack
-            }));
-          }, true);
-        </script>`);
       template = template.replace(
         `src="/src/main.tsx"`,
         `src="/src/main.tsx?v=${nanoid()}"`,
