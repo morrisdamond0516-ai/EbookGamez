@@ -23,585 +23,711 @@ id = "JLjpNp0gwOP-eXGOYc5w2"
 uri = "file://attached_assets/ad_images/ad_homepage_hero.png"
 type = "image"
 title = "Homepage Hero - Ad Image"
+logical_id = "512b80ae-5148-4f6b-b107-b799ee10a3fe"
 
 [[outputs]]
 id = "dXhSU1ZP0e5k6_g4ifkSO"
 uri = "file://attached_assets/ad_images/ad_ebook_store.png"
 type = "image"
 title = "Ebook Store - Ad Image"
+logical_id = "a98dd8a9-c986-4651-9f4c-3bff8f36a574"
 
 [[outputs]]
 id = "wePtEMoIDXHjOeMtMJFQ5"
 uri = "file://attached_assets/ad_images/ad_play_games.png"
 type = "image"
 title = "Play Games - Ad Image"
+logical_id = "7ed13cb2-f3de-48ce-8d37-145ae150fc9f"
 
 [[outputs]]
 id = "rZ6b2SXnrJCGNy4dr9FNm"
 uri = "file://attached_assets/ad_images/ad_download_hub.png"
 type = "image"
 title = "Download Hub - Ad Image"
+logical_id = "4fa437aa-a7ff-4024-b82d-f46f89257d93"
 
 [[outputs]]
 id = "QFy9bWNNtdaPF55vUE0M7"
 uri = "file://attached_assets/ad_images/ad_gaming_guides.png"
 type = "image"
 title = "Gaming Guides - Ad Image"
+logical_id = "4545397e-b310-40aa-be53-19de981b42d9"
 
 [[outputs]]
 id = "9TQCY8xCjHn7yRd76bLcq"
 uri = "file://attached_assets/ad_images/ad_book_purchase.png"
 type = "image"
 title = "Book Purchase Screen - Ad Image"
+logical_id = "6b74ed6c-e02f-46bb-b2e9-cd1a061470ae"
 
 [[outputs]]
 id = "1pXh3-7UcZpGvlK00nJ-9"
 uri = "file://attached_assets/ad_images/ad_payment_checkout.png"
 type = "image"
 title = "Payment Checkout - Ad Image"
+logical_id = "00571204-f115-4741-b448-91cd5e266f1a"
 
 [[outputs]]
 id = "_TTlSkwB1zqFD0i9RT8ch"
 uri = "file://attached_assets/ad_images/ad_book_collection.png"
 type = "image"
 title = "Book Collection Showcase - Ad Image"
+logical_id = "3395ecba-3c1e-41e0-a70c-6a9091bedc34"
 
 [[outputs]]
 id = "xZxtMTvxXGmsk8CTNAj97"
 uri = "file://attached_assets/ad_images/ad_subscription_plans.png"
 type = "image"
 title = "Subscription Plans - Ad Image"
+logical_id = "690a9253-2f9c-4956-a026-c5d65ffa191e"
 
 [[outputs]]
 id = "9KdvDABWCHAulpaYYaf9R"
 uri = "file://attached_assets/ad_images/ad_reading_experience.png"
 type = "image"
 title = "Reading Experience - Ad Image"
+logical_id = "ee75786a-2d9f-45a7-a27b-d2113d75fd6b"
 
 [[outputs]]
 id = "lJ9GInPoFlnDZKgBAHjec"
 uri = "file://attached_assets/ad_images/website_screenshots/homepage.png"
 type = "image"
 title = "Homepage (viewport)"
+logical_id = "1b0208b7-f943-4ee1-9d1b-68a6a0ec407c"
 
 [[outputs]]
 id = "AvbRSI002xsUjWgiC3GzU"
 uri = "file://attached_assets/ad_images/website_screenshots/homepage_full.png"
 type = "image"
 title = "Homepage (full page)"
+logical_id = "916bfced-31de-4b24-bd79-da7390392f88"
 
 [[outputs]]
 id = "bWoBJ1irCslhftsU9sb9i"
 uri = "file://attached_assets/ad_images/website_screenshots/ebook_store.png"
 type = "image"
 title = "Ebook Store / Catalog (viewport)"
+logical_id = "f333135f-ca1f-459e-8734-18c13184a760"
 
 [[outputs]]
 id = "J-Scd9JGRpZ0w-7sBclDz"
 uri = "file://attached_assets/ad_images/website_screenshots/ebook_store_full.png"
 type = "image"
 title = "Ebook Store / Catalog (full page)"
+logical_id = "2d33c3a3-7e9d-4efa-aaaf-0314b9be51f9"
 
 [[outputs]]
 id = "bqv2gnYaq4B_8GFyVv1MV"
 uri = "file://attached_assets/ad_images/website_screenshots/book_purchase_page.png"
 type = "image"
 title = "Book Detail - Top (cover & description)"
+logical_id = "232a9c18-a79a-4eeb-ba4b-12ac8a7db416"
 
 [[outputs]]
 id = "eZStH02haoY60gX1Cmkwj"
 uri = "file://attached_assets/ad_images/website_screenshots/book_purchase_page_full.png"
 type = "image"
 title = "Book Detail (full page)"
+logical_id = "7778f8e4-9a2e-45b8-8956-db328287c0ed"
 
 [[outputs]]
 id = "KLbztAPz5v7OGer8xXyEg"
 uri = "file://attached_assets/ad_images/website_screenshots/book_purchase_pricing.png"
 type = "image"
 title = "Book Purchase - Pricing & Buy Buttons"
+logical_id = "f8c996ae-44bd-4994-8f5c-13cc1001f453"
 
 [[outputs]]
 id = "d2binvURhVkGq2BKVqtbZ"
 uri = "file://attached_assets/ad_images/website_screenshots/games_page.png"
 type = "image"
 title = "Play Games (viewport)"
+logical_id = "75dbe6ba-55dd-472e-8bc5-a9b778f07c76"
 
 [[outputs]]
 id = "78HR6tDmhemyeNB0DPaPC"
 uri = "file://attached_assets/ad_images/website_screenshots/games_page_full.png"
 type = "image"
 title = "Play Games (full page)"
+logical_id = "72a1514b-3d1d-4484-b996-98392bf0b16e"
 
 [[outputs]]
 id = "Al780mB4uxj48rngtO7AB"
 uri = "file://attached_assets/ad_images/website_screenshots/download_hub.png"
 type = "image"
 title = "Download Hub (viewport)"
+logical_id = "8b938acd-796c-4554-b47c-dba1ddd22cd2"
 
 [[outputs]]
 id = "I4TS1lXrgoreNBAiSJK_H"
 uri = "file://attached_assets/ad_images/website_screenshots/download_hub_full.png"
 type = "image"
 title = "Download Hub (full page)"
+logical_id = "99d8ba89-3ef8-4d4a-bcba-6501d5b3594e"
 
 [[outputs]]
 id = "AcrO9njodNoEvqyFiHpYv"
 uri = "file://attached_assets/ad_images/website_screenshots/gaming_guides.png"
 type = "image"
 title = "Gaming Guides (viewport)"
+logical_id = "d962074e-7471-4c08-8fb1-bbcf58354d12"
 
 [[outputs]]
 id = "IJ9STCYfjFWg0VNanlma_"
 uri = "file://attached_assets/ad_images/website_screenshots/gaming_guides_full.png"
 type = "image"
 title = "Gaming Guides (full page)"
+logical_id = "af7896ca-bf8a-4c43-b4ac-af0e2fe9865c"
 
 [[outputs]]
 id = "iDBgpVZ0YQEuFaJRTL2hc"
 uri = "file://attached_assets/ad_images/website_screenshots/subscription_plans.png"
 type = "image"
 title = "Reading Pass / Subscription Plans (viewport)"
+logical_id = "ce32d6e2-b867-439e-8ff4-2e1727d4953c"
 
 [[outputs]]
 id = "F2D4bm4eIbbNs_wykXb30"
 uri = "file://attached_assets/ad_images/website_screenshots/subscription_plans_full.png"
 type = "image"
 title = "Reading Pass / Subscription Plans (full page)"
+logical_id = "574d9b30-642d-47c1-8ff7-47b94d19205a"
 
 [[outputs]]
 id = "IQ_94qqWRAonZF9HFXqCJ"
 uri = "file://attached_assets/ad_images/website_screenshots/book_payment_options.png"
 type = "image"
 title = "Book Payment Options - All 3 Choices + Reading Pass"
+logical_id = "e587a04b-0a04-401f-928b-e47a1e8ebd67"
 
 [[outputs]]
 id = "aCOmtI8E-Fkqjup4tkCzY"
 uri = "file://attached_assets/stock_images/jungle_book_cover_1.jpg"
 type = "image"
 title = "The Jungle Book Rudyard Kipling classic book cover jungle animals Mowgli"
+logical_id = "af00f7ec-91ef-4729-8e62-d53f99b4c2c1"
 
 [[outputs]]
 id = "H4OcNMeqN2SfqRnnqJDDU"
 uri = "file://attached_assets/stock_images/jungle_book_cover_2.jpg"
 type = "image"
 title = "The Jungle Book Rudyard Kipling classic book cover jungle animals Mowgli"
+logical_id = "c3587d42-6a91-4584-95de-c56e966f78a3"
 
 [[outputs]]
 id = "yLgIEzgLUw58BPMz39ODZ"
 uri = "file://attached_assets/stock_images/jungle_book_cover_3.jpg"
 type = "image"
 title = "The Jungle Book Rudyard Kipling classic book cover jungle animals Mowgli"
+logical_id = "7f46dd2d-9184-40dd-8df4-87bf74eb004b"
 
 [[outputs]]
 id = "_raDIIBASTqsHaRBMC4cz"
 uri = "file://attached_assets/stock_images/treasure_island_1.jpg"
 type = "image"
 title = "Treasure Island pirate ship adventure ocean treasure map classic literature"
+logical_id = "414ac70c-df9c-41f7-83ef-13781b50d4dd"
 
 [[outputs]]
 id = "YICR54F7JLygdTQsdEWTT"
 uri = "file://attached_assets/stock_images/treasure_island_2.jpg"
 type = "image"
 title = "Treasure Island pirate ship adventure ocean treasure map classic literature"
+logical_id = "15892490-c7b1-4902-995a-f3765d5c344e"
 
 [[outputs]]
 id = "sHpnBtKCuaguBJ45ikGYz"
 uri = "file://ad-video-description.md"
 type = "text"
 title = "EbookGamez Ad Script — 90 Seconds (Updated)"
+logical_id = "f30bf05c-7d5c-44af-9453-c8001b33a6f0"
 
 [[outputs]]
 id = "sownFBqBCOJJlAY8Hz6u8"
 uri = "file://exports/ebookgamez-logo-square-1200x1200.png"
 type = "image"
 title = "Square Logo 1200×1200 (1:1) — for Google Ads \"Logo\" slot"
+logical_id = "c7063299-58d7-4f61-8fd3-b7a208a40067"
 
 [[outputs]]
 id = "ro1BsfPow1GY-sDKmBhKA"
 uri = "file://exports/ebookgamez-logo-horizontal-1200x300.png"
 type = "image"
 title = "Horizontal Logo 1200×300 (4:1) — for Google Ads \"Horizontal logo\" slot"
+logical_id = "cd9373d9-06c9-4725-8b82-b27a8ce26105"
 
 [[outputs]]
 id = "Wh-qnVLoLIy7WfOHIT6Wa"
 uri = "file://exports/reading-pass-landscape-1200x628.png"
 type = "image"
 title = "Reading Pass — Final Landscape 1200x628 (latest)"
+logical_id = "ae9bb53a-8c51-4935-8a01-c141b5756646"
 
 [[outputs]]
 id = "q_4hfFzNULZfzEhgJIVuC"
 uri = "file://exports/reading-pass-square-1200x1200.png"
 type = "image"
 title = "Reading Pass — Final Square 1200x1200 (latest)"
+logical_id = "8dd25455-409e-4615-b331-3be6977a765e"
 
 [[outputs]]
 id = "MUgRswZOs1AzAK4vOVArx"
 uri = "file://exports/reading-pass-portrait-960x1200.png"
 type = "image"
 title = "Reading Pass — Final Portrait 960x1200 (latest)"
+logical_id = "6f02c50d-24c5-4f8b-8996-d3ca3b3bbf0b"
 
 [[outputs]]
 id = "CLbGnBSteyg5SCBu52gKo"
 uri = "file://exports/gaming-guides-landscape-1200x628.png"
 type = "image"
 title = "Gaming Guides — Final Landscape 1200x628 (latest)"
+logical_id = "80f838c8-6685-4058-b7b9-61023b6cb9a5"
 
 [[outputs]]
 id = "gCTdWa_4y_yYRPWQmu4wP"
 uri = "file://exports/gaming-guides-square-1200x1200.png"
 type = "image"
 title = "Gaming Guides — Final Square 1200x1200 (latest)"
+logical_id = "d21c620a-ddad-45fc-89c8-5beeeed21f46"
 
 [[outputs]]
 id = "kvNonbjjhI3S3_7f0vavY"
 uri = "file://exports/gaming-guides-portrait-960x1200.png"
 type = "image"
 title = "Gaming Guides — Final Portrait 960x1200 (latest)"
+logical_id = "64326734-b667-4a77-a80b-e79037b56abb"
 
 [[outputs]]
 id = "_KLF8YylNDukB8VMobJ46"
 uri = "file://exports/ebook-store-landscape-1200x628.png"
 type = "image"
 title = "Ebook Store — Final Landscape 1200x628 (latest)"
+logical_id = "2e14539d-bfc9-49ef-afa7-b51b6df3082b"
 
 [[outputs]]
 id = "pB0ubfspZWP6e6V9KLYt1"
 uri = "file://exports/ebook-store-square-1200x1200.png"
 type = "image"
 title = "Ebook Store — Final Square 1200x1200 (latest)"
+logical_id = "2227a9e2-aa36-4793-82a1-f0e16c002a57"
 
 [[outputs]]
 id = "mkthttwlaiHcLIic636S6"
 uri = "file://exports/ebook-store-portrait-960x1200.png"
 type = "image"
 title = "Ebook Store — Final Portrait 960x1200 (latest)"
+logical_id = "f1bb3e86-f00c-4e18-8092-f7c3099ab02d"
 
 [[outputs]]
 id = "poTNaQUps192WLNA9ri1z"
 uri = "file://exports/ebookgamez-google-ads-assets.zip"
 type = "unspecified"
 title = "EbookGamez Google Ads — 9 Assets (test-style-d backgrounds)"
+logical_id = "3db2563c-b807-4046-8503-676883582f2b"
 
 [[outputs]]
 id = "3-5Tpq7Q-umUcO4y65IL5"
 uri = "file://exports/ebookgamez-google-ads-v2.zip"
 type = "unspecified"
 title = "EbookGamez Google Ads v2 — Fresh Download (test-style-d)"
+logical_id = "dd9aa35f-5d32-4f4b-a96c-8a165a3fa514"
 
 [[outputs]]
 id = "0G9tnc3vglbGFPY356aDc"
 uri = "file://exports/reading-pass-hero-1200x628.png"
 type = "image"
 title = "Reading Pass Hero (first session, 7:45pm)"
+logical_id = "ca065455-20cd-49a9-a5f9-a41dc8775496"
 
 [[outputs]]
 id = "fE24VRw2O4AGEjoH9LDk5"
 uri = "file://exports/gaming-guides-hero-1200x1200.png"
 type = "image"
 title = "Gaming Guides Hero (first session, 7:46pm)"
+logical_id = "b97b697a-c5af-4f1c-bfe9-8cc789d75f4b"
 
 [[outputs]]
 id = "5lmb0Y7vBmMWKsrDJcA5R"
 uri = "file://exports/bg-raw-reading-pass.png"
 type = "image"
 title = "Reading Pass — raw background (first session)"
+logical_id = "cd5844ad-a234-4cea-a750-e9d82c427508"
 
 [[outputs]]
 id = "fnHNE3GHsYNIzA75M7GsT"
 uri = "file://exports/bg-raw-gaming-guides.png"
 type = "image"
 title = "Gaming Guides — raw background (first session)"
+logical_id = "21cec67b-9e5f-4150-a122-5a1d67cd9c73"
 
 [[outputs]]
 id = "v0kijy5TYpmEvi2VUUQZS"
 uri = "file://exports/bg-raw-ebook-store.png"
 type = "image"
 title = "Ebook Store — raw background (first session)"
+logical_id = "ebea7774-1976-42aa-a87d-e4f286d4de3f"
 
 [[outputs]]
 id = "f2ejKd5WV2TDBxLCohl8e"
 uri = "file://exports/bg-raw-styled-reading-pass.png"
 type = "image"
 title = "Reading Pass — styled background (second session, 9:51pm)"
+logical_id = "43ada0ca-a1ec-47fb-834e-9a63aaf99521"
 
 [[outputs]]
 id = "HjLWeR6uF9bYi1eG9iA5D"
 uri = "file://exports/bg-raw-styled-gaming-guides.png"
 type = "image"
 title = "Gaming Guides — styled background (second session, 9:51pm)"
+logical_id = "000c7254-9f34-4a43-80ca-59080273ca71"
 
 [[outputs]]
 id = "joLDWnEWvkAVadgCptfD1"
 uri = "file://exports/bg-raw-styled-ebook-store.png"
 type = "image"
 title = "Ebook Store — styled background (second session, 9:51pm)"
+logical_id = "eb2ea08c-1d35-4d18-a7f7-29f208d889e6"
 
 [[outputs]]
 id = "rpSl0fqkS9ujpvnO6jasI"
 uri = "file://exports/bg-testd-reading-pass.png"
 type = "image"
 title = "Reading Pass — test-style-d raw background (latest, 10:44pm)"
+logical_id = "a8b52ccb-e0f0-44a7-b186-51fece31e751"
 
 [[outputs]]
 id = "uOJ31NYPw_tb02O10T1G5"
 uri = "file://exports/bg-testd-gaming-guides.png"
 type = "image"
 title = "Gaming Guides — test-style-d raw background (latest, 10:45pm)"
+logical_id = "2c3dfe21-ef1e-4fab-b6ab-17ebb325d327"
 
 [[outputs]]
 id = "jStVuvVc0g0EZXQsig_k4"
 uri = "file://exports/bg-testd-ebook-store.png"
 type = "image"
 title = "Ebook Store — test-style-d raw background (latest, 10:45pm)"
+logical_id = "ebda35d0-9659-4203-8fcf-06a6de6eec14"
 
 [[outputs]]
 id = "tdms1IBZSDkuWBlO3Ehpn"
 uri = "file://uploads/covers/ai-bg-test-style-d-1777329931189.png"
 type = "image"
 title = "Recent test-style-d cover 1"
+logical_id = "0a02f7b0-8bb2-441b-8330-2a9611699804"
 
 [[outputs]]
 id = "f1cChIt2q0h6ETpUV972b"
 uri = "file://uploads/covers/ai-bg-test-style-d-1777329900395.png"
 type = "image"
 title = "Recent test-style-d cover 2"
+logical_id = "e6bb2809-2853-4b0e-a669-7120c4cdaa60"
 
 [[outputs]]
 id = "yzW8HuNwEi3Z4P4KstK2c"
 uri = "file://uploads/covers/ai-bg-test-style-d-1777329744443.png"
 type = "image"
 title = "Recent test-style-d cover 3"
+logical_id = "2ca2269d-ce22-4da3-86f9-48cc4e03d9e5"
 
 [[outputs]]
 id = "v0JyahEPqTjRAkyB43Pjg"
 uri = "file://exports/v3-reading-pass-landscape-1200x628.png"
 type = "image"
 title = "Reading Pass — Landscape 1200x628"
+logical_id = "5d2c08bb-efba-4008-bca9-6e4b52647bf4"
 
 [[outputs]]
 id = "sj5MHwZ-ZtgMCZThmT3qa"
 uri = "file://exports/v3-reading-pass-square-1200x1200.png"
 type = "image"
 title = "Reading Pass — Square 1200x1200"
+logical_id = "9ebc2f05-d74b-4712-bdcb-2a9904582ccf"
 
 [[outputs]]
 id = "1cszTaI-bKQuZa0D2oIYz"
 uri = "file://exports/v3-reading-pass-portrait-960x1200.png"
 type = "image"
 title = "Reading Pass — Portrait 960x1200"
+logical_id = "58b92fbb-a8ff-475d-b8b4-d8a913ac605e"
 
 [[outputs]]
 id = "GksCKJyxuS3-riLuATl4x"
 uri = "file://exports/v3-gaming-guides-landscape-1200x628.png"
 type = "image"
 title = "Gaming Guides — Landscape 1200x628"
+logical_id = "2a517c1c-9673-408b-838c-e33161a8e9c3"
 
 [[outputs]]
 id = "RCK36_3bYr9MglO5taK21"
 uri = "file://exports/v3-gaming-guides-square-1200x1200.png"
 type = "image"
 title = "Gaming Guides — Square 1200x1200"
+logical_id = "0f31d6ff-e782-4e8b-8ef8-96481c840b70"
 
 [[outputs]]
 id = "EXnTqRfH_W_Ub4nDB3kI8"
 uri = "file://exports/v3-gaming-guides-portrait-960x1200.png"
 type = "image"
 title = "Gaming Guides — Portrait 960x1200"
+logical_id = "37827ec1-098d-4e41-af80-22a98e79aab5"
 
 [[outputs]]
 id = "tfp2CuNijY_KNlybf5cs7"
 uri = "file://exports/v3-ebook-store-landscape-1200x628.png"
 type = "image"
 title = "Ebook Store — Landscape 1200x628"
+logical_id = "cd14078e-be19-4cd1-aabb-c0fca6ecc5f5"
 
 [[outputs]]
 id = "w3h_bVmpaIomkO9j8Tzj8"
 uri = "file://exports/v3-ebook-store-square-1200x1200.png"
 type = "image"
 title = "Ebook Store — Square 1200x1200"
+logical_id = "015132d2-edca-42cb-a820-9a72934ff157"
 
 [[outputs]]
 id = "2RQSUBnN6QJoqSgdGPxj1"
 uri = "file://exports/v3-ebook-store-portrait-960x1200.png"
 type = "image"
 title = "Ebook Store — Portrait 960x1200"
+logical_id = "69f00d86-a494-4b85-a100-055c9d50e33e"
 
 [[outputs]]
 id = "pkVrE1tgdv6HqZ3ZdPx21"
 uri = "file://exports/ebookgamez-google-ads-v3.zip"
 type = "unspecified"
 title = "All 9 Ads — v3 ZIP"
+logical_id = "c217f979-0004-4131-9a7f-357c9441bd1a"
 
 [[outputs]]
 id = "ASAhp3-KNlWPv25HhPgpB"
 uri = "file://exports/v4-reading-pass-landscape-1200x628.png"
 type = "image"
 title = "Reading Pass — Landscape"
+logical_id = "0178f85a-be95-4fc1-b7bb-29aa517b45cd"
 
 [[outputs]]
 id = "LkJaAmJOLyIJIUzctL4z_"
 uri = "file://exports/v4-reading-pass-square-1200x1200.png"
 type = "image"
 title = "Reading Pass — Square"
+logical_id = "1fd554b4-8d39-4bda-a627-490327c3918a"
 
 [[outputs]]
 id = "OUO7tUI39SZGukn4Tjq54"
 uri = "file://exports/v4-reading-pass-portrait-960x1200.png"
 type = "image"
 title = "Reading Pass — Portrait"
+logical_id = "5a345825-ba0c-4971-a635-2303e416b7fc"
 
 [[outputs]]
 id = "Sd12xukldwhBXMZ2im9OC"
 uri = "file://exports/v4-gaming-guides-landscape-1200x628.png"
 type = "image"
 title = "Gaming Guides — Landscape"
+logical_id = "f32456e7-2d17-4535-9dcb-76554e1fcb1c"
 
 [[outputs]]
 id = "67BY4DOQHAEB-mls7zOw1"
 uri = "file://exports/v4-gaming-guides-square-1200x1200.png"
 type = "image"
 title = "Gaming Guides — Square"
+logical_id = "25ede43a-884e-4754-a2cb-bca75799d067"
 
 [[outputs]]
 id = "fI8jII3GM74YrNu-N5Xar"
 uri = "file://exports/v4-gaming-guides-portrait-960x1200.png"
 type = "image"
 title = "Gaming Guides — Portrait"
+logical_id = "63678aae-7942-4c33-a154-5ea8a791b95a"
 
 [[outputs]]
 id = "byWlF1Zp15n9-eH3DJUAv"
 uri = "file://exports/v4-ebook-store-landscape-1200x628.png"
 type = "image"
 title = "Ebook Store — Landscape"
+logical_id = "d45ec488-a7d5-419d-a877-284ac1865609"
 
 [[outputs]]
 id = "ByyHnW-ClFTDRoBnKaZLe"
 uri = "file://exports/v4-ebook-store-square-1200x1200.png"
 type = "image"
 title = "Ebook Store — Square"
+logical_id = "a2d13f58-ba69-4126-ba29-d889a853df25"
 
 [[outputs]]
 id = "WETNWV1S8v0llx8GOJvAL"
 uri = "file://exports/v4-ebook-store-portrait-960x1200.png"
 type = "image"
 title = "Ebook Store — Portrait"
+logical_id = "20ca9b7f-c253-430d-afc6-f407131137b8"
 
 [[outputs]]
 id = "h-bnOj87L6xEtJHs7JGRm"
 uri = "file://exports/ebookgamez-google-ads-v4.zip"
 type = "unspecified"
 title = "All 9 Ads — v4 ZIP"
+logical_id = "0332d612-2c61-40ef-8119-d3e06d013f0e"
 
 [[outputs]]
 id = "L5CWC5gh9ZHtetd-Uf72B"
 uri = "file://exports/rc-reading-pass-landscape-1200x628.png"
 type = "image"
 title = "Reading Pass — Landscape (recolored)"
+logical_id = "a410195c-c071-45e4-910e-a25a75cd0a16"
 
 [[outputs]]
 id = "BcYjhh3apXTeJ1IvcHODh"
 uri = "file://exports/rc-reading-pass-square-1200x1200.png"
 type = "image"
 title = "Reading Pass — Square (recolored)"
+logical_id = "f321cb38-e1ce-4fe6-b688-140494371ac7"
 
 [[outputs]]
 id = "nNYgFTL_G13QqyUGB1FQs"
 uri = "file://exports/rc-reading-pass-portrait-960x1200.png"
 type = "image"
 title = "Reading Pass — Portrait (recolored)"
+logical_id = "d965ee51-d58c-4d83-acb6-ce2b389f64f0"
 
 [[outputs]]
 id = "5VBTbU2O5lrz863UGbwdP"
 uri = "file://exports/rc-gaming-guides-landscape-1200x628.png"
 type = "image"
 title = "Gaming Guides — Landscape (recolored)"
+logical_id = "b07cba78-e99f-4eae-b084-8c3a881629a3"
 
 [[outputs]]
 id = "xeBCBMLTAxcmbzW28X4vh"
 uri = "file://exports/rc-gaming-guides-square-1200x1200.png"
 type = "image"
 title = "Gaming Guides — Square (recolored)"
+logical_id = "f8c16f2b-b58d-41e9-9f59-66f0dd2c0be6"
 
 [[outputs]]
 id = "X2hbn4lez2LxEzzR4-WXm"
 uri = "file://exports/rc-gaming-guides-portrait-960x1200.png"
 type = "image"
 title = "Gaming Guides — Portrait (recolored)"
+logical_id = "6d74c7bd-d62e-4375-8f1c-df128ba55947"
 
 [[outputs]]
 id = "HAO6QQfgj4QeTRt9wTxSE"
 uri = "file://exports/rc-ebook-store-landscape-1200x628.png"
 type = "image"
 title = "Ebook Store — Landscape (recolored)"
+logical_id = "8a70d77c-edd4-4472-be37-1eef2ead4f75"
 
 [[outputs]]
 id = "HnK-Ninf2N10JWgjjPXRM"
 uri = "file://exports/rc-ebook-store-square-1200x1200.png"
 type = "image"
 title = "Ebook Store — Square (recolored)"
+logical_id = "0f2893bc-1b2b-4e40-80f6-f47a03b6892d"
 
 [[outputs]]
 id = "GKKdLeNxR-fhk8KGSmeNR"
 uri = "file://exports/rc-ebook-store-portrait-960x1200.png"
 type = "image"
 title = "Ebook Store — Portrait (recolored)"
+logical_id = "5a96c8b5-c87d-410c-a8db-0d1710a49c6c"
 
 [[outputs]]
 id = "hwzyC5g7pFBd2lV-JXRZ5"
 uri = "file://exports/ebookgamez-google-ads-recolored.zip"
 type = "unspecified"
 title = "All 9 Recolored Ads — ZIP"
+logical_id = "db2acb76-320f-49ad-949c-9ce4b9a9d4e8"
 
 [[outputs]]
 id = "N7MpTpYxEvioR7EI3Xgde"
 uri = "file://exports/ebookgamez-google-ads-complete.zip"
 type = "unspecified"
 title = "EbookGamez Google Ads — Complete Set (105 images)"
+logical_id = "0e4f5e53-840e-472b-9f8d-cd71a859f39f"
 
 [[outputs]]
 id = "kW9faDsfX0i3V33LkKImT"
 uri = "file://exports/ebookgamez-google-ads-full.zip"
 type = "unspecified"
 title = "Images — 63 PNGs (3 groups × 7 scenes × 3 sizes)"
+logical_id = "598b41f2-7ad4-4050-92ea-7cdb3517c092"
 
 [[outputs]]
 id = "N-R8ubh5Clu-f0Vy8gQE8"
 uri = "file://exports/ebookgamez-google-ads-videos.zip"
 type = "unspecified"
 title = "Videos — 6 MP4s (3 groups × 2 orientations)"
+logical_id = "8d8a2aad-f2ba-4cd5-b119-c50e324a1dfd"
 
 [[outputs]]
 id = "J7dvm4IXr4Nwa8LTS1Aop"
 uri = "file://exports/ebookgamez-google-ads-ALL.zip"
 type = "unspecified"
 title = "Master Bundle — everything (123 MB)"
+logical_id = "a75feb5d-8bcc-41a0-986f-a39890f93845"
 
 [[outputs]]
 id = "t-izAxeFOvgiOZ34QD2xq"
 uri = "file://gtm-container-export.json"
 type = "unspecified"
 title = "gtm-container-export.json — click to download"
+logical_id = "ee9d706b-b5ec-45d5-bba1-82641012cd7d"
 
 [[outputs]]
 id = "60kDHGRXkd9oDQOoVkrjt"
 uri = "file://client/public/ebookgamez-logo.png"
 type = "image"
 title = "EbookGamez Logo — clean crop"
+logical_id = "1155c823-d417-45df-9178-0e85af459a4c"
 
 [[outputs]]
 id = "ZQ7ZBWRRjJ8_lvuYqkI9W"
 uri = "file://client/public/ebookgamez-icon.png"
 type = "image"
 title = "EbookGamez Icon (full size)"
+logical_id = "1bea16d7-4828-4a1d-b79e-2b313d443f21"
 
 [[outputs]]
 id = "kFeruPf3A02wi-kUsOmft"
 uri = "file://ebookgamez-source.zip"
 type = "unspecified"
 title = "EbookGamez — Full Source Code"
+logical_id = "b10cb555-9714-40a1-836e-e132a3aaec9d"
 
 [[outputs]]
 id = "txZlvsYViIwJFTqGX1jAB"
 uri = "file://ebookgamez-full.zip"
 type = "unspecified"
 title = "EbookGamez — Full Project Download"
+logical_id = "f7e023c3-5257-403b-844a-37a3c039f384"
+
+[[outputs]]
+id = "ou-80sry1ozQdHW6uSU7M"
+uri = "file://reports/kdp-readiness-audit.html"
+type = "html"
+title = "KDP Readiness Audit — 32 Books"
+description = "Read-only findings for the 28 attached titles plus four Ready/Draft manuscripts, including blockers, required reviews, and KDP upload requirements."
+logical_id = "be5c91bf-50a1-4b36-b1dc-1b333f73f37d"
+content_hash = "sha256:d7c76e0935ca344ecbc39723e42e3738f91cb3de393da0c20d0c20fe08f5608f"
+size = 31440
+mtime_ms = 1793673474558
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:a3aa5aa5-5b39-456a-a510-7a80e97ba33a/be5c91bf-50a1-4b36-b1dc-1b333f73f37d/a8a2851c-8d45-4c2a-8ba4-bd810b6ce9ee"
+storage_version_token = "1793673502438112"
+content_type = "text/html"
+
+[[outputs]]
+id = "iNoJGdJkYQo4v9ss4L4QV"
+uri = "file://reports/kdp-readiness-audit.csv"
+type = "table"
+title = "KDP Readiness Checklist — Spreadsheet"
+description = "A spreadsheet-compatible per-book checklist with catalog and draft IDs, word counts, chapter counts, and the fixes or reviews still needed."
+logical_id = "95a3d8ce-8ddd-4b3d-bdf8-4fcae77c4b2b"
+content_hash = "sha256:2bc0eda9d9a238274d5ac39abd9de4184eba5f37d0265009f3f9591d7136f442"
+size = 29010
+mtime_ms = 1793673474966
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:a3aa5aa5-5b39-456a-a510-7a80e97ba33a/95a3d8ce-8ddd-4b3d-bdf8-4fcae77c4b2b/fcf83077-4b85-4759-bbc7-31c8f359977a"
+storage_version_token = "1793673503191021"
+content_type = "text/csv"
