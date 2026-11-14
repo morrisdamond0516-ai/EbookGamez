@@ -887,7 +887,10 @@ export default function BookDetail() {
                 <BookOpen className="h-5 w-5" />
                 About This Book
               </h3>
-              <p className="text-muted-foreground font-serif leading-relaxed line-clamp-4">
+              <p
+                className="text-muted-foreground font-serif leading-relaxed whitespace-pre-line"
+                data-testid="text-book-description"
+              >
                 {book.description || `Discover the captivating world of "${book.title}" by ${book.author}. This ${book.genre.toLowerCase()} masterpiece offers readers an unforgettable journey through beautifully crafted prose and compelling storytelling. Perfect for fans of ${book.category.toLowerCase()} literature.`}
               </p>
             </div>
