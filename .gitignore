@@ -11,3 +11,4 @@ uploads/
 backups/
 *.sql
 *.dump
+/generated-artifacts/

@@ -77,6 +77,8 @@ import {
   spreadIllegalAdjacentIllustrations,
 } from "@shared/pipelineGateRepair";
 import { extractFirstH1, isAcceptableTitleH1Variance } from "./titleMismatchUtils";
+import { cleanCatalogDescription } from "@shared/catalogDescription";
+import { generateCatalogCopy } from "./catalogCopyGenerator";
 
 export { BatchOperationGuardError, assessDraftCompleteness, preflightActivityLineRepair } from "./batchOperationGuards";
 export {
@@ -11576,16 +11578,17 @@ export function getCoverCreativeBriefForDraft(draft: DraftStoryCoverFields): str
 
 /** Strip internal writing brief — use for storefront catalog descriptions only. */
 export function getCatalogDescriptionFromDraft(description: string | null | undefined, fallback: string): string {
-  if (!description) return fallback;
-  const withoutBrief = description
-    .replace(/---WRITING_BRIEF_START---[\s\S]*?---WRITING_BRIEF_END---\s*/g, "")
-    .replace(/---CHARACTER_VISUAL_BIBLE---[\s\S]*?---END_CHARACTER_VISUAL_BIBLE---\s*/g, "")
-    .replace(/---PROD_SYNC---[\s\S]*?---END_PROD_SYNC---\s*/g, "")
-    .replace(/---TITLE_REPAIR---[\s\S]*?---END_TITLE_REPAIR---\s*/g, "")
-    .replace(/---QUALITY_DEFERRAL---[\s\S]*?---END_QUALITY_DEFERRAL---\s*/g, "")
-    .replace(/---COVER_DEFERRED---[\s\S]*?---END_COVER_DEFERRED---\s*/g, "")
-    .trim();
-  return withoutBrief || fallback;
+  return cleanCatalogDescription(description) || cleanCatalogDescription(fallback);
+}
+
+/** Generate from the completed manuscript, never from a planning blurb alone. */
+async function prepareDraftCatalogCopy(draft: typeof draftEbooks.$inferSelect): Promise<void> {
+  const copy = await generateCatalogCopy(draft, getContentClient());
+  if (copy.draftDescription !== draft.description) {
+    await db.update(draftEbooks).set({ description: copy.draftDescription })
+      .where(and(eq(draftEbooks.id, draft.id), eq(draftEbooks.title, draft.title)));
+    draft.description = copy.draftDescription;
+  }
 }
 
 export type ResearchTitlesOptions = {
@@ -13188,7 +13191,7 @@ export async function upsertCatalogBookFromPublishedSync(params: {
     visible: true,
     sourceDraftId: params.productionDraftId,
     coverUrl: bookCoverUrl,
-    description: params.description,
+    description: getCatalogDescriptionFromDraft(params.description, ""),
   };
 
   if (existing) {
@@ -13372,6 +13375,7 @@ export async function pushPublishedDraftToStorefront(
     return existingByTitle.id;
   }
 
+  await prepareDraftCatalogCopy(draft);
   const smartPrice = calculateEbookPrice({
     content: draft.content,
     genre: draft.genre,
@@ -13459,6 +13463,7 @@ export async function publishDraft(draftId: number, options?: { subscriberExclus
     throw new Error("Cover image required before publishing — generate cover in Cover Review first");
   }
   assertDraftReadyForVisualPublish(draft);
+  await prepareDraftCatalogCopy(draft);
 
   // Prefer linked/hidden catalog rows (e.g. demoted for rewrite) over inserting duplicates.
   const existingCatalog = await findCatalogBookForDraft(draftId, draft.title);

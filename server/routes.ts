@@ -10205,7 +10205,7 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
         const content = clean(d.content)?.replace(/\/uploads\/illustrations\//g, "/objstore/illustrations/") as string;
         const coverUrl = clean(d.coverUrl);
         const backgroundUrl = clean(d.backgroundUrl);
-        const description = clean(d.description);
+        let description = clean(d.description);
         const topic = clean(d.topic) || title;
         const status = d.status ?? "published";
         const previousTitles: string[] = [
@@ -10240,7 +10240,7 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
             const titleOk =
               byId.title.trim().toLowerCase() === title.toLowerCase() ||
               previousTitles.some((t) => byId.title.trim().toLowerCase() === t.toLowerCase());
-            if (titleOk || previousTitles.length > 0 || d.productionBookId) {
+            if (titleOk) {
               existing = { id: byId.id };
               matchHow = `productionDraftId=#${byId.id}`;
             }
@@ -10270,6 +10270,19 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
             existing = byTitle;
             matchHow = "exactTitle";
           }
+        }
+
+        if (productionBookId != null) {
+          const linkedBook = await storage.getBookById(productionBookId);
+          const allowedTitles = [title, ...previousTitles].map(t => t.trim().toLowerCase());
+          if (linkedBook && !allowedTitles.includes(linkedBook.title.trim().toLowerCase())) {
+            throw new Error("Catalog identity mismatch: refusing to overwrite an unrelated book");
+          }
+        }
+        if (status === "published") {
+          const { generateCatalogCopy } = await import("./catalogCopyGenerator");
+          const copy = await generateCatalogCopy({ title, genre: d.genre || "Fiction", content, description });
+          description = copy.draftDescription;
         }
 
         let draftId: number;
@@ -10315,7 +10328,7 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
             const genre = d.genre || "Fiction";
             const price = d.suggestedPrice ?? "9.99";
             const bookCoverUrl = coverUrl || backgroundUrl || "";
-            const bookDesc = description || `An AI-generated ebook about ${topic}`;
+            const bookDesc = contentStudio.getCatalogDescriptionFromDraft(description, "");
             if (!bookCoverUrl) {
               console.warn(`[SyncReceive] No cover URL for "${title}" — catalog upsert skipped (counted as error)`);
               errors++;

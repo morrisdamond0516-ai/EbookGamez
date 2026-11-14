@@ -3,6 +3,7 @@ import { randomUUID } from "crypto";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { eq, and, or, like, desc, sql } from "drizzle-orm";
 import pg from "pg";
+import { cleanCatalogDescription } from "@shared/catalogDescription";
 
 const { Pool } = pg;
 
@@ -121,12 +122,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createBook(insertBook: InsertBook): Promise<Book> {
-    const result = await db.insert(books).values(insertBook).returning();
+    const safeBook = { ...insertBook, description: cleanCatalogDescription(insertBook.description) };
+    const result = await db.insert(books).values(safeBook).returning();
     return result[0];
   }
 
   async updateBook(id: number, bookData: Partial<InsertBook>): Promise<Book | undefined> {
-    const result = await db.update(books).set(bookData).where(eq(books.id, id)).returning();
+    const safePatch = { ...bookData };
+    if ("description" in safePatch) safePatch.description = cleanCatalogDescription(safePatch.description);
+    const result = await db.update(books).set(safePatch).where(eq(books.id, id)).returning();
     return result[0];
   }
 

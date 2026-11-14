@@ -9,6 +9,7 @@ import { optimizedSrc as optimizedCoverSrc, getExclusiveDaysLeft } from "@/compo
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
+import { cleanCatalogDescription } from "@shared/catalogDescription";
 import { 
   ArrowLeft, 
   Star, 
@@ -891,7 +892,7 @@ export default function BookDetail() {
                 className="text-muted-foreground font-serif leading-relaxed whitespace-pre-line"
                 data-testid="text-book-description"
               >
-                {book.description || `Discover the captivating world of "${book.title}" by ${book.author}. This ${book.genre.toLowerCase()} masterpiece offers readers an unforgettable journey through beautifully crafted prose and compelling storytelling. Perfect for fans of ${book.category.toLowerCase()} literature.`}
+                {cleanCatalogDescription(book.description) || "A description is not yet available for this edition. Read the free preview to explore the book’s content."}
               </p>
             </div>
 
