@@ -28,6 +28,7 @@ import { generateDistributionEpub } from "./epubGenerator";
 import subscriptionSessionRouter from "./subscriptionSessionRoute";
 import { registerNewsletterRoutes } from "./newsletter";
 import { triggerTestAlert, getAlertHistory } from "./healthMonitor";
+import { canViewCatalogBook, createCheckoutAvailabilityGuard, getCompletedPurchaseAccess } from "./customerBookAccess";
 const epub = (epubGenMemory as any).default || epubGenMemory;
 
 // Ensure upload directories exist
@@ -2338,7 +2339,10 @@ Sitemap: https://ebookgamez.com/sitemap.xml
       }
       
       const book = await storage.getBookById(id);
-      if (!book) {
+      if (!book || !await canViewCatalogBook(
+        book, isAdminAuthenticated(req), getAuthenticatedEmail(req),
+        email => storage.getOrdersByEmail(email), orderId => storage.getOrderItems(orderId),
+      )) {
         return res.status(404).json({ error: "Book not found" });
       }
       
@@ -2403,19 +2407,10 @@ Sitemap: https://ebookgamez.com/sitemap.xml
       const email = getAuthenticatedEmail(req);
       if (!email) return res.json({ hasAccess: false, accessType: "none", hasDownloadAccess: false, isSubscriberExclusive, subscriberExclusiveUntil });
 
-      let hasDownloadAccess = false;
       const customerOrders = await storage.getOrdersByEmail(email);
-      for (const order of customerOrders) {
-        if (order.status !== "completed") continue;
-        const items = await storage.getOrderItems(order.id);
-        const matchingItem = items.find(item => item.bookId === bookId);
-        if (matchingItem) {
-          const pt = matchingItem.purchaseType || 'download';
-          if (pt === 'download' || pt === 'bundle') {
-            hasDownloadAccess = true;
-          }
-        }
-      }
+      const { download: hasDownloadAccess } = await getCompletedPurchaseAccess(
+        customerOrders, bookId, orderId => storage.getOrderItems(orderId),
+      );
 
       const [paidAccess] = await db.select().from(readingAccess)
         .where(sql`${readingAccess.bookId} = ${bookId} AND ${readingAccess.customerEmail} = ${email} AND ${readingAccess.expiresAt} > NOW()`)
@@ -2489,18 +2484,9 @@ Sitemap: https://ebookgamez.com/sitemap.xml
       if (!book) return res.status(404).json({ error: "Book not found" });
 
       const customerOrders = await storage.getOrdersByEmail(email);
-      let hasPurchased = false;
-      for (const order of customerOrders) {
-        if (order.status !== "completed") continue;
-        const items = await storage.getOrderItems(order.id);
-        const matchingItem = items.find(item => item.bookId === bookId);
-        if (matchingItem) {
-          const pt = matchingItem.purchaseType || 'download';
-          if (pt === 'read_online') continue;
-          hasPurchased = true;
-          break;
-        }
-      }
+      const { download: hasPurchased } = await getCompletedPurchaseAccess(
+        customerOrders, bookId, orderId => storage.getOrderItems(orderId),
+      );
 
       if (!hasPurchased) {
         return res.status(403).json({ error: "No download purchase found for this book. Please purchase the download or bundle option." });
@@ -3265,7 +3251,7 @@ Sitemap: https://ebookgamez.com/sitemap.xml
   });
 
   // POST /api/checkout - Create checkout session for cart items
-  app.post("/api/checkout", async (req, res) => {
+  app.post("/api/checkout", createCheckoutAvailabilityGuard(id => storage.getBookById(id)), async (req, res) => {
     try {
       const { items, promoCode } = req.body;
       
@@ -3280,7 +3266,7 @@ Sitemap: https://ebookgamez.com/sitemap.xml
       const isGoogleTestCode = upperPromo === 'GOOGLETEST';
       const promoDiscount = upperPromo && VALID_PROMOS[upperPromo] && (upperPromo !== 'EBGZOWNER' || isOwnerCode) ? VALID_PROMOS[upperPromo] : 0;
 
-      const bookIds = items.map((item: any) => parseInt(item.id || item.bookId));
+      const bookIds = items.map((item: any) => Number(item.id ?? item.bookId));
       const validPurchaseTypes = ['download', 'read_online', 'bundle'] as const;
       const purchaseTypes = items.map((item: any) => {
         const pt = item.purchaseType || 'download';
@@ -9856,7 +9842,10 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
       const bookId = parseInt(req.params.id);
       if (isNaN(bookId)) return res.status(400).json({ error: "Invalid book ID" });
       const book = await storage.getBookById(bookId);
-      if (!book) return res.status(404).json({ error: "Book not found" });
+      if (!book || !await canViewCatalogBook(
+        book, isAdminAuthenticated(req), getAuthenticatedEmail(req),
+        email => storage.getOrdersByEmail(email), orderId => storage.getOrderItems(orderId),
+      )) return res.status(404).json({ error: "Book not found" });
 
       const [draft] = await db.select({ id: draftEbooks.id, content: draftEbooks.content, title: draftEbooks.title })
         .from(draftEbooks)

@@ -389,7 +389,17 @@ export default function FlipbookPreview({ bookId, onClose, onBuy }: FlipbookPrev
 
   // Fetch preview data
   useEffect(() => {
-    fetch(`/api/books/${bookId}/preview`)
+    const headers: Record<string, string> = {};
+    for (const [key, header] of [
+      ["ebgz_customer_token", "x-customer-token"],
+      ["ebgz_sub_token", "x-subscription-token"],
+      ["ebgz_order_token", "x-order-token"],
+      ["ebgz_admin_token", "x-admin-token"],
+    ]) {
+      const token = localStorage.getItem(key);
+      if (token) headers[header] = token;
+    }
+    fetch(`/api/books/${bookId}/preview`, { headers })
       .then(r => r.ok ? r.json() : null)
       .then(data => { setPreview(data); setLoading(false); })
       .catch(() => setLoading(false));

@@ -4,3 +4,4 @@
 - [async functions in blocks](ts1252-arrow-functions.md) — use const arrow functions instead of async function declarations inside route handler callbacks.
 - [Preview error attribution](preview-error-attribution.md) — anonymous embedded-preview errors need fresh-browser reproduction or a script location before blaming app source.
 - [Customer descriptions](customer-descriptions.md) — fix the generation/publishing cause and all storefront blurbs together; preserve the stylish Z and non-description book data.
+- [Withdrawn-book access](withdrawn-book-access.md) — hiding a listing blocks new sales, not existing customers’ paid rights.

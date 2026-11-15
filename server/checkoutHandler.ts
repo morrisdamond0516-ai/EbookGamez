@@ -45,8 +45,8 @@ export async function createOrderFromStripeSession(
       bookIds.map((id: number) => storage.getBookById(id))
     );
     const orderItemsData: InsertOrderItem[] = booksForOrder
-      .filter((book) => book !== undefined)
-      .map((book, idx) => {
+      .flatMap((book, idx) => {
+        if (!book) return [];
         const fullPrice = parseFloat(book!.price);
         const pType = purchaseTypesList[idx] || "download";
         let chargedPrice = fullPrice;
@@ -82,24 +82,24 @@ export async function createOrderFromStripeSession(
           chargedPrice = Math.max(fullPrice + 1, chargedPrice);
           titleSuffix = " (Read + Download)";
         }
-        return {
+        return [{
           orderId: order.id,
           bookId: book!.id,
           price: chargedPrice.toFixed(2),
           title: book!.title + titleSuffix,
           purchaseType: pType,
-        };
+        }];
       });
 
     await storage.addOrderItems(orderItemsData);
 
-    for (let idx = 0; idx < bookIds.length; idx++) {
-      const pType = purchaseTypesList[idx] || "download";
+    for (const item of orderItemsData) {
+      const pType = item.purchaseType;
       if (pType === "read_online" || pType === "bundle") {
         const oneYearFromNow = new Date();
         oneYearFromNow.setFullYear(oneYearFromNow.getFullYear() + 1);
         await db.insert(readingAccess).values({
-          bookId: bookIds[idx],
+          bookId: item.bookId,
           customerEmail,
           stripeSessionId: sessionId,
           expiresAt: oneYearFromNow,
@@ -150,11 +150,11 @@ export async function createOrderFromStripeSession(
       customerEmail,
       total,
       coupon: session.metadata?.promoCode || undefined,
-      items: orderItemsData.map((oi, idx) => ({
+      items: orderItemsData.map((oi) => ({
         bookId: oi.bookId,
         title: oi.title,
         price: oi.price,
-        genre: booksForOrder[idx]?.genre || "Ebook",
+        genre: booksForOrder.find(book => book?.id === oi.bookId)?.genre || "Ebook",
         purchaseType: oi.purchaseType || "download",
       })),
     }).catch((err) => console.error("[GA4] Unhandled error:", err.message));

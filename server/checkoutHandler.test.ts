@@ -9,6 +9,7 @@ const mockCreateOrder = vi.fn();
 const mockGetOrderBySessionId = vi.fn();
 const mockAddOrderItems = vi.fn();
 const mockGetBookById = vi.fn();
+const mockInsertValues = vi.fn().mockResolvedValue([]);
 
 vi.mock("./storage", () => ({
   storage: {
@@ -19,7 +20,7 @@ vi.mock("./storage", () => ({
   },
   db: {
     insert: vi.fn(() => ({
-      values: vi.fn().mockResolvedValue([]),
+      values: (...args: any[]) => mockInsertValues(...args),
     })),
   },
 }));
@@ -36,6 +37,7 @@ vi.mock("./ga4", () => ({
 // Import the module under test AFTER mocks are declared.
 // ---------------------------------------------------------------------------
 import { createOrderFromStripeSession } from "./checkoutHandler";
+import { getCompletedPurchaseAccess } from "./customerBookAccess";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -134,4 +136,70 @@ describe("createOrderFromStripeSession — total field", () => {
 
     expect(mockCreateOrder).not.toHaveBeenCalled();
   });
+
+  it.each(["download", "read_online", "bundle"])("fulfills a paid %s purchase with correct reading rights", async purchaseType => {
+    const session = makeSession({ metadata: { bookIds: "42", purchaseTypes: purchaseType } });
+    await createOrderFromStripeSession(session.id, session);
+    expect(mockAddOrderItems).toHaveBeenCalledWith([
+      expect.objectContaining({ bookId: 42, purchaseType, orderId: FAKE_ORDER.id }),
+    ]);
+    if (purchaseType === "download") {
+      expect(mockInsertValues).not.toHaveBeenCalled();
+    } else {
+      expect(mockInsertValues).toHaveBeenCalledWith(expect.objectContaining({
+        bookId: 42, customerEmail: "buyer@example.com", stripeSessionId: session.id,
+        expiresAt: expect.any(Date),
+      }));
+    }
+  });
+
+  it("preserves purchase-type alignment if a different book has disappeared", async () => {
+    mockGetBookById.mockImplementation(async (id: number) => id === 42 ? FAKE_BOOK : undefined);
+    const session = makeSession({ metadata: { bookIds: "999,42", purchaseTypes: "download,bundle" } });
+    await createOrderFromStripeSession(session.id, session);
+    expect(mockAddOrderItems).toHaveBeenCalledWith([
+      expect.objectContaining({ bookId: 42, purchaseType: "bundle" }),
+    ]);
+    expect(mockInsertValues).toHaveBeenCalledOnce();
+    expect(mockInsertValues).toHaveBeenCalledWith(expect.objectContaining({ bookId: 42 }));
+  });
+
+  it("honors a payment completed before a book was hidden", async () => {
+    mockGetBookById.mockResolvedValue({ ...FAKE_BOOK, visible: false });
+    await createOrderFromStripeSession("cs_test_already_paid", makeSession());
+    expect(mockAddOrderItems).toHaveBeenCalledWith([
+      expect.objectContaining({ bookId: 42, purchaseType: "download" }),
+    ]);
+  });
+
+  it.each(["download", "read_online", "bundle"])(
+    "connects paid %s fulfillment to the real customer download-access policy",
+    async purchaseType => {
+      const savedOrders: any[] = [];
+      const savedItems: any[] = [];
+      mockCreateOrder.mockImplementation(async data => {
+        const order = { ...data, id: 1 };
+        savedOrders.push(order);
+        return order;
+      });
+      mockAddOrderItems.mockImplementation(async items => { savedItems.push(...items); });
+      const session = makeSession({ metadata: { bookIds: "42", purchaseTypes: purchaseType } });
+      await createOrderFromStripeSession(session.id, session);
+      const rights = await getCompletedPurchaseAccess(
+        savedOrders.filter(order => order.customerEmail === "buyer@example.com"),
+        42,
+        async orderId => savedItems.filter(item => item.orderId === orderId),
+      );
+      expect(rights).toEqual({
+        purchased: true,
+        download: purchaseType !== "read_online",
+        online: purchaseType !== "download",
+      });
+      expect(await getCompletedPurchaseAccess(
+        savedOrders.filter(order => order.customerEmail === "stranger@example.com"),
+        42,
+        async orderId => savedItems.filter(item => item.orderId === orderId),
+      )).toEqual({ purchased: false, download: false, online: false });
+    },
+  );
 });

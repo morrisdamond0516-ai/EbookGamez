@@ -943,6 +943,11 @@ export async function getActiveCheckout(email: string) {
 }
 
 export async function checkoutBook(email: string, bookId: number) {
+  const [book] = await db.select({ id: books.id, visible: books.visible })
+    .from(books).where(eq(books.id, bookId)).limit(1);
+  if (!book || book.visible === false) {
+    return { success: false, error: "This book is not currently available for library checkout." };
+  }
   const subData = await getSubscriptionWithPlan(email);
   if (!subData) return { success: false, error: "No active subscription" };
 

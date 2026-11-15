@@ -380,7 +380,17 @@ export default function BookDetail() {
   const { data: book, isLoading, error } = useQuery<Book>({
     queryKey: ["book", params?.id],
     queryFn: async () => {
-      const response = await fetch(`/api/books/${params?.id}`);
+      const headers: Record<string, string> = {};
+      for (const [key, header] of [
+        ["ebgz_customer_token", "x-customer-token"],
+        ["ebgz_sub_token", "x-subscription-token"],
+        ["ebgz_order_token", "x-order-token"],
+        ["ebgz_admin_token", "x-admin-token"],
+      ]) {
+        const token = localStorage.getItem(key);
+        if (token) headers[header] = token;
+      }
+      const response = await fetch(`/api/books/${params?.id}`, { headers });
       if (!response.ok) {
         throw new Error("Book not found");
       }
@@ -663,7 +673,8 @@ export default function BookDetail() {
       });
 
       if (!response.ok) {
-        throw new Error("Failed to create checkout session");
+        const failure = await response.json().catch(() => ({}));
+        throw new Error(failure.error || "Failed to create checkout session");
       }
 
       const data = await response.json();
@@ -689,7 +700,7 @@ export default function BookDetail() {
       setCheckoutLoading(null);
       toast({
         title: "Error",
-        description: "Failed to start checkout. Please try again.",
+        description: error instanceof Error ? error.message : "Failed to start checkout. Please try again.",
         variant: "destructive",
       });
     }

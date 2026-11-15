@@ -1,4 +1,5 @@
-// Non-destructive customer checks. Does not authenticate, pay, or generate books.
+// Customer checks, including rejected checkout attempts. Never completes payment,
+// authenticates as a customer, or generates books.
 // Chromium must already be installed; supply CHROME_PATH if it is not on PATH.
 import puppeteer from "puppeteer";
 import assert from "node:assert/strict";
@@ -115,6 +116,37 @@ try {
   await check("Paid download rejects anonymous access", async () => {
     const response = await fetch(`${base}/api/books/725/download?format=epub`);
     assert.equal(response.status, 401);
+  });
+  for (const id of [2, 3]) {
+    await check(`Hidden book ${id} rejects public detail and preview requests`, async () => {
+      for (const path of [`/api/books/${id}`, `/api/books/${id}/preview`]) {
+        const response = await fetch(`${base}${path}`);
+        assert.equal(response.status, 404);
+      }
+    });
+    await check(`Hidden book ${id} cannot be purchased through a saved cart`, async () => {
+      for (const purchaseType of ["download", "read_online", "bundle"]) {
+        const response = await fetch(`${base}/api/checkout`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ items: [{ id, purchaseType }] }),
+        });
+        assert.equal(response.status, 409);
+        assert.equal((await response.json()).code, "books_unavailable");
+      }
+    });
+  }
+  await check("Mixed cart rejects unavailable books without partial checkout", async () => {
+    const response = await fetch(`${base}/api/checkout`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items: [{ id: 725 }, { id: 2 }] }),
+    });
+    assert.equal(response.status, 409);
+  });
+  await check("Old hidden-book page links show no purchase buttons", async () => {
+    await visit("/book/2");
+    await page.waitForFunction(() => document.body.innerText.includes("Book Not Found"));
+    assert.equal(await page.$('[data-testid="button-buy-download"]'), null);
+    assert.equal(await page.$('[data-testid="button-buy-bundle"]'), null);
   });
   await check("No browser runtime exceptions", async () => assert.deepEqual(report.pageErrors, []));
 } finally {

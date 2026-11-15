@@ -156,7 +156,8 @@ export default function Cart() {
       });
 
       if (!response.ok) {
-        throw new Error("Failed to create checkout session");
+        const failure = await response.json().catch(() => ({}));
+        throw new Error(failure.error || "Failed to create checkout session");
       }
 
       const data = await response.json();
@@ -181,7 +182,7 @@ export default function Cart() {
       console.error("Checkout error:", error);
       toast({
         title: "Error",
-        description: "Failed to start checkout. Please try again.",
+        description: error instanceof Error ? error.message : "Failed to start checkout. Please try again.",
         variant: "destructive",
       });
       setIsCheckingOut(false);
