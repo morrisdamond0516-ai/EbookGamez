@@ -41,6 +41,8 @@ interface Book {
   author: string;
   price: string;
   rating: string;
+  reviewCount?: number;
+  averageRating?: number | null;
   coverUrl: string;
   genre: string;
   category: string;
@@ -55,6 +57,7 @@ interface Review {
   displayName: string;
   rating: number;
   comment: string | null;
+  verifiedPurchase?: boolean;
   createdAt: string;
 }
 
@@ -62,6 +65,7 @@ interface ReviewsData {
   reviews: Review[];
   averageRating: number;
   totalReviews: number;
+  canReview?: boolean;
 }
 
 function getVisitorId() {
@@ -122,6 +126,15 @@ function StarDisplay({ rating, size = "sm" }: { rating: number; size?: "sm" | "l
   );
 }
 
+function getReviewAuthHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { ...getAuthHeaders() };
+  const customerToken = localStorage.getItem("ebgz_customer_token");
+  if (customerToken) headers["x-customer-token"] = customerToken;
+  const orderToken = localStorage.getItem("ebgz_order_token");
+  if (orderToken) headers["x-order-token"] = orderToken;
+  return headers;
+}
+
 function ReviewSection({ bookId }: { bookId: number }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -134,7 +147,9 @@ function ReviewSection({ bookId }: { bookId: number }) {
   const { data: reviewsData, isLoading } = useQuery<ReviewsData>({
     queryKey: ["reviews", bookId],
     queryFn: async () => {
-      const res = await fetch(`/api/books/${bookId}/reviews`);
+      const res = await fetch(`/api/books/${bookId}/reviews`, {
+        headers: getReviewAuthHeaders(),
+      });
       return res.json();
     },
   });
@@ -155,7 +170,7 @@ function ReviewSection({ bookId }: { bookId: number }) {
     mutationFn: async () => {
       const res = await fetch(`/api/books/${bookId}/reviews`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...getReviewAuthHeaders() },
         body: JSON.stringify({ visitorId, displayName: displayName.trim(), rating, comment: comment.trim() || null }),
       });
       if (!res.ok) {
@@ -168,7 +183,7 @@ function ReviewSection({ bookId }: { bookId: number }) {
       setSubmitted(true);
       queryClient.invalidateQueries({ queryKey: ["reviews", bookId] });
       queryClient.invalidateQueries({ queryKey: ["book", String(bookId)] });
-      toast({ title: "Review submitted", description: "Thank you for your feedback!" });
+      toast({ title: "Review submitted", description: "Thank you for your verified review!" });
     },
     onError: (err: Error) => {
       toast({ title: "Error", description: err.message, variant: "destructive" });
@@ -178,12 +193,13 @@ function ReviewSection({ bookId }: { bookId: number }) {
   const reviews = reviewsData?.reviews || [];
   const avgRating = reviewsData?.averageRating || 0;
   const totalReviews = reviewsData?.totalReviews || 0;
+  const canReview = Boolean(reviewsData?.canReview);
 
   return (
     <div className="mt-16" data-testid="section-reviews">
       <h2 className="text-2xl font-display text-white mb-2 flex items-center gap-2">
         <MessageSquare className="h-6 w-6 text-primary" />
-        Customer Reviews
+        Verified Customer Reviews
       </h2>
 
       {totalReviews > 0 && (
@@ -192,61 +208,71 @@ function ReviewSection({ bookId }: { bookId: number }) {
             <span className="text-3xl font-display text-amber-400">{avgRating.toFixed(1)}</span>
             <div>
               <StarDisplay rating={avgRating} size="lg" />
-              <p className="text-sm text-muted-foreground">{totalReviews} review{totalReviews !== 1 ? "s" : ""}</p>
+              <p className="text-sm text-muted-foreground">{totalReviews} verified review{totalReviews !== 1 ? "s" : ""}</p>
             </div>
           </div>
         </div>
       )}
 
-      <div className="bg-card/50 border border-white/10 rounded-lg p-6 mb-8">
-        <h3 className="text-lg font-display text-white mb-4">
-          {submitted ? "Update Your Review" : "Rate This Book"}
-        </h3>
-        <div className="space-y-4">
-          <div>
-            <label className="text-sm text-muted-foreground mb-1 block">Your Rating</label>
-            <StarRatingInput value={rating} onChange={setRating} />
+      {canReview ? (
+        <div className="bg-card/50 border border-white/10 rounded-lg p-6 mb-8">
+          <h3 className="text-lg font-display text-white mb-4">
+            {submitted ? "Update Your Verified Review" : "Rate This Book"}
+          </h3>
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm text-muted-foreground mb-1 block">Your Rating</label>
+              <StarRatingInput value={rating} onChange={setRating} />
+            </div>
+            <div>
+              <label className="text-sm text-muted-foreground mb-1 block">Your Name</label>
+              <input
+                type="text"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                placeholder="Enter your name"
+                maxLength={50}
+                className="w-full max-w-sm bg-background border border-white/10 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:border-primary focus:outline-none"
+                data-testid="input-reviewer-name"
+              />
+            </div>
+            <div>
+              <label className="text-sm text-muted-foreground mb-1 block">Your Review (optional)</label>
+              <textarea
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder="What did you think of this book?"
+                maxLength={1000}
+                rows={3}
+                className="w-full bg-background border border-white/10 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:border-primary focus:outline-none resize-none"
+                data-testid="input-review-comment"
+              />
+              <p className="text-xs text-muted-foreground mt-1">{comment.length}/1000</p>
+            </div>
+            <Button
+              onClick={() => submitReview.mutate()}
+              disabled={rating === 0 || !displayName.trim() || submitReview.isPending}
+              className="bg-primary text-black hover:bg-primary/90 font-display"
+              data-testid="button-submit-review"
+            >
+              {submitReview.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : (
+                <Send className="h-4 w-4 mr-2" />
+              )}
+              {submitted ? "Update Review" : "Submit Verified Review"}
+            </Button>
           </div>
-          <div>
-            <label className="text-sm text-muted-foreground mb-1 block">Your Name</label>
-            <input
-              type="text"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              placeholder="Enter your name"
-              maxLength={50}
-              className="w-full max-w-sm bg-background border border-white/10 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:border-primary focus:outline-none"
-              data-testid="input-reviewer-name"
-            />
-          </div>
-          <div>
-            <label className="text-sm text-muted-foreground mb-1 block">Your Review (optional)</label>
-            <textarea
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder="What did you think of this book?"
-              maxLength={1000}
-              rows={3}
-              className="w-full bg-background border border-white/10 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:border-primary focus:outline-none resize-none"
-              data-testid="input-review-comment"
-            />
-            <p className="text-xs text-muted-foreground mt-1">{comment.length}/1000</p>
-          </div>
-          <Button
-            onClick={() => submitReview.mutate()}
-            disabled={rating === 0 || !displayName.trim() || submitReview.isPending}
-            className="bg-primary text-black hover:bg-primary/90 font-display"
-            data-testid="button-submit-review"
-          >
-            {submitReview.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin mr-2" />
-            ) : (
-              <Send className="h-4 w-4 mr-2" />
-            )}
-            {submitted ? "Update Review" : "Submit Review"}
-          </Button>
         </div>
-      </div>
+      ) : (
+        <div className="bg-card/40 border border-white/10 rounded-lg p-5 mb-8 text-sm text-muted-foreground font-serif">
+          Only verified buyers or Reading Pass readers who have accessed this book can leave a rating or review.{" "}
+          <Link href="/login" className="text-primary hover:underline">
+            Sign in to your account
+          </Link>{" "}
+          with your purchase email to submit a verified review.
+        </div>
+      )}
 
       {isLoading ? (
         <div className="flex justify-center py-8">
@@ -325,8 +351,10 @@ function SuggestionSection({ bookId }: { bookId: number }) {
                 {book.title}
               </h4>
               <div className="flex items-center gap-1 mt-1">
-                <StarDisplay rating={parseFloat(book.rating)} />
-                <span className="text-xs text-muted-foreground ml-1">${parseFloat(book.price).toFixed(2)}</span>
+                {(book.reviewCount ?? 0) > 0 && book.averageRating != null && book.averageRating > 0 && (
+                  <StarDisplay rating={book.averageRating} />
+                )}
+                <span className="text-xs text-muted-foreground">${parseFloat(book.price).toFixed(2)}</span>
               </div>
             </motion.div>
           </Link>
@@ -799,7 +827,8 @@ export default function BookDetail() {
   }
 
   const price = parseFloat(book.price);
-  const rating = parseFloat(book.rating);
+  const reviewCount = book.reviewCount ?? 0;
+  const rating = reviewCount > 0 && book.averageRating != null ? book.averageRating : 0;
 
   return (
     <div className="min-h-screen bg-background text-foreground font-body">
@@ -881,15 +910,24 @@ export default function BookDetail() {
             </div>
 
             <div className="flex items-center gap-4 mb-6">
-              <div className="flex items-center gap-1 text-primary">
-                {[...Array(5)].map((_, i) => (
-                  <Star 
-                    key={i} 
-                    className={`h-5 w-5 ${i < Math.floor(rating) ? "fill-current" : "opacity-30"}`} 
-                  />
-                ))}
-                <span className="ml-2 text-white font-display">{rating.toFixed(1)}</span>
-              </div>
+              {reviewCount > 0 && rating > 0 ? (
+                <div className="flex items-center gap-1 text-primary">
+                  {[...Array(5)].map((_, i) => (
+                    <Star 
+                      key={i} 
+                      className={`h-5 w-5 ${i < Math.floor(rating) ? "fill-current" : "opacity-30"}`} 
+                    />
+                  ))}
+                  <span className="ml-2 text-white font-display">{rating.toFixed(1)}</span>
+                  <span className="ml-1 text-sm text-muted-foreground font-serif">
+                    ({reviewCount} verified review{reviewCount !== 1 ? "s" : ""})
+                  </span>
+                </div>
+              ) : (
+                <span className="text-sm text-muted-foreground font-serif italic" data-testid="text-no-reviews-yet">
+                  No customer reviews yet
+                </span>
+              )}
             </div>
 
             <Separator className="bg-white/10 my-6" />

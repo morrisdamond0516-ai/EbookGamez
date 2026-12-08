@@ -244,8 +244,7 @@ function GameCard({ game }: { game: GameDownload }) {
         </p>
 
         <div className="flex items-center gap-4 text-xs text-white/50">
-          <span className="flex items-center gap-1"><Users className="h-3 w-3" /> {game.players}</span>
-          <span className="flex items-center gap-1"><Star className="h-3 w-3 text-primary" /> {game.rating}</span>
+          <span className="flex items-center gap-1"><Users className="h-3 w-3" /> {game.category}</span>
         </div>
 
         <div className="flex flex-wrap gap-1.5">
@@ -354,8 +353,11 @@ export default function Downloads() {
             <h1 className="text-4xl md:text-6xl font-display text-white mb-4">
               Get the <span className="text-primary">Biggest Games</span>
             </h1>
-            <p className="text-white/60 font-serif text-lg mb-8">
-              Official download links for the most popular games. Safe, verified, and always up to date.
+            <p className="text-white/60 font-serif text-lg mb-4">
+              Official download links for popular PC and console games. Every button links directly to the publisher's official site.
+            </p>
+            <p className="text-xs text-white/50 font-serif mb-8 max-w-2xl mx-auto" data-testid="text-downloads-disclaimer">
+              Independent Directory Notice: EbookGamez is not affiliated with, endorsed by, or sponsored by any of the game publishers or developers listed below. All game titles and trademarks belong to their respective owners.
             </p>
 
             <div className="relative max-w-md mx-auto">
@@ -415,9 +417,9 @@ export default function Downloads() {
           <div className="bg-white/[0.03] border border-white/10 rounded-lg p-6 flex items-start gap-4 max-w-3xl mx-auto">
             <Shield className="h-6 w-6 text-primary flex-shrink-0 mt-1" />
             <div>
-              <h3 className="font-display text-white mb-2">Safe Downloads Only</h3>
+              <h3 className="font-display text-white mb-2">Safe Official Links &amp; Trademark Notice</h3>
               <p className="text-white/50 text-sm font-serif leading-relaxed">
-                Every link on this page goes directly to the official game website or store. We never host game files ourselves and we never link to third-party download sites. Your safety comes first.
+                Every link on this page goes directly to the official game website or authorized store. We never host third-party game files or mirror downloads. EbookGamez is an independent directory and is not affiliated with, endorsed by, or sponsored by Epic Games, Roblox Corporation, Mojang Studios, Riot Games, Electronic Arts, Rockstar Games, Activision, Valve, or any other listed publisher. All trademarks belong to their respective owners.
               </p>
             </div>
           </div>

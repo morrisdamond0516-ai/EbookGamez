@@ -52,7 +52,7 @@ outputType = "webview"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "fuser -k 5000/tcp 2>/dev/null; sleep 2; NODE_OPTIONS='--max-old-space-size=2048' npm run dev"
+args = "NODE_OPTIONS='--max-old-space-size=2048' npm run dev"
 waitForPort = 5000
 
 [[workflows.workflow]]

@@ -503,7 +503,7 @@ export default function Subscription() {
             transition={{ delay: 0.1 }}
             className="text-lg text-muted-foreground max-w-2xl mx-auto mb-3"
           >
-            Read from our entire library of 545+ ebooks — then download your favorites to keep forever.
+            Read from our entire library of 600+ ebooks — then download your favorites to keep forever.
           </motion.p>
           <motion.p
             initial={{ opacity: 0 }}
@@ -978,7 +978,7 @@ export default function Subscription() {
                         </li>
                         <li className="flex items-center gap-2">
                           <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                          <span>545+ book library</span>
+                          <span>600+ book library</span>
                         </li>
                         <li className="flex items-center gap-2">
                           <Check className="w-4 h-4 text-emerald-400 shrink-0" />

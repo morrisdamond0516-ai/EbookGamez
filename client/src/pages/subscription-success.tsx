@@ -269,7 +269,7 @@ export default function SubscriptionSuccess() {
             className="text-muted-foreground mb-8"
             data-testid="text-subscription-success-message"
           >
-            Your subscription is now active. Start exploring our library of 545+ ebooks right away.
+            Your subscription is now active. Start exploring our library of 600+ ebooks right away.
           </motion.p>
 
           {/* Plan details — gated behind email verification */}

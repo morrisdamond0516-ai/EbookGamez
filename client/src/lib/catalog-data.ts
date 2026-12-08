@@ -69,7 +69,8 @@ export interface Book {
   title: string;
   author: string;
   price: number;
-  rating: number;
+  rating?: number | null;
+  reviewCount?: number;
   cover: string;
   genre: string;
   category: string;

@@ -11,7 +11,8 @@ interface BookProps {
   title: string;
   author: string;
   price: number;
-  rating: number;
+  rating?: number | null;
+  reviewCount?: number;
   cover: string;
   genre: string;
   fitMode?: "cover" | "contain";
@@ -102,7 +103,7 @@ export function getExclusiveDaysLeft(until: string | null | undefined): number |
   return Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
 }
 
-export function BookCard({ id, title, author, price, rating, cover, genre, fitMode, subscriberExclusiveUntil, onBuy }: BookProps) {
+export function BookCard({ id, title, author, price, rating, reviewCount, cover, genre, fitMode, subscriberExclusiveUntil, onBuy }: BookProps) {
   const [imgError, setImgError] = useState(false);
   const [useRawCover, setUseRawCover] = useState(false);
   useEffect(() => {
@@ -177,15 +178,17 @@ export function BookCard({ id, title, author, price, rating, cover, genre, fitMo
             {title}
           </h3>
           <p className="text-sm text-muted-foreground font-serif italic mb-2">by {author}</p>
-          <div className="flex items-center space-x-1 text-primary/80 text-xs">
-            {[...Array(5)].map((_, i) => (
-              <Star 
-                key={i} 
-                className={`h-3 w-3 ${i < Math.floor(rating) ? "fill-current" : "opacity-30"}`} 
-              />
-            ))}
-            <span className="ml-2 text-muted-foreground">({rating})</span>
-          </div>
+          {(reviewCount ?? 0) > 0 && rating != null && rating > 0 && (
+            <div className="flex items-center space-x-1 text-primary/80 text-xs">
+              {[...Array(5)].map((_, i) => (
+                <Star 
+                  key={i} 
+                  className={`h-3 w-3 ${i < Math.floor(rating) ? "fill-current" : "opacity-30"}`} 
+                />
+              ))}
+              <span className="ml-2 text-muted-foreground">({rating.toFixed(1)})</span>
+            </div>
+          )}
         </CardContent>
         
         <CardFooter className="p-4 pt-0 flex items-center justify-between gap-2 border-t border-white/5 mt-auto bg-black/20">

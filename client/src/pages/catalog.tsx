@@ -28,6 +28,8 @@ interface ApiBook {
   author: string;
   price: string;
   rating: string;
+  reviewCount?: number;
+  averageRating?: number | null;
   coverUrl: string;
   genre: string;
   category: string;
@@ -141,7 +143,8 @@ export default function Catalog() {
         title: book.title,
         author: book.author,
         price: parseFloat(book.price),
-        rating: parseFloat(book.rating),
+        rating: book.averageRating ?? null,
+        reviewCount: book.reviewCount ?? 0,
         cover: book.coverUrl,
         genre: book.genre,
         category: book.category,

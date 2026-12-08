@@ -5,7 +5,7 @@ import { fileURLToPath } from "url";
 import { injectCanonical, injectOpenGraph, extractBookId, injectBookOpenGraph, extractEbookSlug, injectEbookLandingMeta, injectProductAppJsonLd, injectEbooksJsonLd, toSlug, titleSlugSql, type EbookLandingData } from "./seoUtils";
 import { db } from "./storage";
 import { books, bookReviews } from "@shared/schema";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -65,9 +65,13 @@ export function serveStatic(app: Express) {
           sql`${books.visible} = true and ${titleSlugSql} = ${ebookSlug}`
         ).limit(1);
         if (book) {
-          const [rev] = await db.select({ count: sql<number>`count(*)` }).from(bookReviews).where(eq(bookReviews.bookId, book.id));
+          const [rev] = await db
+            .select({ count: sql<number>`count(*)`, avg: sql<number>`avg(${bookReviews.rating})` })
+            .from(bookReviews)
+            .where(and(eq(bookReviews.bookId, book.id), eq(bookReviews.verifiedPurchase, true)));
           const reviewCount = Number(rev?.count ?? 0);
-          html = injectEbookLandingMeta(html, { ...book, reviewCount } as EbookLandingData);
+          const verifiedRating = reviewCount > 0 && rev?.avg != null ? Number(rev.avg).toFixed(1) : "0.0";
+          html = injectEbookLandingMeta(html, { ...book, rating: verifiedRating, reviewCount } as EbookLandingData);
         }
       } catch {
         // Non-fatal: fall back to generic tags.

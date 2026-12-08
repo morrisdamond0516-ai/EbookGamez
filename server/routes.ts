@@ -29,6 +29,7 @@ import subscriptionSessionRouter from "./subscriptionSessionRoute";
 import { registerNewsletterRoutes } from "./newsletter";
 import { triggerTestAlert, getAlertHistory } from "./healthMonitor";
 import { canViewCatalogBook, createCheckoutAvailabilityGuard, getCompletedPurchaseAccess } from "./customerBookAccess";
+import { attachVerifiedReviewStats, hasVerifiedBookAccess } from "./reviewVerification";
 const epub = (epubGenMemory as any).default || epubGenMemory;
 
 // Ensure upload directories exist
@@ -1094,8 +1095,10 @@ Sitemap: https://ebookgamez.com/sitemap.xml
           storage.getBookCount({ category: filters.category, genre: filters.genre, search: filters.search, includeHidden }),
         ]);
 
+        const booksWithStats = await attachVerifiedReviewStats(allBooks);
+
         res.json({
-          books: allBooks,
+          books: booksWithStats,
           total,
           page: pageNum,
           perPage,
@@ -1103,7 +1106,8 @@ Sitemap: https://ebookgamez.com/sitemap.xml
         });
       } else {
         const allBooks = await storage.getAllBooks(filters);
-        res.json(allBooks);
+        const booksWithStats = await attachVerifiedReviewStats(allBooks);
+        res.json(booksWithStats);
       }
     } catch (error) {
       console.error("Error fetching books:", error);
@@ -2288,14 +2292,16 @@ Sitemap: https://ebookgamez.com/sitemap.xml
 
       if (!book) return res.status(404).json({ error: "Book not found" });
 
-      // Fetch review stats
+      // Fetch verified review stats only
       const reviewStats = await db.select({
         count: sql<number>`count(*)`,
         avg: sql<number>`avg(rating)`,
-      }).from(bookReviews).where(eq(bookReviews.bookId, book.id));
+      }).from(bookReviews).where(
+        and(eq(bookReviews.bookId, book.id), eq(bookReviews.verifiedPurchase, true))
+      );
 
       const reviewCount = Number(reviewStats[0]?.count ?? 0);
-      const avgRating = reviewCount > 0 ? Number(reviewStats[0]?.avg ?? book.rating) : Number(book.rating);
+      const avgRating = reviewCount > 0 ? Math.round(Number(reviewStats[0]?.avg ?? 0) * 10) / 10 : null;
 
       res.json({ ...book, reviewCount, averageRating: avgRating });
     } catch (error) {
@@ -2346,7 +2352,8 @@ Sitemap: https://ebookgamez.com/sitemap.xml
         return res.status(404).json({ error: "Book not found" });
       }
       
-      res.json(book);
+      const [bookWithStats] = await attachVerifiedReviewStats([book]);
+      res.json(bookWithStats);
     } catch (error) {
       console.error("Error fetching book:", error);
       res.status(500).json({ error: "Failed to fetch book" });
@@ -2610,9 +2617,29 @@ Sitemap: https://ebookgamez.com/sitemap.xml
     try {
       const bookId = parseInt(req.params.id);
       if (isNaN(bookId)) return res.status(400).json({ error: "Invalid book ID" });
-      const reviews = await db.select().from(bookReviews).where(eq(bookReviews.bookId, bookId)).orderBy(desc(bookReviews.createdAt));
+      const reviews = await db
+        .select({
+          id: bookReviews.id,
+          bookId: bookReviews.bookId,
+          visitorId: bookReviews.visitorId,
+          displayName: bookReviews.displayName,
+          rating: bookReviews.rating,
+          comment: bookReviews.comment,
+          verifiedPurchase: bookReviews.verifiedPurchase,
+          createdAt: bookReviews.createdAt,
+        })
+        .from(bookReviews)
+        .where(and(eq(bookReviews.bookId, bookId), eq(bookReviews.verifiedPurchase, true)))
+        .orderBy(desc(bookReviews.createdAt));
       const avg = reviews.length > 0 ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : 0;
-      res.json({ reviews, averageRating: Math.round(avg * 10) / 10, totalReviews: reviews.length });
+      const email = getAuthenticatedEmail(req);
+      const canReview = email ? await hasVerifiedBookAccess(email, bookId) : false;
+      res.json({
+        reviews,
+        averageRating: reviews.length > 0 ? Math.round(avg * 10) / 10 : 0,
+        totalReviews: reviews.length,
+        canReview,
+      });
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch reviews" });
     }
@@ -2625,20 +2652,62 @@ Sitemap: https://ebookgamez.com/sitemap.xml
       const book = await storage.getBookById(bookId);
       if (!book) return res.status(404).json({ error: "Book not found" });
 
+      const email = getAuthenticatedEmail(req);
+      if (!email) {
+        return res.status(401).json({
+          error: "Please sign in with the email you used to purchase or access this book to leave a verified review.",
+        });
+      }
+
+      const verified = await hasVerifiedBookAccess(email, bookId);
+      if (!verified) {
+        return res.status(403).json({
+          error: "Only verified buyers or Reading Pass readers who have accessed this book can submit a review.",
+        });
+      }
+
       const { visitorId, displayName, rating, comment } = req.body;
-      if (!visitorId || !displayName || !rating) return res.status(400).json({ error: "Missing required fields" });
+      if (!displayName || !rating) return res.status(400).json({ error: "Missing required fields" });
       if (rating < 1 || rating > 5) return res.status(400).json({ error: "Rating must be 1-5" });
       if (displayName.trim().length < 1 || displayName.trim().length > 50) return res.status(400).json({ error: "Name must be 1-50 characters" });
       if (comment && comment.length > 1000) return res.status(400).json({ error: "Comment too long (max 1000 chars)" });
 
-      const existing = await db.select().from(bookReviews).where(sql`${bookReviews.bookId} = ${bookId} AND ${bookReviews.visitorId} = ${visitorId}`).limit(1);
+      const normalizedEmail = email.trim().toLowerCase();
+      const safeVisitorId = typeof visitorId === "string" && visitorId.trim() ? visitorId.trim() : `acct_${normalizedEmail}`;
+
+      const existing = await db
+        .select()
+        .from(bookReviews)
+        .where(and(eq(bookReviews.bookId, bookId), sql`LOWER(${bookReviews.customerEmail}) = ${normalizedEmail}`))
+        .limit(1);
+
       if (existing.length > 0) {
-        await db.update(bookReviews).set({ rating, comment: comment || null, displayName: displayName.trim() }).where(eq(bookReviews.id, existing[0].id));
+        await db
+          .update(bookReviews)
+          .set({
+            rating,
+            comment: comment || null,
+            displayName: displayName.trim(),
+            verifiedPurchase: true,
+            customerEmail: normalizedEmail,
+          })
+          .where(eq(bookReviews.id, existing[0].id));
       } else {
-        await db.insert(bookReviews).values({ bookId, visitorId, displayName: displayName.trim(), rating, comment: comment || null });
+        await db.insert(bookReviews).values({
+          bookId,
+          visitorId: safeVisitorId,
+          customerEmail: normalizedEmail,
+          verifiedPurchase: true,
+          displayName: displayName.trim(),
+          rating,
+          comment: comment || null,
+        });
       }
 
-      const allReviews = await db.select().from(bookReviews).where(eq(bookReviews.bookId, bookId));
+      const allReviews = await db
+        .select()
+        .from(bookReviews)
+        .where(and(eq(bookReviews.bookId, bookId), eq(bookReviews.verifiedPurchase, true)));
       const avg = allReviews.reduce((s, r) => s + r.rating, 0) / allReviews.length;
       const newRating = Math.round(avg * 10) / 10;
       await db.update(books).set({ rating: newRating.toFixed(2) }).where(eq(books.id, bookId));
@@ -2668,13 +2737,12 @@ Sitemap: https://ebookgamez.com/sitemap.xml
         const bGenreWords = b.genre.toLowerCase().split(/[\s\/]+/);
         const genreOverlap = bookGenreWords.filter(w => bGenreWords.includes(w)).length;
         score += genreOverlap * 2;
-        score += parseFloat(b.rating || "0") * 0.5;
         score += Math.random() * 2;
         return { ...b, score };
       });
 
       scored.sort((a, b) => b.score - a.score);
-      const suggestions = scored.slice(0, 6).map(({ score, ...b }) => b);
+      const suggestions = await attachVerifiedReviewStats(scored.slice(0, 6).map(({ score, ...b }) => b));
       res.json(suggestions);
     } catch (error) {
       res.status(500).json({ error: "Failed to get suggestions" });
@@ -3237,12 +3305,15 @@ Sitemap: https://ebookgamez.com/sitemap.xml
       if (review.length === 0) return res.status(404).json({ error: "Review not found" });
       const bookId = review[0].bookId;
       await db.delete(bookReviews).where(eq(bookReviews.id, reviewId));
-      const remaining = await db.select().from(bookReviews).where(eq(bookReviews.bookId, bookId));
+      const remaining = await db
+        .select()
+        .from(bookReviews)
+        .where(and(eq(bookReviews.bookId, bookId), eq(bookReviews.verifiedPurchase, true)));
       if (remaining.length > 0) {
         const avg = remaining.reduce((s, r) => s + r.rating, 0) / remaining.length;
         await db.update(books).set({ rating: (Math.round(avg * 10) / 10).toFixed(2) }).where(eq(books.id, bookId));
       } else {
-        await db.update(books).set({ rating: "4.50" }).where(eq(books.id, bookId));
+        await db.update(books).set({ rating: "0.00" }).where(eq(books.id, bookId));
       }
       res.json({ success: true });
     } catch (error) {

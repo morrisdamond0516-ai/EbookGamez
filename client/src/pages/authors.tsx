@@ -62,7 +62,7 @@ export default function Authors() {
             transition={{ delay: 0.1 }}
             className="text-lg text-muted-foreground max-w-2xl mx-auto"
           >
-            Reach thousands of readers. Keep more of what you earn. Your stories deserve a home.
+            Share your stories with readers on EbookGamez. Keep more of what you earn. Your stories deserve a home.
           </motion.p>
         </div>
       </section>
@@ -71,7 +71,7 @@ export default function Authors() {
         <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6 mb-16">
           {[
             { icon: DollarSign, title: "70% Royalties", desc: "You keep 70% of every sale. We handle hosting, payments, and marketing — you focus on writing.", color: "text-emerald-400" },
-            { icon: Users, title: "Growing Audience", desc: "Our library has 545+ titles and thousands of monthly visitors actively looking for new reads.", color: "text-blue-400" },
+            { icon: Users, title: "Growing Catalog", desc: "Join our library of 600+ titles across fiction, nonfiction, and specialty genres.", color: "text-blue-400" },
             { icon: Shield, title: "Full Control", desc: "Set your own pricing. Update your work anytime. No exclusivity requirements — publish everywhere.", color: "text-amber-400" },
           ].map((item, i) => (
             <motion.div key={i} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 * i }}>

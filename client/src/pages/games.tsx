@@ -811,7 +811,7 @@ export default function Games() {
                     <Crown className="h-6 w-6 text-yellow-400" />
                     <h2 className="text-2xl font-display text-white tracking-wide">MOST POPULAR</h2>
                     <span className="text-xs font-serif text-yellow-400/70 bg-yellow-400/10 border border-yellow-400/20 px-2 py-0.5 rounded-full">
-                      Millions Playing Now
+                      Featured Browser Games
                     </span>
                   </div>
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-6">
@@ -844,9 +844,8 @@ export default function Games() {
                           <h3 className="font-display text-white text-base md:text-lg group-hover:text-yellow-400 transition-colors">{game.title}</h3>
                           <div className="flex items-center justify-between mt-1.5">
                             <p className="text-xs text-muted-foreground font-serif">{game.category}</p>
-                            <span className="flex items-center gap-1 text-[10px] text-green-400 font-serif">
-                              <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse inline-block" />
-                              {game.players}
+                            <span className="text-[10px] text-primary/80 font-serif">
+                              Free to Play
                             </span>
                           </div>
                           <div className="flex flex-wrap gap-1 mt-2">

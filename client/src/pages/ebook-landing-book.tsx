@@ -106,8 +106,8 @@ export default function EbookLandingBook() {
   // ---------------------------------------------------------------------------
 
   const price = parseFloat(book.price ?? "9.99");
-  const rating = book.averageRating ?? parseFloat(book.rating ?? "4.5");
   const reviewCount = book.reviewCount ?? 0;
+  const rating = reviewCount > 0 && book.averageRating != null ? book.averageRating : 0;
   const description = (book.description ?? "").trim();
   const bullets = extractBullets(description);
   const chapterCount = estimateChapters(description, book.title);
@@ -190,17 +190,19 @@ export default function EbookLandingBook() {
               </p>
             </div>
 
-            {/* Rating */}
-            {(reviewCount > 0 || rating > 0) && (
+            {/* Rating — only shown when verified customer reviews exist */}
+            {reviewCount > 0 && rating > 0 ? (
               <div className="flex items-center gap-3">
                 <StarDisplay rating={rating} size="lg" />
                 <span className="text-amber-400 font-display text-lg">{rating.toFixed(1)}</span>
-                {reviewCount > 0 && (
-                  <span className="text-muted-foreground text-sm">
-                    ({reviewCount} review{reviewCount !== 1 ? "s" : ""})
-                  </span>
-                )}
+                <span className="text-muted-foreground text-sm">
+                  ({reviewCount} verified review{reviewCount !== 1 ? "s" : ""})
+                </span>
               </div>
+            ) : (
+              <p className="text-sm text-muted-foreground font-serif italic">
+                No customer reviews yet
+              </p>
             )}
 
             {/* Stats row */}
@@ -342,7 +344,7 @@ interface LandingBook {
   coverUrl: string;
   description?: string;
   reviewCount?: number;
-  averageRating?: number;
+  averageRating?: number | null;
   createdAt: string;
 }
 

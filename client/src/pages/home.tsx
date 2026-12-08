@@ -22,6 +22,8 @@ interface Book {
   author: string;
   price: string;
   rating: string;
+  reviewCount?: number;
+  averageRating?: number | null;
   coverUrl: string;
   genre: string;
   description?: string;
@@ -596,7 +598,8 @@ export default function Home() {
                     title={book.title}
                     author={book.author}
                     price={parseFloat(book.price)}
-                    rating={parseFloat(book.rating)}
+                    rating={book.averageRating ?? null}
+                    reviewCount={book.reviewCount ?? 0}
                     cover={book.coverUrl}
                     genre={book.genre}
                     subscriberExclusiveUntil={book.subscriberExclusiveUntil}
