@@ -759,3 +759,17 @@ mtime_ms = 1796796417753
 storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:a3aa5aa5-5b39-456a-a510-7a80e97ba33a/8b620a8f-a816-46c5-baac-910fe081a07b/6ba89f9b-cdef-4e4b-abf7-675819d8626e"
 storage_version_token = "1796796418488832"
 content_type = "image/png"
+
+[[outputs]]
+id = "qf8n3ronjvbpYPfgumGKr"
+uri = "file://generated-artifacts/fresh-ebook-sync-reconciliation-2026-12-08.html"
+type = "html"
+title = "Fresh Ebook Sync Reconciliation"
+description = "Read-only live-versus-Replit comparison with the 42 missing titles, 43 reusable stubs, 13 exact-content duplicate groups, 26 manuscript differences, and a count-parity plan."
+logical_id = "f857a6ad-cfe3-423c-a826-382adfc98f5a"
+content_hash = "sha256:acdac909707b5daad691083d66d2af71ef3b8455d25db92b675534e17c8751b1"
+size = 21082
+mtime_ms = 1796801460576
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:a3aa5aa5-5b39-456a-a510-7a80e97ba33a/f857a6ad-cfe3-423c-a826-382adfc98f5a/3c20000a-9ed4-4e3c-ae7e-df383ea80f10"
+storage_version_token = "1796801461449480"
+content_type = "text/html"
