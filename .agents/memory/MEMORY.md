@@ -5,3 +5,4 @@
 - [Preview error attribution](preview-error-attribution.md) — anonymous embedded-preview errors need fresh-browser reproduction or a script location before blaming app source.
 - [Customer descriptions](customer-descriptions.md) — fix the generation/publishing cause and all storefront blurbs together; preserve the stylish Z and non-description book data.
 - [Withdrawn-book access](withdrawn-book-access.md) — hiding a listing blocks new sales, not existing customers’ paid rights.
+- [Extended titles are distinct books](extended-titles.md) — books sharing a base title with different extended titles and different content are separate books, not duplicates.
