@@ -745,3 +745,17 @@ mtime_ms = 1796784729136
 storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:a3aa5aa5-5b39-456a-a510-7a80e97ba33a/59f8304f-71bb-474d-ab2a-759a48971a6d/59aaabb9-2fd6-49b0-8525-0c3ec62bea10"
 storage_version_token = "1796784730275494"
 content_type = "text/html"
+
+[[outputs]]
+id = "0bwqiiSOpixDYm5fAMhhP"
+uri = "file://generated-artifacts/mastering-micro-meditations-cover-699.png"
+type = "image"
+title = "Original Cover for Draft 699 (Mastering Micro-Meditations)"
+description = "Recovered from /objstore/covers/ai-bg-classic-239-1771392554541.png (still saved in draft 699's background_url)."
+logical_id = "8b620a8f-a816-46c5-baac-910fe081a07b"
+content_hash = "sha256:2da4545e28f10de67faed293a4b21705717d1688d8016a4fd24ae387b857c102"
+size = 1575102
+mtime_ms = 1796796417753
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:a3aa5aa5-5b39-456a-a510-7a80e97ba33a/8b620a8f-a816-46c5-baac-910fe081a07b/6ba89f9b-cdef-4e4b-abf7-675819d8626e"
+storage_version_token = "1796796418488832"
+content_type = "image/png"
