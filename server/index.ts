@@ -1116,6 +1116,14 @@ async function applyPromoSchemaChanges(): Promise<void> {
   // Apply promo_usages schema changes (status column + unique index + orphaned lock cleanup).
   // Runs before registerRoutes so the unique index exists before any checkout requests.
   await applyPromoSchemaChanges();
+  // Load the admin's auto-resume switch (DB, OFF by default) before any boot-time resume decision.
+  try {
+    const { loadStartupAutoResumeSetting } = await import("./startupFlags");
+    const on = await loadStartupAutoResumeSetting();
+    console.log(`[Startup] Auto-resume on restart: ${on ? "ON (admin switch)" : "OFF"}`);
+  } catch (e: any) {
+    console.error("[Startup] loadStartupAutoResumeSetting failed (treated as OFF):", e.message);
+  }
   // Automatic draft -> storefront sync + change log (database trigger, idempotent).
   try {
     const { ensureBookSyncTrigger } = await import("./bookSyncTrigger");
@@ -1196,29 +1204,15 @@ async function applyPromoSchemaChanges(): Promise<void> {
       startHealthMonitor();
       
       setTimeout(async () => {
+        // Resume is controlled by the admin in the app (Content Studio -> Auto-resume card). The "Resume on server
+        // restart" switch is stored in the database and is OFF by default, so a deploy/restart never spends money by itself.
         if (isStartupAutoResumeDisabled()) {
-          console.log(
-            "[Startup] Auto-resume PAUSED (default). No generation runs on boot. " +
-              "Use Content Studio buttons to run generation manually. (ENABLE_STARTUP_AUTO_RESUME=true opts in — not recommended: it once cost ~$300.)",
-          );
+          console.log("[Startup] Auto-resume is OFF (admin switch). Nothing resumes on boot — use Content Studio -> Auto-resume -> Resume now.");
           return;
         }
-        try {
-          const resumed = await resumePendingJobs();
-          if (resumed > 0) {
-            log(`Resumed ${resumed} pending generation jobs`);
-          }
-          const draftResumed = await resumeInterruptedDrafts();
-          if (draftResumed > 0) {
-            log(`Auto-resuming ${draftResumed} interrupted draft(s)`);
-          }
-          await demotePublishedWithoutReachableCover();
-          await autoResumeTargetedOrBulk();
-          await autoResumeIllustrations();
-          await autoResumeBulkPublish();
-        } catch (err) {
-          console.error('Error resuming pending jobs:', err);
-        }
+        console.log("[Startup] Auto-resume switch is ON (set by admin) — resuming now.");
+        const { runResume } = await import("./resumeControl");
+        await runResume("boot");
       }, 5000);
     },
   );

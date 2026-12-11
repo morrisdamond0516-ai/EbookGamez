@@ -41,6 +41,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { LiveSyncStatus } from "@/components/live-sync-status";
+import { AutoResumeControl } from "@/components/auto-resume-control";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -4560,6 +4561,7 @@ function ContentStudioMain() {
                     </TableBody>
                   </Table>
 
+                  <AutoResumeControl />
                   <LiveSyncStatus />
 
                   {publishedDraftsAll.length > 0 && (

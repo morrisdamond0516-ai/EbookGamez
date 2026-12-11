@@ -4885,6 +4885,45 @@ Respond in JSON format only:
     }
   });
 
+  // ---- Auto-resume control (admin decides; nothing resumes on its own unless the switch is ON) ----
+  app.get("/api/admin/auto-resume", async (req, res) => {
+    if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    const { getStartupAutoResumeState } = await import("./startupFlags");
+    const { isResumeRunning } = await import("./resumeControl");
+    res.json({ ...getStartupAutoResumeState(), running: isResumeRunning() });
+  });
+  app.post("/api/admin/auto-resume", async (req, res) => {
+    if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    try {
+      const { setStartupAutoResume, getStartupAutoResumeState } = await import("./startupFlags");
+      await setStartupAutoResume(req.body?.onRestart === true);
+      res.json(getStartupAutoResumeState());
+    } catch (error) {
+      console.error("Error saving auto-resume setting:", error);
+      res.status(500).json({ error: "Failed to save setting" });
+    }
+  });
+  // Read-only: what "Resume now" would start (nothing is generated here)
+  app.get("/api/admin/auto-resume/preview", async (req, res) => {
+    if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    try {
+      const { previewResume } = await import("./resumeControl");
+      res.json(await previewResume());
+    } catch (error) {
+      console.error("Error previewing resume:", error);
+      res.status(500).json({ error: "Failed to preview resume" });
+    }
+  });
+  // The ONLY way (besides the opt-in boot switch) to start a resume: an explicit admin click.
+  app.post("/api/admin/auto-resume/run", async (req, res) => {
+    if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    const { runResume, isResumeRunning, previewResume } = await import("./resumeControl");
+    if (isResumeRunning()) return res.status(409).json({ error: "A resume is already running." });
+    const preview = await previewResume();
+    runResume("button").catch((e) => console.error("[Resume] failed:", e));
+    res.json({ started: true, preview });
+  });
+
   // GET /api/admin/live-compare[?refresh=1] — read-only Cursor vs live comparison (server/liveCompare.ts). Never writes to live.
   app.get("/api/admin/live-compare", async (req, res) => {
     if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
