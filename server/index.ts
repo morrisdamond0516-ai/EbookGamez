@@ -1115,6 +1115,13 @@ async function applyPromoSchemaChanges(): Promise<void> {
   // Apply promo_usages schema changes (status column + unique index + orphaned lock cleanup).
   // Runs before registerRoutes so the unique index exists before any checkout requests.
   await applyPromoSchemaChanges();
+  // Automatic draft -> storefront sync + change log (database trigger, idempotent).
+  try {
+    const { ensureBookSyncTrigger } = await import("./bookSyncTrigger");
+    await ensureBookSyncTrigger();
+  } catch (e: any) {
+    console.error("[Startup] ensureBookSyncTrigger failed:", e.message);
+  }
   // Run cover-path migration in background — does not block server startup.
   // Guarded against overlapping runs via _fixLocalCoverPathsRunning.
   setTimeout(() => fixLocalCoverPaths().catch(e => console.error("[Startup] Unhandled fixLocalCoverPaths error:", e.message)), 5000);

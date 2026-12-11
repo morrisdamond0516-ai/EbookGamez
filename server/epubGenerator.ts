@@ -8,9 +8,12 @@
 import JSZip from "jszip";
 import fs from "fs";
 import path from "path";
+import sharp from "sharp";
 import { db } from "./storage";
 import { draftEbooks, books } from "@shared/schema";
 import { eq } from "drizzle-orm";
+import { downloadBufferFromObjStore } from "./objectStorage";
+import { loadCoverBuffer } from "./bookExportPack";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -19,6 +22,14 @@ interface ParsedChapter {
   filename: string;
   title: string;
   xhtml: string;
+}
+
+/** Interior image to embed in OEBPS/images/ */
+interface EpubImageAsset {
+  /** Filename inside images/ e.g. illust-001.jpg */
+  filename: string;
+  buffer: Buffer;
+  mediaType: "image/jpeg" | "image/png";
 }
 
 interface EpubMeta {
@@ -56,11 +67,24 @@ function paraToXhtml(text: string): string {
     .replace(/`(.*?)`/g, "<code>$1</code>");
 }
 
+/** Parse `[ILLUSTRATION: /path | caption]` → url + caption. */
+function parseIllustrationMarker(inner: string): { url: string | null; caption: string } {
+  const parts = inner.split("|").map((s) => s.trim());
+  const maybeUrl = parts[0] || "";
+  const caption = parts.slice(1).join(" | ").trim() || maybeUrl;
+  if (/^(\/objstore\/|\/uploads\/|https?:\/\/)/i.test(maybeUrl)) {
+    return { url: maybeUrl, caption };
+  }
+  // Caption-only placeholder (no image URL yet)
+  return { url: null, caption: inner.trim() };
+}
+
 /**
  * Parse the full Markdown content string into chapters.
  * Handles: # Chapter N, ## Heading, plain "Chapter N" prefixes.
+ * `imageMap` maps source URL → embedded filename under images/.
  */
-function parseChapters(content: string): ParsedChapter[] {
+function parseChapters(content: string, imageMap: Map<string, string> = new Map()): ParsedChapter[] {
   const paragraphs = content.split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
   const chapterPattern = /^#{1,3}\s+(.*)/;
   const plainPattern = /^(Chapter\s+[\dIVXLCDM]+(?:\s*[.:\-—]\s*.*)?|Part\s+[\dIVXLCDM]+(?:\s*[.:\-—]\s*.*)?|Prologue|Epilogue|Foreword|Introduction|Conclusion|Afterword)/i;
@@ -75,7 +99,6 @@ function parseChapters(content: string): ParsedChapter[] {
     if (mdMatch || (plainMatch && para.split(/\s+/).length <= 8)) {
       if (current.paras.length > 0) rawChapters.push(current);
       const rawTitle = mdMatch ? mdMatch[1] : para;
-      // Clean up "Chapter 1. Title" → keep full form
       current = { title: rawTitle.replace(/^#{1,3}\s*/, "").trim(), paras: [] };
     } else {
       current.paras.push(para);
@@ -90,16 +113,40 @@ function parseChapters(content: string): ParsedChapter[] {
     const bodyLines: string[] = [];
 
     for (const para of ch.paras) {
-      // Inline image markers
-      const illustMatch = para.match(/^\[ILLUSTRATION:\s*(.*?)\]$/);
+      // Inline illustration markers — embed image when URL is known
+      const illustMatch = para.match(/^\[ILLUSTRATION:\s*(.*?)\]$/i);
       if (illustMatch) {
-        bodyLines.push(`<div class="illustration"><p class="caption">[Illustration: ${xmlEscape(illustMatch[1])}]</p></div>`);
+        const { url, caption } = parseIllustrationMarker(illustMatch[1]);
+        const embedded = url ? imageMap.get(url) : undefined;
+        if (embedded) {
+          bodyLines.push(
+            `<div class="illustration"><img src="../images/${xmlEscape(embedded)}" alt="${xmlEscape(caption.slice(0, 120))}"/>` +
+              (caption ? `<p class="caption">${xmlEscape(caption)}</p>` : "") +
+              `</div>`,
+          );
+        } else {
+          // No file available — omit broken placeholder text for KDP fiction uploads
+          if (caption && !url) {
+            bodyLines.push(`<div class="illustration"><p class="caption">${xmlEscape(caption)}</p></div>`);
+          }
+        }
         continue;
       }
       // Markdown image
       const mdImg = para.match(/^!\[([^\]]*)\]\(([^)]+)\)/);
       if (mdImg) {
-        bodyLines.push(`<div class="illustration"><p class="caption">${xmlEscape(mdImg[1])}</p></div>`);
+        const alt = mdImg[1] || "";
+        const src = mdImg[2];
+        const embedded = imageMap.get(src);
+        if (embedded) {
+          bodyLines.push(
+            `<div class="illustration"><img src="../images/${xmlEscape(embedded)}" alt="${xmlEscape(alt)}"/>` +
+              (alt ? `<p class="caption">${xmlEscape(alt)}</p>` : "") +
+              `</div>`,
+          );
+        } else if (alt) {
+          bodyLines.push(`<div class="illustration"><p class="caption">${xmlEscape(alt)}</p></div>`);
+        }
         continue;
       }
       // Scene break
@@ -142,6 +189,44 @@ function parseChapters(content: string): ParsedChapter[] {
 
     return { id: chId, filename: `chapters/${chId}.xhtml`, title: ch.title, xhtml };
   });
+}
+
+/** Collect unique illustration / markdown image URLs from manuscript. */
+function collectImageUrls(content: string): string[] {
+  const urls = new Set<string>();
+  for (const m of content.matchAll(/\[ILLUSTRATION:\s*([^\]]+)\]/gi)) {
+    const { url } = parseIllustrationMarker(m[1]);
+    if (url) urls.add(url);
+  }
+  for (const m of content.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)) {
+    if (m[1]) urls.add(m[1].trim());
+  }
+  return [...urls];
+}
+
+async function loadIllustrationBuffer(url: string): Promise<Buffer | null> {
+  try {
+    if (url.startsWith("/objstore/")) {
+      const buf = await downloadBufferFromObjStore(url);
+      if (buf?.length) return buf;
+    }
+    if (url.startsWith("/uploads/")) {
+      const local = path.join(process.cwd(), url.replace(/^\//, ""));
+      if (fs.existsSync(local)) return fs.readFileSync(local);
+    }
+    if (/^https?:\/\//i.test(url)) {
+      const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+      if (res.ok) return Buffer.from(await res.arrayBuffer());
+    }
+    // Fallback via cover loader (handles objstore covers-style paths)
+    return await loadCoverBuffer(url);
+  } catch {
+    return null;
+  }
+}
+
+async function toJpegBuffer(input: Buffer): Promise<Buffer> {
+  return sharp(input).rotate().jpeg({ quality: 90, mozjpeg: true }).toBuffer();
 }
 
 // ─── File builders ───────────────────────────────────────────────────────────
@@ -193,11 +278,16 @@ p.scene-break {
   text-align: center;
   margin: 1.5em 0;
 }
+.illustration img {
+  max-width: 100%;
+  height: auto;
+}
 p.caption {
   font-size: 0.85em;
   font-style: italic;
   color: #555;
   text-indent: 0;
+  margin-top: 0.4em;
 }
 .cover-page {
   text-align: center;
@@ -228,17 +318,51 @@ function buildCoverXhtml(hasCover: boolean, title: string): string {
 </html>`;
 }
 
-function buildContentOpf(meta: EpubMeta, chapters: ParsedChapter[], hasCover: boolean): string {
+/**
+ * KDP EPUB package checks.
+ * Amazon: marketing cover is uploaded SEPARATELY; manuscript may declare an
+ * internal cover IMAGE in OPF, but must NOT add an HTML cover page in the spine
+ * (that doubles the cover / can fail conversion).
+ * @see https://kdp.amazon.com/en_US/help/topic/G6GTK3T3NUHKLEFX
+ */
+export function validateEpubOpf(opf: string): string[] {
+  const issues: string[] = [];
+  if (/id="cover-page"/.test(opf) || /href="cover\.xhtml"/.test(opf)) {
+    issues.push(
+      "HTML cover page (cover.xhtml / cover-page) must not be in the EPUB package for KDP — upload marketing cover separately; keep only cover-image in OPF",
+    );
+  }
+  if (/itemref[^>]*idref="cover-page"/.test(opf)) {
+    issues.push("cover-page must not appear in the spine");
+  }
+  if (!/properties="cover-image"/.test(opf) && !/properties='cover-image'/.test(opf)) {
+    issues.push("missing cover-image properties on internal cover (KDP expects an internal cover image declared in OPF)");
+  }
+  return issues;
+}
+
+function buildContentOpf(
+  meta: EpubMeta,
+  chapters: ParsedChapter[],
+  hasCover: boolean,
+  images: EpubImageAsset[] = [],
+): string {
   const manifestItems = chapters.map(ch =>
     `    <item id="${ch.id}" href="${ch.filename}" media-type="application/xhtml+xml"/>`
   ).join("\n");
   const spineItems = chapters.map(ch =>
     `    <itemref idref="${ch.id}"/>`
   ).join("\n");
-  const coverManifest = hasCover
-    ? `    <item id="cover-image" href="images/cover.jpg" media-type="image/jpeg" properties="cover-image"/>\n    <item id="cover-page" href="cover.xhtml" media-type="application/xhtml+xml" properties="svg"/>`
-    : `    <item id="cover-page" href="cover.xhtml" media-type="application/xhtml+xml"/>`;
-  const coverSpine = `    <itemref idref="cover-page" linear="yes"/>`;
+  // KDP Method 1: cover IMAGE only — no HTML cover.xhtml in manifest/spine
+  const coverImageItem = hasCover
+    ? `    <item id="cover-image" href="images/cover.jpg" media-type="image/jpeg" properties="cover-image"/>\n`
+    : "";
+  const imageItems = images
+    .map(
+      (img, i) =>
+        `    <item id="img-${i + 1}" href="images/${img.filename}" media-type="${img.mediaType}"/>`,
+    )
+    .join("\n");
   const coverMeta = hasCover ? `\n    <meta name="cover" content="cover-image"/>` : "";
 
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -264,19 +388,16 @@ function buildContentOpf(meta: EpubMeta, chapters: ParsedChapter[], hasCover: bo
     <item id="ncx"        href="toc.ncx"       media-type="application/x-dtbncx+xml"/>
     <item id="nav"        href="nav.xhtml"      media-type="application/xhtml+xml" properties="nav"/>
     <item id="stylesheet" href="stylesheet.css" media-type="text/css"/>
-    <item id="cover-page" href="cover.xhtml"   media-type="application/xhtml+xml"/>
-${coverManifest}
-${manifestItems}
+${coverImageItem}${imageItems ? imageItems + "\n" : ""}${manifestItems}
   </manifest>
   <spine toc="ncx">
-    ${coverSpine}
 ${spineItems}
   </spine>
 </package>`;
 }
 
 function buildNcx(meta: EpubMeta, chapters: ParsedChapter[]): string {
-  const navPoints = chapters.map((ch, i) => `  <navPoint id="np-${i + 1}" playOrder="${i + 2}">
+  const navPoints = chapters.map((ch, i) => `  <navPoint id="np-${i + 1}" playOrder="${i + 1}">
     <navLabel><text>${xmlEscape(ch.title)}</text></navLabel>
     <content src="${ch.filename}"/>
   </navPoint>`).join("\n");
@@ -292,10 +413,6 @@ function buildNcx(meta: EpubMeta, chapters: ParsedChapter[]): string {
   </head>
   <docTitle><text>${xmlEscape(meta.title)}</text></docTitle>
   <navMap>
-  <navPoint id="np-cover" playOrder="1">
-    <navLabel><text>Cover</text></navLabel>
-    <content src="cover.xhtml"/>
-  </navPoint>
 ${navPoints}
   </navMap>
 </ncx>`;
@@ -318,12 +435,21 @@ function buildNavXhtml(meta: EpubMeta, chapters: ParsedChapter[]): string {
   <nav epub:type="toc" id="toc">
     <h1>Table of Contents</h1>
     <ol>
-      <li><a href="cover.xhtml">Cover</a></li>
 ${tocItems}
     </ol>
   </nav>
 </body>
 </html>`;
+}
+
+/** Strip URLs / sync junk from author & description for KDP metadata. */
+export function sanitizeKdpMetadataText(s: string): string {
+  return (s || "")
+    .replace(/---PROD_SYNC---[\s\S]*?---END_PROD_SYNC---/gi, "")
+    .replace(/https?:\/\/\S+/gi, "")
+    .replace(/\bEBOOKGAMEZ\.COM\b/gi, "EbookGamez")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 // ─── Cover image fetching ────────────────────────────────────────────────────
@@ -364,7 +490,7 @@ export async function generateDistributionEpub(draftId: number): Promise<Buffer>
   const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
   if (!draft) throw new Error(`Draft ${draftId} not found`);
 
-  // Try to get the published book's author (title match)
+  // Try to get the published book's author (title match) — never put URLs in author
   let authorName = "EbookGamez";
   try {
     const [pub] = await db.select({ author: books.author })
@@ -372,9 +498,16 @@ export async function generateDistributionEpub(draftId: number): Promise<Buffer>
       .where(eq(books.title, draft.title));
     if (pub?.author) authorName = pub.author;
   } catch {}
+  authorName = sanitizeKdpMetadataText(authorName) || "EbookGamez";
+  if (/replit|http|www\.|\.com\/|\.app/i.test(authorName)) authorName = "EbookGamez";
 
   const title = draft.title || "Untitled";
-  const description = draft.description || `A ${draft.genre} ebook by ${authorName}.`;
+  let description = sanitizeKdpMetadataText(
+    draft.description || `A ${draft.genre} ebook by ${authorName}.`,
+  );
+  if (description.length < 40) {
+    description = `A ${draft.genre || "fiction"} novel by ${authorName}.`;
+  }
   const genre = draft.genre || "Fiction";
   const content = draft.content || draft.outline || "";
 
@@ -389,12 +522,37 @@ export async function generateDistributionEpub(draftId: number): Promise<Buffer>
     dateModified: new Date().toISOString().slice(0, 10),
   };
 
-  // Parse content into chapters
-  const chapters = parseChapters(content);
+  // Load interior illustrations (embed real images, not caption-only placeholders)
+  const imageUrls = collectImageUrls(content);
+  const imageMap = new Map<string, string>();
+  const imageAssets: EpubImageAsset[] = [];
+  let imgIdx = 0;
+  for (const url of imageUrls) {
+    const raw = await loadIllustrationBuffer(url);
+    if (!raw?.length) continue;
+    imgIdx++;
+    const filename = `illust-${String(imgIdx).padStart(3, "0")}.jpg`;
+    try {
+      const jpeg = await toJpegBuffer(raw);
+      imageMap.set(url, filename);
+      imageAssets.push({ filename, buffer: jpeg, mediaType: "image/jpeg" });
+    } catch {
+      // skip unreadable image
+    }
+  }
 
-  // Fetch cover image
+  const chapters = parseChapters(content, imageMap);
+
+  // Fetch cover — always store as real JPEG (fixes PNG-bytes labelled as JPEG)
   const coverUrl = draft.coverUrl || draft.backgroundUrl;
-  const coverBuffer = await fetchCoverBuffer(coverUrl);
+  let coverBuffer = (await loadCoverBuffer(coverUrl)) || (await fetchCoverBuffer(coverUrl));
+  if (coverBuffer) {
+    try {
+      coverBuffer = await toJpegBuffer(coverBuffer);
+    } catch {
+      coverBuffer = null;
+    }
+  }
   const hasCover = coverBuffer !== null;
 
   // ── Build ZIP ──
@@ -408,15 +566,19 @@ export async function generateDistributionEpub(draftId: number): Promise<Buffer>
 
   // OEBPS root
   const oebps = zip.folder("OEBPS")!;
-  oebps.file("content.opf", buildContentOpf(meta, chapters, hasCover));
+  oebps.file("content.opf", buildContentOpf(meta, chapters, hasCover, imageAssets));
   oebps.file("toc.ncx", buildNcx(meta, chapters));
   oebps.file("nav.xhtml", buildNavXhtml(meta, chapters));
   oebps.file("stylesheet.css", buildStylesheet());
-  oebps.file("cover.xhtml", buildCoverXhtml(hasCover, title));
+  // KDP: do NOT add cover.xhtml HTML page — marketing cover is a separate KDP upload;
+  // internal cover is the JPEG declared with properties="cover-image" only.
 
-  // Cover image
+  const imagesFolder = oebps.folder("images")!;
   if (hasCover && coverBuffer) {
-    oebps.folder("images")!.file("cover.jpg", coverBuffer);
+    imagesFolder.file("cover.jpg", coverBuffer);
+  }
+  for (const img of imageAssets) {
+    imagesFolder.file(img.filename, img.buffer);
   }
 
   // Chapters

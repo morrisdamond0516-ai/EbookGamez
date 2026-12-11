@@ -13,6 +13,8 @@
 
 import { eq } from "drizzle-orm";
 import { draftEbooks } from "@shared/schema";
+import { replaceFirstH1, replaceOutlineTitle } from "./titleMismatchUtils";
+import { recordPreviousTitleInDescription } from "@shared/titleRepairMetadata";
 
 export interface PatchDraftDeps {
   /** Drizzle DB instance (or compatible duck-type). */
@@ -74,7 +76,27 @@ export async function patchDraft(
   }
 
   const updates: Record<string, any> = {};
-  if (title !== undefined) updates.title = (title as string).trim();
+  if (title !== undefined) {
+    updates.title = (title as string).trim();
+    // Admin renamed the book: make the heading in the book text follow, so the
+    // "title doesn't match content H1" warning never fires for an intentional rename.
+    if (typeof existing.content === "string" && existing.content.length > 0) {
+      const nextContent = replaceFirstH1(existing.content, updates.title);
+      if (nextContent !== existing.content) updates.content = nextContent;
+    }
+    // Published books: remember the old title so Push to Production can find the live copy after the rename.
+    if (
+      existing.status === "published" &&
+      typeof existing.title === "string" &&
+      existing.title.trim().toLowerCase() !== updates.title.toLowerCase()
+    ) {
+      updates.description = recordPreviousTitleInDescription(existing.description, existing.title);
+    }
+    if (typeof existing.outline === "string" && existing.outline.length > 0) {
+      const nextOutline = replaceOutlineTitle(existing.outline, updates.title);
+      if (nextOutline && nextOutline !== existing.outline) updates.outline = nextOutline;
+    }
+  }
   if (suggestedPrice !== undefined) updates.suggestedPrice = suggestedPrice;
   if (genre !== undefined) updates.genre = (genre as string).trim();
 

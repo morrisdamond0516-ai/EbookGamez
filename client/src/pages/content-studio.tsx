@@ -184,6 +184,8 @@ interface DraftEbook {
   titleRepairPending?: boolean;
   hasTitleRepair?: boolean;
   lastProdSyncedAt?: string | null;
+  /** What differs from live / last push: title, text, cover, background. null = unknown (older stamp). */
+  prodChangedFields?: string[] | null;
   /** Tagged for later fix (e.g. missing illustrations) — still published / considered good. */
   qualityDeferral?: boolean;
   qualityDeferralReason?: string | null;
@@ -580,15 +582,8 @@ function ContentStudioMain() {
     if (!styleDraftId) return;
     setRegeneratingWithStyle(true);
     try {
-      const res = await fetch(`/api/content-studio/regenerate-cover-with-style/${styleDraftId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ styleId: selectedStyleId }),
-      });
-      if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.error || "Failed to regenerate cover");
-      }
+      // apiRequest sends the x-admin-token header (plain fetch is rejected with 401)
+      const res = await apiRequest("POST", `/api/content-studio/regenerate-cover-with-style/${styleDraftId}`, { styleId: selectedStyleId });
       const data = await res.json();
       toast({ title: "Success", description: data.message || "Cover regenerated with new style" });
       queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts"] });
@@ -1837,14 +1832,17 @@ function ContentStudioMain() {
           <Badge
             className="bg-sky-500/20 text-sky-300 border-sky-500/40 text-[10px] whitespace-nowrap"
             title={
-              draft.lastProdSyncedAt
-                ? `Changed since last live push (${draft.lastProdSyncedAt})`
-                : "Local changes since last live push"
+              (draft.prodChangedFields?.length
+                ? `Changed: ${draft.prodChangedFields.join(", ")}. `
+                : "") +
+              (draft.lastProdSyncedAt
+                ? `Compared with live / last push (${draft.lastProdSyncedAt})`
+                : "Local changes since last live push")
             }
             data-testid={`badge-live-sync-${draft.id}`}
           >
             <RefreshCw className="h-3 w-3 mr-1" />
-            Push update
+            Push update{draft.prodChangedFields?.length ? `: ${draft.prodChangedFields.join("+")}` : ""}
           </Badge>
         );
       }
@@ -5523,8 +5521,7 @@ function ContentStudioMain() {
                   if (!editingDraft) return;
                   setRegeneratingTitle(true);
                   try {
-                    const res = await fetch(`/api/content-studio/regenerate-title/${editingDraft.id}`, { method: "POST" });
-                    if (!res.ok) throw new Error("Failed");
+                    const res = await apiRequest("POST", `/api/content-studio/regenerate-title/${editingDraft.id}`);
                     const data = await res.json();
                     setEditTitle(data.title);
                     toast({ title: "New Title Generated", description: data.title });

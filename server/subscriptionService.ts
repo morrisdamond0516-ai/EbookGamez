@@ -242,8 +242,9 @@ export async function createSubscriptionCheckout(planId: number, customerEmail: 
     throw new Error("This promo code has expired");
   }
 
+  // Do not hard-lock to "card" — let Stripe Checkout show methods enabled in the
+  // Dashboard (card, Link, Apple Pay/Google Pay wallets, PayPal when activated).
   const sessionParams: any = {
-    payment_method_types: ["card"],
     mode: "subscription",
     customer_email: customerEmail,
     line_items: [{ price: priceId, quantity: 1 }],

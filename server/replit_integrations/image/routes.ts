@@ -13,15 +13,15 @@ export function registerImageRoutes(app: Express): void {
       let response;
       try {
         response = await openai.images.generate({
-          model: "gpt-image-1",
+          model: "gpt-image-2.6-sunburst",
           prompt,
           n: 1,
           size: size as "1024x1024" | "512x512" | "256x256",
         });
       } catch (err: any) {
-        console.warn(`[Image Route] gpt-image-1.5 failed, falling back to gpt-image-1: ${err.message}`);
+        console.warn(`[Image Route] gpt-image-2.6-sunburst failed, falling back to gpt-image-2: ${err.message}`);
         response = await openai.images.generate({
-          model: "gpt-image-1",
+          model: "gpt-image-2",
           prompt,
           n: 1,
           size: size as "1024x1024" | "512x512" | "256x256",

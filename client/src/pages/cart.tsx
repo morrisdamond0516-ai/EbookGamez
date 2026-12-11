@@ -458,7 +458,7 @@ export default function Cart() {
                   </div>
                   <div className="flex items-center gap-3 text-sm text-muted-foreground font-serif">
                     <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
-                    <span>Powered by Stripe — trusted by millions</span>
+                    <span>Cards, Apple Pay, Google Pay &amp; PayPal via Stripe</span>
                   </div>
                 </div>
 

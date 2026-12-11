@@ -22,6 +22,31 @@ export function extractFirstH1(content: string): string | null {
 }
 
 /**
+ * Replace the first H1 (markdown `# Title` or HTML `<h1>Title</h1>`) with a new title.
+ * Used when the admin changes a draft's title so the book text heading follows (admin's decision wins).
+ * Returns the content unchanged when there is no H1.
+ */
+export function replaceFirstH1(content: string, newTitle: string): string {
+  if (!content) return content;
+  const mdRe = /^#{1}\s+(.+?)(?:\s+#+)?$/m;
+  if (mdRe.test(content)) return content.replace(mdRe, () => `# ${newTitle}`);
+  const htmlRe = /(<h1(?:\s[^>]*)?>)([^<]+)(<\/h1>)/i;
+  if (htmlRe.test(content)) return content.replace(htmlRe, (_m, open, _t, close) => `${open}${newTitle}${close}`);
+  return content;
+}
+
+/**
+ * Replace the title line in an outline (`## Title` then `**Old Title**`) so the outline, the book text and the
+ * quality gate's "does the title match the premise" check all agree after an admin rename.
+ */
+export function replaceOutlineTitle(outline: string | null | undefined, newTitle: string): string | null | undefined {
+  if (!outline) return outline;
+  const re = /(##\s*Title\s*\n+\s*\*\*)(.+?)(\*\*)/i;
+  if (!re.test(outline)) return outline;
+  return outline.replace(re, (_m, a, _old, c) => `${a}${newTitle}${c}`);
+}
+
+/**
  * Normalize a title string for comparison:
  * lowercase, collapse internal whitespace, trim edges.
  */

@@ -8,11 +8,65 @@ export const PROD_PUSH_BATCH_SIZE = 20;
 import crypto from "crypto";
 import { parseTitleRepairFromDescription } from "./titleRepairMetadata";
 
+/** md5 of each field that makes up the book fingerprint — lets the app say WHAT changed, not just that something did. */
+export type ProdFieldHashes = { title: string; content: string; cover: string; background: string };
+
 export type ProdSyncMeta = {
   fingerprint: string;
   syncedAt: string;
   productionUrl?: string;
+  /** Per-field hashes at the time of the stamp (absent on older stamps). */
+  fields?: ProdFieldHashes;
+  /**
+   * Set by script/verify-prod-sync-against-live.ts when the book was compared with the live site.
+   * `differs` lists what was different (e.g. ["text","cover"]); empty/absent + verifiedAgainstLiveAt = identical to live.
+   */
+  verifiedAgainstLiveAt?: string;
+  differs?: string[];
 };
+
+/** Fingerprint used for stamps that are known NOT to match live (so the book shows as needing a push). */
+export const PROD_SYNC_DIFFERS_FINGERPRINT = "DIFFERS-FROM-LIVE";
+
+const md5 = (s: string) => crypto.createHash("md5").update(s).digest("hex");
+
+export function computeDraftFieldHashes(draft: {
+  title?: string | null;
+  content?: string | null;
+  coverUrl?: string | null;
+  backgroundUrl?: string | null;
+}): ProdFieldHashes {
+  return {
+    title: md5(draft.title || ""),
+    content: md5(draft.content || ""),
+    cover: md5(draft.coverUrl || ""),
+    background: md5(draft.backgroundUrl || ""),
+  };
+}
+
+/**
+ * Which parts of a published book changed since its last stamp.
+ * Returns null when we can't tell (older stamp without per-field hashes), [] when nothing changed.
+ */
+export function describeProdSyncChanges(draft: {
+  title?: string | null;
+  content?: string | null;
+  coverUrl?: string | null;
+  backgroundUrl?: string | null;
+  description?: string | null;
+}): string[] | null {
+  const stored = parseProdSyncFromDescription(draft.description);
+  if (!stored) return null;
+  if (stored.fingerprint === PROD_SYNC_DIFFERS_FINGERPRINT) return stored.differs?.length ? stored.differs : null;
+  if (!stored.fields) return null;
+  const now = computeDraftFieldHashes(draft);
+  const out: string[] = [];
+  if (now.title !== stored.fields.title) out.push("title");
+  if (now.content !== stored.fields.content) out.push("text");
+  if (now.cover !== stored.fields.cover) out.push("cover");
+  if (now.background !== stored.fields.background) out.push("background");
+  return out;
+}
 
 const BLOCK_START = "---PROD_SYNC---";
 const BLOCK_END = "---END_PROD_SYNC---";

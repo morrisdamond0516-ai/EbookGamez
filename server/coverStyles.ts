@@ -137,9 +137,9 @@ export const COVER_STYLES: CoverStyleDefinition[] = [
     colorSchemes: ["sepia, cream, and aged brown", "faded gold and antique ivory", "weathered parchment tones"],
     designStyles: ["vintage 1920s book illustration style", "antique leather-bound tome aesthetic", "classic Victorian era design"],
     genreElements: {
-      "default": ["ornate vintage border frames", "aged paper texture with elegant flourishes", "classic heraldic design elements"]
+      "default": ["full-bleed vintage scene to every edge (no picture-frame matte)", "aged paper texture woven into the scene itself", "classic heraldic design elements as part of the art"]
     },
-    promptTemplate: 'Vintage classic book cover artwork background. Style: {designStyle}. Colors: {colorScheme}. Feature {selectedElement}. Elegant, timeless, distinguished. CRITICAL: ABSOLUTELY NO TEXT, NO LETTERS, NO WORDS. Pure visual imagery only - text will be added later.'
+    promptTemplate: 'Vintage classic book cover artwork background. Style: {designStyle}. Colors: {colorScheme}. Feature {selectedElement}. Elegant, timeless, distinguished. CRITICAL: ABSOLUTELY NO TEXT, NO LETTERS, NO WORDS. Full-bleed artwork to every edge — do NOT add a thick picture frame, black matte, or museum border around the scene. Pure visual imagery only - text will be added later.'
   }
 ];
 

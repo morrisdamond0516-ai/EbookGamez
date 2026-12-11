@@ -2678,7 +2678,7 @@ export default function BatchCoverReview() {
                           }}
                         />
                         <p className="text-xs font-medium">Classic Library 239 (Original)</p>
-                        <p className="text-[10px] text-gray-400">gpt-image-1 (Replit budget)</p>
+                        <p className="text-[10px] text-gray-400">GPT Image 2.6</p>
                       </button>
                       <button
                         onClick={() => toggleStyleSelection("dalle3-vivid")}
@@ -2716,7 +2716,7 @@ export default function BatchCoverReview() {
                         </div>
                         <div>
                           <p className="text-xs font-medium text-purple-400">Artistic Painterly</p>
-                          <p className="text-[10px] text-gray-400">Rich detail prompts (DALL-E 3)</p>
+                          <p className="text-[10px] text-gray-400">Rich detail prompts (GPT Image 2.6)</p>
                           <p className="text-[9px] text-purple-600">Pre-selected random elements</p>
                         </div>
                       </div>
@@ -2736,7 +2736,7 @@ export default function BatchCoverReview() {
                         </div>
                         <div>
                           <p className="text-xs font-medium text-pink-400">Artistic Compact</p>
-                          <p className="text-[10px] text-gray-400">Concise focused prompts (DALL-E 3)</p>
+                          <p className="text-[10px] text-gray-400">Concise focused prompts (GPT Image 2.6)</p>
                           <p className="text-[9px] text-pink-600">Minimal prompt, max impact</p>
                         </div>
                       </div>
@@ -2756,7 +2756,7 @@ export default function BatchCoverReview() {
                         </div>
                         <div>
                           <p className="text-xs font-medium text-emerald-400">Vivid Atmospheric</p>
-                          <p className="text-[10px] text-gray-400">gpt-image-1 atmospheric scenes</p>
+                          <p className="text-[10px] text-gray-400">GPT Image 2.6 atmospheric scenes</p>
                           <p className="text-[9px] text-emerald-600">Moody, dramatic scene imagery</p>
                         </div>
                       </div>
@@ -2776,7 +2776,7 @@ export default function BatchCoverReview() {
                         </div>
                         <div>
                           <p className="text-xs font-medium text-cyan-400">Standalone Scenes</p>
-                          <p className="text-[10px] text-gray-400">gpt-image-1 pure imagery</p>
+                          <p className="text-[10px] text-gray-400">GPT Image 2.6 pure imagery</p>
                           <p className="text-[9px] text-cyan-600">Beautiful scenes, no book design</p>
                         </div>
                       </div>
@@ -2829,7 +2829,7 @@ export default function BatchCoverReview() {
                         </div>
                         <div>
                           <p className="text-xs font-medium text-yellow-400">Vivid Painterly Pro</p>
-                          <p className="text-[10px] text-gray-400">DALL-E 3 + AI Creative Director</p>
+                          <p className="text-[10px] text-gray-400">GPT Image 2.6 + AI Creative Director</p>
                           <p className="text-[9px] text-yellow-600">AI brainstorms unique visuals per book</p>
                         </div>
                       </div>
@@ -2851,7 +2851,7 @@ export default function BatchCoverReview() {
                         </div>
                         <div>
                           <p className="text-xs font-medium text-orange-400">Atmospheric Cinema</p>
-                          <p className="text-[10px] text-gray-400">gpt-image-1 + AI Creative Director</p>
+                          <p className="text-[10px] text-gray-400">GPT Image 2.6 + AI Creative Director</p>
                           <p className="text-[9px] text-orange-600">AI crafts unique cinematic concepts</p>
                         </div>
                       </div>
@@ -4725,8 +4725,8 @@ export default function BatchCoverReview() {
                   if (!previewDraft) return;
                   setPreviewRegeneratingTitle(true);
                   try {
-                    const res = await fetch(`/api/content-studio/regenerate-title/${previewDraft.id}`, { method: "POST" });
-                    if (!res.ok) throw new Error("Failed");
+                    // apiRequest sends the x-admin-token header (plain fetch got a 401 and the button silently failed)
+                    const res = await apiRequest("POST", `/api/content-studio/regenerate-title/${previewDraft.id}`);
                     const data = await res.json();
                     setPreviewGeneratedTitles(prev => [...prev, data.title]);
                     setPreviewDraft({ ...previewDraft, title: data.title });
@@ -4977,7 +4977,47 @@ export default function BatchCoverReview() {
                     <p className="text-[10px] text-gray-400 text-center">Select a cover title option above to enable generation</p>
                   )}
                   {!previewDraft?.backgroundUrl && (
-                    <p className="text-[10px] text-red-400 text-center">This ebook has no clean background — cannot generate title overlay</p>
+                    <div className="space-y-2">
+                      <p className="text-[10px] text-amber-400 text-center">
+                        This cover was painted with its title built in (no clean background saved). Use the button below to repaint the title on the existing cover.
+                      </p>
+                      <button
+                        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-amber-700 hover:bg-amber-600 text-white rounded font-medium text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        disabled={previewGeneratingOverlay || previewSavingTitle || !previewDraft?.coverUrl}
+                        title="Uses one image-AI credit. The previous cover file is kept on disk."
+                        data-testid="button-replace-cover-title"
+                        onClick={async () => {
+                          if (!previewDraft) return;
+                          const newTitle = (previewEditTitle.trim() || previewDraft.title || "").trim();
+                          if (!newTitle) return;
+                          if (!confirm(`Repaint the cover title as "${newTitle}"?\n\nThis uses one image-AI credit. The old cover file is kept.`)) return;
+                          setPreviewGeneratingOverlay(true);
+                          try {
+                            if (newTitle !== previewDraft.title) {
+                              await apiRequest("PATCH", `/api/content-studio/drafts/${previewDraft.id}`, { title: newTitle });
+                            }
+                            const res = await apiRequest("POST", `/api/content-studio/ai-replace-cover-title/${previewDraft.id}`, { title: newTitle });
+                            const data = await res.json();
+                            if (data.coverUrl) {
+                              setPreviewDraft({ ...previewDraft, title: newTitle, coverUrl: data.coverUrl });
+                              toast({ title: "Cover title replaced", description: `New cover saved for ID ${previewDraft.id}. Check the spelling before approving.` });
+                              queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
+                              queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts", "published"] });
+                            }
+                          } catch {
+                            toast({ title: "Error", description: "Failed to replace the cover title.", variant: "destructive" });
+                          } finally {
+                            setPreviewGeneratingOverlay(false);
+                          }
+                        }}
+                      >
+                        {previewGeneratingOverlay ? (
+                          <><Loader2 className="w-4 h-4 animate-spin" /> Repainting title...</>
+                        ) : (
+                          <><Wand2 className="w-4 h-4" /> Replace Title on Existing Cover (1 image credit)</>
+                        )}
+                      </button>
+                    </div>
                   )}
                 </div>
               )}

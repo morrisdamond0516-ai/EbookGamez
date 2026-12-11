@@ -3493,6 +3493,8 @@ Sitemap: https://ebookgamez.com/sitemap.xml
 
         const total = lineItems.reduce((sum, li) => sum + li.price_data.unit_amount, 0) / 100;
         
+        // payment_method_types omitted on purpose: Stripe Checkout shows whatever is
+        // enabled in the Dashboard (cards, Link, Apple/Google Pay wallets, PayPal, etc.).
         const session = await stripe.checkout.sessions.create({
           line_items: lineItems,
           mode: 'payment',
@@ -3751,6 +3753,11 @@ Sitemap: https://ebookgamez.com/sitemap.xml
           hasIncompleteMarker: sql<boolean>`false`.as('has_incomplete_marker'),
           hasIllustrations: sql<boolean>`COALESCE(${draftEbooks.content}, '') LIKE '%/objstore/illustrations/%'`.as('has_illustrations'),
           prodFingerprint: sql<string>`md5(concat(coalesce(${draftEbooks.title}, ''), '|', coalesce(${draftEbooks.content}, ''), '|', coalesce(${draftEbooks.coverUrl}, ''), '|', coalesce(${draftEbooks.backgroundUrl}, '')))`.as('prod_fingerprint'),
+          // Per-field hashes so the UI can say WHAT changed (title / text / cover / background).
+          prodHashTitle: sql<string>`md5(coalesce(${draftEbooks.title}, ''))`.as('prod_hash_title'),
+          prodHashContent: sql<string>`md5(coalesce(${draftEbooks.content}, ''))`.as('prod_hash_content'),
+          prodHashCover: sql<string>`md5(coalesce(${draftEbooks.coverUrl}, ''))`.as('prod_hash_cover'),
+          prodHashBackground: sql<string>`md5(coalesce(${draftEbooks.backgroundUrl}, ''))`.as('prod_hash_background'),
         }).from(draftEbooks)
           .where(whereClause)
           .orderBy(desc(draftEbooks.createdAt));
@@ -3777,7 +3784,7 @@ Sitemap: https://ebookgamez.com/sitemap.xml
       const catalogIndex =
         statusFilter === "published" ? await contentStudio.loadCatalogBookLinkIndex() : null;
 
-      const { assessProdSyncStatus } = await import("@shared/prodSyncMetadata");
+      const { assessProdSyncStatus, parseProdSyncFromDescription, PROD_SYNC_DIFFERS_FINGERPRINT } = await import("@shared/prodSyncMetadata");
       const { parseQualityDeferralFromDescription } = await import("@shared/qualityDeferralMetadata");
       const { parseTitleRepairFromDescription } = await import("@shared/titleRepairMetadata");
 
@@ -3863,6 +3870,22 @@ Sitemap: https://ebookgamez.com/sitemap.xml
           titleRepairPending: prodSync?.reason === "title_repair",
           hasTitleRepair: !!(parseTitleRepairFromDescription(draft.description)?.previousTitles?.length),
           lastProdSyncedAt: prodSync?.lastSyncedAt ?? null,
+          // What changed since the last stamp: ["title","text","cover","background"], or null when unknown (older stamp).
+          prodChangedFields: (() => {
+            if (!prodSync?.needsProdPush || prodSync.reason !== "local_changes") return null;
+            const stamp = parseProdSyncFromDescription(draft.description);
+            if (!stamp) return null;
+            if (stamp.fingerprint === PROD_SYNC_DIFFERS_FINGERPRINT) return stamp.differs?.length ? stamp.differs : null;
+            if (!stamp.fields) return null;
+            const h = draft as unknown as Record<string, string | undefined>;
+            if (!h.prodHashTitle) return null;
+            const out: string[] = [];
+            if (h.prodHashTitle !== stamp.fields.title) out.push("title");
+            if (h.prodHashContent !== stamp.fields.content) out.push("text");
+            if (h.prodHashCover !== stamp.fields.cover) out.push("cover");
+            if (h.prodHashBackground !== stamp.fields.background) out.push("background");
+            return out;
+          })(),
           qualityDeferral: !!qualityDeferral,
           qualityDeferralReason: qualityDeferral?.reason ?? null,
           qualityDeferralNote: qualityDeferral?.note ?? null,
@@ -4862,6 +4885,24 @@ Respond in JSON format only:
     }
   });
 
+  // GET /api/content-studio/change-log?draftId=630&limit=100
+  // What changed on a book and when (title / cover / background / status / content / storefront syncs).
+  // Written by the database trigger in server/bookSyncTrigger.ts, so it covers every code path.
+  app.get("/api/content-studio/change-log", async (req, res) => {
+    if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    try {
+      const draftId = req.query.draftId ? parseInt(String(req.query.draftId), 10) : null;
+      const limit = Math.min(Math.max(parseInt(String(req.query.limit || "100"), 10) || 100, 1), 1000);
+      const result: any = draftId
+        ? await db.execute(sql`select id, draft_id, field, old_value, new_value, changed_at from book_change_log where draft_id = ${draftId} order by id desc limit ${limit}`)
+        : await db.execute(sql`select id, draft_id, field, old_value, new_value, changed_at from book_change_log order by id desc limit ${limit}`);
+      res.json(result.rows ?? result);
+    } catch (error) {
+      console.error("Error reading change log:", error);
+      res.status(500).json({ error: "Failed to read change log" });
+    }
+  });
+
   // GET /api/content-studio/title-mismatches
   // Scans all drafts with content and returns those where the stored title doesn't match
   // the first H1 heading found in the content. Supports both markdown (# Heading) and
@@ -5525,8 +5566,14 @@ Respond in JSON format only:
       const coverUrl = await contentStudio.finalizeCoverWithOptions(draftId, options);
       
       res.json({ success: true, coverUrl, message: "Cover finalized successfully" });
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error finalizing cover:", error);
+      if (/No background image found/i.test(String(error?.message))) {
+        return res.status(400).json({
+          error:
+            "Finalize adds the title on top of a clean background image, and this book has none (its title is already painted into the cover). Use Regenerate with a style + Title Embed Sync instead.",
+        });
+      }
       res.status(500).json({ error: "Failed to finalize cover" });
     }
   });
@@ -5721,6 +5768,21 @@ Respond in JSON format only:
     } catch (error: any) {
       console.error("Error applying AI title overlay:", error);
       res.status(500).json({ error: error?.message || "Failed to apply AI title overlay" });
+    }
+  });
+
+  // POST /api/content-studio/ai-replace-cover-title/:id - Repaint the title on a finished cover (no clean background needed)
+  app.post("/api/content-studio/ai-replace-cover-title/:id", async (req, res) => {
+    if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    try {
+      const draftId = parseInt(req.params.id);
+      if (isNaN(draftId)) return res.status(400).json({ error: "Invalid draft ID" });
+      const title = typeof req.body?.title === "string" ? req.body.title : undefined;
+      const result = await contentStudio.aiReplaceCoverTitle(draftId, title);
+      res.json(result);
+    } catch (error: any) {
+      console.error("Error replacing cover title:", error);
+      res.status(500).json({ error: error?.message || "Failed to replace cover title" });
     }
   });
 
@@ -6207,20 +6269,22 @@ Respond in JSON format only:
       if (!coverUrl) {
         return res.status(400).json({ error: "No cover image available to sync" });
       }
+      // Match by exact title, or by the draft the book was published from (covers books whose draft was renamed).
       const matchingBooks = await db.select().from(books)
-        .where(sql`LOWER(${books.title}) = LOWER(${draft.title})`);
+        .where(sql`LOWER(${books.title}) = LOWER(${draft.title}) OR ${books.sourceDraftId} = ${draftId}`);
       if (matchingBooks.length === 0) {
-        return res.status(404).json({ error: "No published book found matching this draft title" });
+        return res.status(404).json({ error: "No published book found matching this draft title or source draft" });
       }
       let updatedCount = 0;
       for (const book of matchingBooks) {
         await db.update(books)
-          .set({ coverUrl, sourceDraftId: draftId, visible: true })
+          // Push what the admin decided in Cover Review: the cover AND the title (no re-verification needed).
+          .set({ coverUrl, title: draft.title, sourceDraftId: draftId, visible: true })
           .where(eq(books.id, book.id));
         updatedCount++;
       }
       console.log(`[Sync Cover] Updated ${updatedCount} published book(s) for draft ${draftId} "${draft.title}" with cover: ${coverUrl}`);
-      res.json({ success: true, updatedCount, coverUrl });
+      res.json({ success: true, updatedCount, coverUrl, title: draft.title });
     } catch (error) {
       console.error("Error syncing cover to published:", error);
       res.status(500).json({ error: "Failed to sync cover" });
@@ -11275,6 +11339,7 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
       if (verifiedTitles.size > 0) {
         const {
           computeDraftProdFingerprint,
+          computeDraftFieldHashes,
           withProdSyncInDescription,
         } = await import("@shared/prodSyncMetadata");
         for (const draft of allDrafts) {
@@ -11282,6 +11347,7 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
           const fingerprint = computeDraftProdFingerprint(draft);
           const description = withProdSyncInDescription(draft.description, {
             fingerprint,
+            fields: computeDraftFieldHashes(draft),
             syncedAt: new Date().toISOString(),
             productionUrl: url,
           });

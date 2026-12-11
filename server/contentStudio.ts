@@ -76,7 +76,7 @@ import {
   bridgeLonelyInstructionalIslands,
   spreadIllegalAdjacentIllustrations,
 } from "@shared/pipelineGateRepair";
-import { extractFirstH1, isAcceptableTitleH1Variance } from "./titleMismatchUtils";
+import { extractFirstH1, isAcceptableTitleH1Variance, replaceFirstH1, replaceOutlineTitle } from "./titleMismatchUtils";
 import { cleanCatalogDescription } from "@shared/catalogDescription";
 import { generateCatalogCopy } from "./catalogCopyGenerator";
 
@@ -645,8 +645,8 @@ export const COVER_STYLE_PRESETS: CoverStylePreset[] = [
     ],
     compositionStyles: [
       "centered symmetrical composition",
-      "circular vignette framing",
-      "border frame with central focal point"
+      "full-bleed artwork to every edge — no picture frame or matte border",
+      "dramatic depth with foreground detail and distant background"
     ],
     titleFont: "Cinzel",
     authorFont: "Cormorant Garamond",
@@ -703,7 +703,7 @@ export const COVER_STYLE_PRESETS: CoverStylePreset[] = [
     ],
     compositionStyles: [
       "floating elements with dreamlike arrangement",
-      "circular vignette framing",
+      "full-bleed soft-focus scene to every edge — no picture frame or matte border",
       "golden ratio spiral composition"
     ],
     titleFont: "Great Vibes",
@@ -758,7 +758,7 @@ export const COVER_STYLE_PRESETS: CoverStylePreset[] = [
       "folk art style with handcrafted rustic charm"
     ],
     compositionStyles: [
-      "border frame with central focal point",
+      "full-bleed artwork to every edge — no picture frame or matte border",
       "centered symmetrical composition",
       "stacked horizontal layers"
     ],
@@ -1320,12 +1320,59 @@ const openaiCinematicUser = new OpenAI({
 // Default client for non-image operations (text generation)
 const openai = openaiDalle3;
 
-const IMAGE_MODEL_PRIMARY = "gpt-image-1.5";
-const IMAGE_MODEL_FALLBACK = "gpt-image-1";
+// OpenAI retired gpt-image-1 (2026-10-23) and gpt-image-1.5 (2026-12-01). Replacement per OpenAI: GPT-Image-2.6.
+// Verified on this project's key: gpt-image-2.6-sunburst accepts images.generate (1024x1024, b64 result).
+const IMAGE_MODEL_PRIMARY = "gpt-image-2.6-sunburst";
+const IMAGE_MODEL_FALLBACK = "gpt-image-2";
 
 const openaiDirectForImages = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 });
+
+/**
+ * Some OpenAI projects don't have gpt-image-1.5 ("The model 'gpt-image-1.5' does not exist").
+ * Wrap images.generate / images.edit on every client once, so EVERY cover/illustration button
+ * retries on gpt-image-1 automatically instead of failing. Only that one specific error triggers the retry;
+ * a rejected call is not billed, and any other error is thrown unchanged.
+ */
+function addImageModelFallback(client: OpenAI): void {
+  const images: any = client.images;
+  for (const method of ["generate", "edit"] as const) {
+    const original = images[method].bind(images);
+    images[method] = async (params: any, ...rest: any[]) => {
+      try {
+        return await original(params, ...rest);
+      } catch (err: any) {
+        const text = `${err?.message ?? ""} ${err?.code ?? ""}`;
+        const modelMissing = err?.status === 404 || /does not exist|model_not_found/i.test(text);
+        if (params?.model === IMAGE_MODEL_PRIMARY && modelMissing) {
+          console.warn(`[Image Model] ${IMAGE_MODEL_PRIMARY} not available on this OpenAI project — retrying ${method} with ${IMAGE_MODEL_FALLBACK}`);
+          return await original({ ...params, model: IMAGE_MODEL_FALLBACK }, ...rest);
+        }
+        throw err;
+      }
+    };
+  }
+}
+for (const c of [openaiReplit, openaiDalle3, openaiCinematicUser, openaiDirectForImages]) addImageModelFallback(c);
+
+/**
+ * Replacement for the retired DALL-E 3 calls (shut down 2026-05-12). GPT Image models do not accept the DALL-E-only
+ * options (style: "vivid", response_format, quality: "hd") and always return base64, so callers read data[0].b64_json.
+ * quality defaults to "medium" (about $0.05/image) — DALL-E 3 hd was about $0.08.
+ */
+async function generateWithCurrentImageModel(
+  client: OpenAI,
+  opts: { prompt: string; size?: string; quality?: string },
+) {
+  return client.images.generate({
+    model: IMAGE_MODEL_PRIMARY,
+    prompt: opts.prompt,
+    n: 1,
+    size: (opts.size || "1024x1024") as any,
+    quality: (opts.quality || "medium") as any,
+  } as any);
+}
 
 // AI Provider toggle: "openai" = direct OpenAI, "replit" = Replit AI proxy
 let contentAIProvider: "openai" | "replit" = "openai";
@@ -9602,14 +9649,14 @@ export async function generateCoverImage(title: string, genre: string, draftId: 
     "rule of thirds balanced layout",
     "minimalist negative space focus",
     "layered depth with foreground and background",
-    "circular vignette framing",
+    "full-bleed scene filling the entire canvas edge to edge",
     "split composition with contrasting halves",
     "golden ratio spiral composition",
     "floating elements with dreamlike arrangement",
     "dramatic close-up focus",
     "panoramic wide view",
     "triangular balanced composition",
-    "border frame with central focal point",
+    "full-bleed artwork to every edge — no picture frame, matte, or museum frame border",
     "asymmetrical dynamic balance",
     "radial burst from center",
     "stacked horizontal layers",
@@ -11029,7 +11076,7 @@ const COLORING_THEMES: Record<string, string[]> = {
     "underwater scene with tropical fish, coral reef, and seashells",
     "landscape with mountains, river, pine trees, and clouds",
     "vintage hot air balloons floating above a small village",
-    "ornate picture frame design with flowers and scrollwork",
+    "ornate floral scrollwork woven into the scene itself (not a border matte)",
     "garden birds on branches with berries and leaves",
     "intricate paisley pattern with swirls and teardrop shapes",
     "zen garden with stones, raked sand patterns, and bonsai tree",
@@ -11914,37 +11961,152 @@ export async function bulkCreateTitlePlacers(
   return { createdDraftIds, skippedDuplicates };
 }
 
-export async function regenerateDraftTitle(draftId: number): Promise<{ title: string }> {
+/**
+ * Compact digest of a draft for naming: writing brief/description, outline, opening of every chapter
+ * (evenly sampled to a size cap) and the ending. Falls back to description/topic for placers with no prose yet.
+ */
+function buildTitleSourceDigest(draft: {
+  title: string;
+  genre: string;
+  topic: string;
+  description: string | null;
+  outline: string | null;
+  content: string | null;
+}): string {
+  const parts: string[] = [`Current working title (to be replaced): ${draft.title}`, `Genre: ${draft.genre}`];
+  const desc = (draft.description || "").split("---QUALITY_DEFERRAL---")[0].trim();
+  if (desc) parts.push(`DESCRIPTION / WRITING BRIEF:\n${desc.slice(0, 3000)}`);
+  else if (draft.topic) parts.push(`TOPIC:\n${draft.topic.slice(0, 1500)}`);
+  if (draft.outline) parts.push(`OUTLINE:\n${draft.outline.slice(0, 4000)}`);
+
+  const content = (draft.content || "").trim();
+  if (content) {
+    const chapters = content.split(/\n(?=#{1,3}\s)/).filter((c) => c.trim().length > 200);
+    const budget = 12000;
+    const perChapter = Math.max(300, Math.floor(budget / Math.max(1, chapters.length)));
+    const openings = chapters.map((c) => c.trim().slice(0, perChapter));
+    parts.push(`CHAPTER OPENINGS (${chapters.length} chapters):\n${openings.join("\n---\n")}`);
+    parts.push(`ENDING OF THE BOOK:\n${content.slice(-2000)}`);
+  }
+  return parts.join("\n\n");
+}
+
+export async function regenerateDraftTitle(draftId: number): Promise<{
+  title: string;
+  why?: string;
+  fitPercent?: number;
+  alternatives?: { title: string; fitPercent: number; why: string }[];
+}> {
   const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
   if (!draft) throw new Error("Draft not found");
 
-  const sourceText = draft.description || draft.topic || draft.title;
+  // Read the actual book (outline + chapter openings + ending), not just the stored one-line description.
+  const sourceText = buildTitleSourceDigest(draft);
   const { blockIfTitleNotOriginal } = await import("./titleCollisionRepair");
 
-  let newTitle = draft.title;
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const response = await getContentClient().chat.completions.create({
-      model: "gpt-4o-mini",
-      messages: [
-        {
-          role: "system",
-          content: `Generate a single compelling, bookstore-ready book title for this book idea. The title must be completely original — it must NOT match any book already published on Amazon, Google Books, libraries, or anywhere online. The genre is: ${draft.genre}.\n\nReturn ONLY the title text, nothing else. No quotes, no explanation, no subtitle.`,
-        },
-        { role: "user", content: sourceText },
-      ],
-      temperature: 0.95,
-      max_tokens: 100,
-    });
+  // ONE cheap call returns 8 candidates; everything after that is free local code:
+  //  1) whole-book coverage score (do the title's anchor words recur across the chapters?)
+  //  2) originality check (Open Library + Google Books) on the best-scoring candidates only.
+  const rejected = new Set<string>([draft.title.toLowerCase()]);
+  const response = await getContentClient().chat.completions.create({
+    model: "gpt-4o-mini",
+    messages: [
+      {
+        role: "system",
+        content: `You are an award-winning book titler naming a finished ${draft.genre} book after reading it. Propose 8 DIFFERENT title candidates.
 
-    newTitle = extractCleanTitle(response.choices[0]?.message?.content?.trim() || draft.title);
-    const blocked = await blockIfTitleNotOriginal(newTitle, draft.genre);
-    if (!blocked) break;
-    console.warn(`[Regenerate Title] "${newTitle}" blocked: ${blocked} — retrying`);
+Craft rules (from how bestselling titles work):
+- A title must do four jobs: signal the genre/tone in two seconds, promise an emotional experience, be short and sayable, and be distinctive.
+- Build it from a CONCRETE recurring image, object, phrase or line of dialogue that runs through the WHOLE book (not one scene), ideally paired with the emotional core or a contrast (e.g. "Me Before You", "The Light We Lost").
+- 2 to 5 words. No subtitle, no genre label. Poetic but plain enough to remember and type into a search bar.
+- AVOID crowded patterns that dozens of books already use: "The [Job]'s [Promise/Secret/Heart/Daughter]", "The [Noun] on [Street]", "The Last [Noun]", "Echoes of …", "[Noun] of the Heart", "Pages/Chapters of …".
+- Do NOT reuse or lightly rephrase the current title "${draft.title}".
+- For each candidate list 2-3 "anchors": single lowercase words from the title that genuinely recur in the book's text (use the exact word as it appears, e.g. "bell", "bench", "ending").
+
+Return ONLY JSON: {"candidates":[{"title":"...","anchors":["..."],"why":"one short sentence tying it to the whole book"}]}`,
+      },
+      { role: "user", content: sourceText },
+    ],
+    temperature: 0.9,
+    max_tokens: 900,
+    response_format: { type: "json_object" },
+  });
+
+  let candidates: { title: string; anchors: string[]; why: string }[] = [];
+  try {
+    const parsed = JSON.parse(response.choices[0]?.message?.content || "{}");
+    candidates = (Array.isArray(parsed.candidates) ? parsed.candidates : [])
+      .map((c: any) => ({
+        title: extractCleanTitle(String(c?.title || "")),
+        anchors: Array.isArray(c?.anchors) ? c.anchors.map((a: any) => String(a).toLowerCase().trim()).filter(Boolean) : [],
+        why: String(c?.why || ""),
+      }))
+      .filter((c: { title: string }) => c.title && !rejected.has(c.title.toLowerCase()));
+  } catch {
+    throw new Error("Title generator returned an unreadable answer. Click again.");
+  }
+  if (candidates.length === 0) throw new Error("Title generator returned no usable candidates. Click again.");
+
+  // Free whole-book fit score: share of chapters containing each anchor word, averaged.
+  const chapters = (draft.content || "")
+    .split(/\n(?=#{1,3}\s)/)
+    .filter((c) => c.trim().length > 200)
+    .map((c) => c.toLowerCase());
+  const scored = candidates.map((c) => {
+    let coverage = 0;
+    if (chapters.length > 0 && c.anchors.length > 0) {
+      const shares = c.anchors.map((a) => chapters.filter((ch) => ch.includes(a)).length / chapters.length);
+      coverage = shares.reduce((s, x) => s + x, 0) / shares.length;
+    }
+    return { ...c, coverage: Number(coverage.toFixed(2)) };
+  });
+  scored.sort((a, b) => b.coverage - a.coverage);
+  console.log(
+    `[Regenerate Title] Draft ${draftId} candidates by whole-book fit:\n` +
+      scored.map((c) => `  ${String(Math.round(c.coverage * 100)).padStart(3)}%  ${c.title}  — ${c.why}`).join("\n"),
+  );
+
+  const minFit = chapters.length > 0 ? 0.5 : 0;
+  let chosen: (typeof scored)[number] | null = null;
+  for (const c of scored) {
+    if (c.coverage < minFit) continue;
+    const blocked = await blockIfTitleNotOriginal(c.title, draft.genre);
+    if (!blocked) {
+      chosen = c;
+      break;
+    }
+    console.warn(`[Regenerate Title] "${c.title}" blocked: ${blocked.slice(0, 200)}`);
+  }
+  if (!chosen) {
+    throw new Error(
+      `None of the 8 candidates was both original and a good fit for the whole book (${scored.map((c) => `"${c.title}"`).join(", ")}). Click again for a fresh set.`,
+    );
   }
 
-  await db.update(draftEbooks).set({ title: newTitle }).where(eq(draftEbooks.id, draftId));
-  console.log(`[Regenerate Title] Draft ${draftId}: "${draft.title}" → "${newTitle}"`);
-  return { title: newTitle };
+  // The admin's new title wins everywhere: also update the heading at the top of the book text,
+  // otherwise Content Studio flags a "title doesn't match content H1" mismatch.
+  const titleUpdate: { title: string; content?: string; outline?: string; description?: string } = { title: chosen.title };
+  // Published book renamed: record the old title so Push to Production can find the live copy (title-repair marker).
+  if (draft.status === "published" && draft.title && draft.title.trim().toLowerCase() !== chosen.title.toLowerCase()) {
+    const { recordPreviousTitleInDescription } = await import("@shared/titleRepairMetadata");
+    titleUpdate.description = recordPreviousTitleInDescription(draft.description, draft.title);
+  }
+  if (typeof draft.content === "string" && draft.content.length > 0) {
+    const nextContent = replaceFirstH1(draft.content, chosen.title);
+    if (nextContent !== draft.content) titleUpdate.content = nextContent;
+  }
+  if (typeof draft.outline === "string" && draft.outline.length > 0) {
+    const nextOutline = replaceOutlineTitle(draft.outline, chosen.title);
+    if (nextOutline && nextOutline !== draft.outline) titleUpdate.outline = nextOutline;
+  }
+  await db.update(draftEbooks).set(titleUpdate).where(eq(draftEbooks.id, draftId));
+  console.log(`[Regenerate Title] Draft ${draftId}: "${draft.title}" → "${chosen.title}" (fit ${Math.round(chosen.coverage * 100)}%)`);
+  return {
+    title: chosen.title,
+    why: chosen.why,
+    fitPercent: Math.round(chosen.coverage * 100),
+    alternatives: scored.filter((c) => c.title !== chosen!.title).slice(0, 5).map((c) => ({ title: c.title, fitPercent: Math.round(c.coverage * 100), why: c.why })),
+  };
 }
 
 /**
@@ -14078,13 +14240,7 @@ DO NOT add any other text, author names, or decorative elements. ONLY add the ti
     const imageFile = await toFile(imageBuffer, "cover.png", { type: "image/png" });
     let resultBuffer: Buffer;
 
-    const response = await openaiDirectForImages.images.edit({
-      model: IMAGE_MODEL_PRIMARY,
-      image: imageFile,
-      prompt: overlayPrompt,
-      n: 1,
-      size: "1024x1024",
-    });
+    const response = await editImageWithModelFallback(imageFile, overlayPrompt);
 
     const resultData = response.data?.[0]?.b64_json;
     if (!resultData) throw new Error("No image data returned from gpt-image-1 edit");
@@ -14104,6 +14260,70 @@ DO NOT add any other text, author names, or decorative elements. ONLY add the ti
     console.error(`[AI-Title-Overlay Error] Failed for draft ${draftId}: ${errorMessage}`);
     throw error;
   }
+}
+
+/**
+ * Image edit with the primary model, falling back to gpt-image-1 when the primary model is not available
+ * on this OpenAI project ("The model 'gpt-image-1.5' does not exist"). A rejected call is not billed.
+ */
+async function editImageWithModelFallback(image: any, prompt: string) {
+  const base = { image, prompt, n: 1, size: "1024x1024" } as const;
+  try {
+    return await openaiDirectForImages.images.edit({ model: IMAGE_MODEL_PRIMARY, ...base } as any);
+  } catch (err: any) {
+    const text = `${err?.message ?? ""} ${err?.code ?? ""}`;
+    if (!(err?.status === 404 || /does not exist|model_not_found|invalid_value/i.test(text))) throw err;
+    console.warn(`[Image Edit] ${IMAGE_MODEL_PRIMARY} unavailable on this OpenAI project (${String(err?.message).slice(0, 120)}) — trying ${IMAGE_MODEL_FALLBACK}`);
+    return await openaiDirectForImages.images.edit({ model: IMAGE_MODEL_FALLBACK, ...base } as any);
+  }
+}
+
+/**
+ * Replace the title lettering that is ALREADY painted into a finished cover (books that have no saved
+ * clean background). One image-edit call. The previous cover file is left on disk, so it is reversible.
+ */
+export async function aiReplaceCoverTitle(draftId: number, titleOverride?: string): Promise<{ coverUrl: string; previousCoverUrl: string }> {
+  const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
+  if (!draft) throw new Error("Draft not found");
+  const previousCoverUrl = draft.coverUrl;
+  if (!previousCoverUrl) throw new Error("This ebook has no cover image to edit");
+
+  let imageBuffer: Buffer;
+  if (previousCoverUrl.startsWith("/objstore/")) {
+    const { downloadBufferFromObjStore } = await import("./objectStorage");
+    const downloaded = await downloadBufferFromObjStore(previousCoverUrl);
+    if (!downloaded) throw new Error(`Cover not found in object storage: ${previousCoverUrl}`);
+    imageBuffer = downloaded;
+  } else {
+    const p = path.join(process.cwd(), previousCoverUrl.replace(/^\//, ""));
+    if (!fs.existsSync(p)) throw new Error(`Cover file not found on disk: ${p}`);
+    imageBuffer = fs.readFileSync(p);
+  }
+
+  const full = extractCleanTitle(titleOverride || draft.title || "");
+  if (!full || full.length < 2) throw new Error("No title to put on the cover");
+  // Covers carry the MAIN title only (subtitle after ':' stays in the store listing).
+  const mainTitle = full.includes(":") ? full.substring(0, full.indexOf(":")).trim() : full;
+  const spelled = mainTitle.split(/\s+/).map((w) => `"${w}"`).join(", ");
+
+  const prompt = `You are given a finished ebook cover painting. It already contains title lettering (the book's old title), possibly including a single word on a hanging sign or banner.
+
+YOUR ONLY JOB: replace the old title with a new one.
+1. Completely remove ALL of the old title lettering wherever it appears. Repaint those areas so the scenery, texture, light and colors continue naturally (as if the lettering was never there).
+2. Paint the NEW title in the same place, with the same size, lettering style and color treatment as the old title: "${mainTitle}". Spelled exactly, word by word: ${spelled}. Every letter must be correct and clearly legible.
+3. If a small sign or banner in the scene carries a word of the old title, either repaint it as a plain unlettered sign or use the first word of the new title only if it fits — do not leave any old words visible.
+4. Do NOT change anything else: same composition, same characters, same frame, same colors, same style. No author name, no extra text, no new decorative elements.`;
+
+  console.log(`[Replace-Cover-Title] Draft ${draftId}: "${draft.title}" → painting "${mainTitle}" onto existing cover ${previousCoverUrl}`);
+  const imageFile = await toFile(imageBuffer, "cover.png", { type: "image/png" });
+  const response = await editImageWithModelFallback(imageFile, prompt);
+  const b64 = response.data?.[0]?.b64_json;
+  if (!b64) throw new Error("Image model returned no image");
+  const filename = `ai-retitle-${draftId}-${Date.now()}.png`;
+  const coverUrl = await saveCoverFile(Buffer.from(b64, "base64"), filename);
+  await db.update(draftEbooks).set({ coverUrl }).where(eq(draftEbooks.id, draftId));
+  console.log(`[Replace-Cover-Title] Draft ${draftId}: new cover ${coverUrl} (previous kept at ${previousCoverUrl})`);
+  return { coverUrl, previousCoverUrl };
 }
 
 // Classic 239 Title Embedding Instructions - extracted so any style can use them
@@ -14269,7 +14489,8 @@ TITLE: "${title}" in ${selectedFont}. Spelled: ${spelledOut}. ${titleLayout}
 COMPOSITION RULES (critical):
 - Fill the entire canvas edge to edge with the scene — NO black bars, NO letterboxing, NO dark padding, NO inset frame, NO floating cover on a dark background.
 - The title above is the ONLY title. Do not leave empty black bands for another title overlay.
-- Title lettering sits on top of the full-bleed artwork and must remain fully readable and uncropped.`;
+- Title lettering sits on top of the full-bleed artwork and must remain fully readable and uncropped.
+- Artwork must fill the entire canvas edge-to-edge. Do NOT add a thick picture frame, black matte, gallery border, or empty margin around the scene — the illustration itself is the cover.`;
 
   console.log(`[Classic-239] Visual concept: ${concept.focalSubject.substring(0, 80)}`);
   console.log(`[Classic-239] Font: ${selectedFont}`);
@@ -15168,15 +15389,7 @@ NO TEXT. Fill the ENTIRE canvas edge to edge — NO black bars, NO letterboxing.
   console.log(`[TEST-STYLE-F] Art prompt (${compactPrompt.length} chars): ${compactPrompt}`);
 
   try {
-    const response = await openaiDalle3.images.generate({
-      model: "dall-e-3",
-      prompt: compactPrompt,
-      n: 1,
-      size: "1024x1024",
-      quality: "hd",
-      style: "vivid",
-      response_format: "b64_json",
-    });
+    const response = await generateWithCurrentImageModel(openaiDalle3, { prompt: compactPrompt });
 
     const imageData = response.data?.[0]?.b64_json;
     if (!imageData) throw new Error("No image data returned from DALL-E 3");
@@ -15732,15 +15945,7 @@ CRITICAL: NO TEXT, NO LETTERS, NO WORDS anywhere in the image. Do NOT draw any b
   console.log(`[TEST-STYLE-E] Artistic Painterly prompt (${artisticPrompt.length} chars)`);
 
   try {
-    const response = await openaiDalle3.images.generate({
-      model: "dall-e-3",
-      prompt: artisticPrompt,
-      n: 1,
-      size: "1024x1024",
-      quality: "hd",
-      style: "vivid",
-      response_format: "b64_json",
-    });
+    const response = await generateWithCurrentImageModel(openaiDalle3, { prompt: artisticPrompt });
 
     const imageData = response.data?.[0]?.b64_json;
     if (!imageData) throw new Error("No image data returned from DALL-E 3");
@@ -16276,15 +16481,7 @@ CRITICAL: NO TEXT anywhere. Fill the ENTIRE canvas edge to edge — NO black bar
   console.log(`Prompt: ${artisticPrompt}`);
 
   try {
-    const response = await openaiDalle3.images.generate({
-      model: "dall-e-3",
-      prompt: artisticPrompt,
-      n: 1,
-      size: "1024x1024",
-      quality: "hd",
-      style: "vivid",
-      response_format: "b64_json",
-    });
+    const response = await generateWithCurrentImageModel(openaiDalle3, { prompt: artisticPrompt });
 
     const imageData = response.data?.[0]?.b64_json;
     if (!imageData) throw new Error("No image data returned from DALL-E 3");
@@ -16343,15 +16540,7 @@ NO TEXT. Fill the ENTIRE canvas edge to edge — NO black bars, NO letterboxing.
   console.log(`Compact prompt (${compactPrompt.length} chars): ${compactPrompt}`);
 
   try {
-    const response = await openaiDalle3.images.generate({
-      model: "dall-e-3",
-      prompt: compactPrompt,
-      n: 1,
-      size: "1024x1024",
-      quality: "hd",
-      style: "vivid",
-      response_format: "b64_json",
-    });
+    const response = await generateWithCurrentImageModel(openaiDalle3, { prompt: compactPrompt });
 
     const imageData = response.data?.[0]?.b64_json;
     if (!imageData) throw new Error("No image data returned from DALL-E 3");
@@ -16944,15 +17133,7 @@ CRITICAL: NO TEXT, NO TITLE, NO LETTERS, NO WORDS anywhere in the image — a ti
   console.log(`[STANDALONE-SCENES] Prompt (${prompt.length} chars)`);
 
   try {
-    const response = await openaiDalle3.images.generate({
-      model: "dall-e-3",
-      prompt,
-      n: 1,
-      size: "1024x1024",
-      quality: "hd",
-      style: "vivid",
-      response_format: "b64_json",
-    });
+    const response = await generateWithCurrentImageModel(openaiDalle3, { prompt: prompt });
 
     const imageData = response.data?.[0]?.b64_json;
     if (!imageData) throw new Error("No image data returned from DALL-E 3");
@@ -17275,18 +17456,18 @@ interface StyleRecommendation {
 }
 
 const COVER_STYLE_SELECTOR_CATALOG: Record<ModelStyleId, string> = {
-  "vivid-painterly-pro": "DALL-E 3 vivid painterly art with AI Creative Director. Best for: fantasy, mythology, epic adventure, magical creatures, colorful dramatic scenes",
-  "atmospheric-cinema": "gpt-image-1 cinematic photorealism with AI Creative Director. Best for: drama, thriller, mystery, moody atmospheric scenes, emotional depth",
-  "cinematic-openai": "gpt-image-1 classic cinematic CGI. Best for: literary fiction, historical, romance, elegant literary covers, human-centered stories",
-  "dalle3-vivid": "DALL-E 3 modern vivid. Best for: contemporary fiction, sci-fi, technology, bold modern designs",
-  "artistic-painterly": "DALL-E 3 rich painterly prompts. Best for: fantasy, adventure, mythic worlds, ornate illustration feel",
-  "artistic-compact": "DALL-E 3 concise artistic prompts. Best for: clean genre covers when a simpler composition is better",
-  "vivid-atmospheric": "gpt-image-1 vivid atmospheric scenes. Best for: immersive genre worlds, symbolic landscapes, high-color drama",
-  "standalone-scenes": "gpt-image-1 pure cinematic scenes without book-design language. Best for: striking standalone imagery, literary or conceptual titles",
+  "vivid-painterly-pro": "Vivid painterly art with AI Creative Director (was DALL-E 3). Best for: fantasy, mythology, epic adventure, magical creatures, colorful dramatic scenes",
+  "atmospheric-cinema": "Cinematic photorealism with AI Creative Director. Best for: drama, thriller, mystery, moody atmospheric scenes, emotional depth",
+  "cinematic-openai": "Classic cinematic CGI. Best for: literary fiction, historical, romance, elegant literary covers, human-centered stories",
+  "dalle3-vivid": "Modern vivid. Best for: contemporary fiction, sci-fi, technology, bold modern designs",
+  "artistic-painterly": "Rich painterly prompts (was DALL-E 3). Best for: fantasy, adventure, mythic worlds, ornate illustration feel",
+  "artistic-compact": "Concise artistic prompts (was DALL-E 3). Best for: clean genre covers when a simpler composition is better",
+  "vivid-atmospheric": "Vivid atmospheric scenes. Best for: immersive genre worlds, symbolic landscapes, high-color drama",
+  "standalone-scenes": "Pure cinematic scenes without book-design language. Best for: striking standalone imagery, literary or conceptual titles",
   "experimental-239": "Reverse-engineered 239-253 style with literal title imagery. Best for: bold symbolic covers, genre fiction with strong title metaphors",
   "classic-239": "Classic Replit CGI/glowing bright style. Best for: premium commercial fiction, high-impact bestseller look",
   "classic-library-239": "Original Classic Library 239-253 look. Best for: proven library aesthetic, traditional ebook store covers",
-  "replit-cinematic": "Replit cinematic gpt-image-1. Best for: classic cinematic library covers with proven composition",
+  "replit-cinematic": "Replit cinematic. Best for: classic cinematic library covers with proven composition",
   "reference-inspired": "Reference-image-inspired generation. Best for: matching a stored reference aesthetic",
   "test-style-a": "Test style A",
   "test-style-b": "Test style B",
@@ -17671,24 +17852,11 @@ CRITICAL: NO TEXT, NO TITLE, NO LETTERS, NO WORDS. Pure visual art only. Fill th
   console.log(`Using DALL-E 3 with ${aiDirection ? 'AI Creative Director' : 'proven fallback'} prompts`);
 
   try {
-    const response = await openaiDalle3.images.generate({
-      model: "dall-e-3",
-      prompt,
-      n: 1,
-      size: "1024x1024",
-      quality: "hd",
-      style: "vivid",
-    });
-
-    const imageUrl = response.data?.[0]?.url;
-    if (!imageUrl) throw new Error("No image URL returned from DALL-E 3");
-    
-    const imageResponse = await fetch(imageUrl);
-    if (!imageResponse.ok) throw new Error("Failed to fetch generated image");
-    
-    const arrayBuffer = await imageResponse.arrayBuffer();
+    const response = await generateWithCurrentImageModel(openaiDalle3, { prompt });
+    const imageData = response.data?.[0]?.b64_json;
+    if (!imageData) throw new Error(`No image data returned from ${IMAGE_MODEL_PRIMARY}`);
     console.log(`SUCCESS: Generated vivid painterly pro cover!`);
-    return Buffer.from(arrayBuffer);
+    return Buffer.from(imageData, "base64");
   } catch (error: any) {
     const errorMessage = error?.message || String(error);
     console.error(`[Vivid-Painterly-Pro Error] DALL-E 3 failed for "${title}": ${errorMessage}`);
@@ -17900,7 +18068,8 @@ ${titleInstructions.titleSection}
 COMPOSITION RULES (critical):
 - Fill the entire canvas edge to edge with the scene — NO black bars, NO letterboxing, NO dark padding, NO inset frame, NO floating cover on a dark background.
 - The title in the instructions above is the ONLY title. Do not leave empty black bands for another title overlay.
-- Title lettering sits on top of the full-bleed artwork and must remain fully readable and uncropped.`;
+- Title lettering sits on top of the full-bleed artwork and must remain fully readable and uncropped.
+- Artwork must fill the entire canvas edge-to-edge. Do NOT add a thick picture frame, black matte, gallery border, or empty margin around the scene — the illustration itself is the cover.`;
 
   console.log(`[Title-Embed-Sync] Style: ${modelStyleId}, Font: ${titleInstructions.fontDesc}`);
   console.log(`[Title-Embed-Sync] Prompt length: ${fullPrompt.length}`);
@@ -18147,18 +18316,10 @@ export async function regenerateSelectedBackgrounds(draftIds: number[], useOrigi
             const b64 = (retryBuffer = Buffer.from(replitResponse.data?.[0]?.b64_json || "", "base64"));
             retryBuffer = b64;
           } catch {
-            const dalleResponse = await openaiDalle3.images.generate({
-              model: "dall-e-3",
-              prompt: safePrompt,
-              n: 1,
-              size: "1024x1792",
-              quality: "hd",
-              style: "vivid",
-            });
-            const imgUrl = dalleResponse.data?.[0]?.url;
-            if (!imgUrl) throw new Error("No image URL from DALL-E 3 retry");
-            const resp = await fetch(imgUrl);
-            retryBuffer = Buffer.from(await resp.arrayBuffer());
+            const retryResponse = await generateWithCurrentImageModel(openaiDalle3, { prompt: safePrompt, size: "1024x1536" });
+            const retryB64 = retryResponse.data?.[0]?.b64_json;
+            if (!retryB64) throw new Error(`No image data from ${IMAGE_MODEL_PRIMARY} safety retry`);
+            retryBuffer = Buffer.from(retryB64, "base64");
           }
           
           const timestamp = Date.now();

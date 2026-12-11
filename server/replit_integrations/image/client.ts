@@ -9,7 +9,7 @@ export const openai = new OpenAI({
 
 /**
  * Generate an image and return as Buffer.
- * Uses gpt-image-1.5 model via Replit AI Integrations, with gpt-image-1 fallback.
+ * Uses gpt-image-2.6-sunburst (gpt-image-1.5 was retired 2026-12-01), with gpt-image-2 fallback.
  */
 export async function generateImageBuffer(
   prompt: string,
@@ -17,16 +17,16 @@ export async function generateImageBuffer(
 ): Promise<Buffer> {
   try {
     const response = await openai.images.generate({
-      model: "gpt-image-1",
+      model: "gpt-image-2.6-sunburst",
       prompt,
       size,
     });
     const base64 = response.data?.[0]?.b64_json ?? "";
     return Buffer.from(base64, "base64");
   } catch (err: any) {
-    console.warn(`[Image] gpt-image-1.5 failed, falling back to gpt-image-1: ${err.message}`);
+    console.warn(`[Image] gpt-image-2.6-sunburst failed, falling back to gpt-image-2: ${err.message}`);
     const response = await openai.images.generate({
-      model: "gpt-image-1",
+      model: "gpt-image-2",
       prompt,
       size,
     });
@@ -37,7 +37,7 @@ export async function generateImageBuffer(
 
 /**
  * Edit/combine multiple images into a composite.
- * Uses gpt-image-1.5 model via Replit AI Integrations, with gpt-image-1 fallback.
+ * Uses gpt-image-2.6-sunburst (gpt-image-1.5 was retired 2026-12-01), with gpt-image-2 fallback.
  */
 export async function editImages(
   imageFiles: string[],
@@ -55,14 +55,14 @@ export async function editImages(
   let response;
   try {
     response = await openai.images.edit({
-      model: "gpt-image-1",
+      model: "gpt-image-2.6-sunburst",
       image: images,
       prompt,
     });
   } catch (err: any) {
-    console.warn(`[Image] gpt-image-1.5 edit failed, falling back to gpt-image-1: ${err.message}`);
+    console.warn(`[Image] gpt-image-2.6-sunburst edit failed, falling back to gpt-image-2: ${err.message}`);
     response = await openai.images.edit({
-      model: "gpt-image-1",
+      model: "gpt-image-2",
       image: images,
       prompt,
     });

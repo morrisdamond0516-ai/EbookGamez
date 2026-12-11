@@ -14,7 +14,7 @@
 
 import { sql } from "drizzle-orm";
 import { draftEbooks } from "@shared/schema";
-import { extractFirstH1, normalizeTitle } from "./titleMismatchUtils";
+import { extractFirstH1, isAcceptableTitleH1Variance } from "./titleMismatchUtils";
 
 export interface TitleMismatchDeps {
   /** Drizzle DB instance (or compatible duck-type). */
@@ -52,9 +52,8 @@ export async function getTitleMismatches(
     if (!draft.content) continue;
     const h1 = extractFirstH1(draft.content);
     if (!h1) continue;
-    if (normalizeTitle(draft.title) !== normalizeTitle(h1)) {
-      mismatches.push({ id: draft.id, storedTitle: draft.title, contentH1: h1 });
-    }
+    if (isAcceptableTitleH1Variance(draft.title, h1)) continue;
+    mismatches.push({ id: draft.id, storedTitle: draft.title, contentH1: h1 });
   }
 
   return { mismatches, count: mismatches.length };

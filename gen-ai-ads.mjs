@@ -265,7 +265,7 @@ for (const ad of ADS) {
   let bgBuf;
   try {
     const resp = await openai.images.generate({
-      model: 'gpt-image-1',
+      model: 'gpt-image-2.6-sunburst', // gpt-image-1 was shut down 2026-10-23
       prompt: ad.prompt,
       size: ad.size,
       quality: 'high',
