@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Play, Eye } from "lucide-react";
 
-type State = { onRestart: boolean; forcedOffByEnv: boolean; loaded: boolean; running: boolean };
+type State = { onRestart: boolean; loaded: boolean; running: boolean };
 type Preview = {
   pendingJobs: number;
   interruptedDrafts: number;
@@ -43,7 +43,7 @@ export function AutoResumeControl() {
     return p;
   };
   const toggle = async (on: boolean) => {
-    if (on && !window.confirm("Turn ON 'Resume on server restart'?\n\nEvery time this site restarts (deploy, publish, crash) it will automatically start paid generation (dialogue + illustrations).\n\nThis once cost about $300 before it was noticed. Keep it OFF unless you really want that.")) return;
+    if (on && !window.confirm("Turn ON overnight / unattended writing?\n\nWhile ON, this site may keep writing dialogue and making illustrations by itself — including resuming after every deploy, publish or restart, and running the overnight pipeline.\n\nThis once cost about $300 before it was noticed. Turn it OFF again when you are done.")) return;
     setBusy(true);
     await fetch("/api/admin/auto-resume", { method: "POST", headers: hdr(), body: JSON.stringify({ onRestart: on }) });
     await qc.invalidateQueries({ queryKey: ["/api/admin/auto-resume"] });
@@ -65,14 +65,12 @@ export function AutoResumeControl() {
   return (
     <div className="border-t border-white/10 bg-black/20 px-4 py-2" data-testid="auto-resume-control">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="text-xs font-semibold text-white/80">Auto-resume</span>
+        <span className="text-xs font-semibold text-white/80">Overnight / unattended writing</span>
         <div className="flex items-center gap-2">
-          <Switch checked={data.onRestart} disabled={busy || data.forcedOffByEnv} onCheckedChange={toggle} data-testid="switch-resume-on-restart" />
-          <span className="text-xs text-white/70">Resume on server restart</span>
+          <Switch checked={data.onRestart} disabled={busy} onCheckedChange={toggle} data-testid="switch-resume-on-restart" />
           <Badge className={data.onRestart ? "bg-red-500/20 text-red-300 border-red-500/40 text-xs" : "bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-xs"}>
-            {data.onRestart ? "ON — restarts will spend money" : "OFF — only runs when you click"}
+            {data.onRestart ? "ON — the app may keep writing by itself (resumes after restarts, overnight pipeline allowed)" : "OFF — nothing writes unless you click a button"}
           </Badge>
-          {data.forcedOffByEnv && <Badge className="bg-white/10 text-white/60 border-white/20 text-xs">forced off (DISABLE_STARTUP_AUTO_RESUME)</Badge>}
         </div>
         <Button size="sm" variant="outline" onClick={loadPreview} disabled={busy} className="h-7 text-xs" data-testid="button-resume-preview">
           <Eye className="h-3 w-3 mr-1" /> Preview

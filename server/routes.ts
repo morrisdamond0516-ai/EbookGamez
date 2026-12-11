@@ -7140,6 +7140,9 @@ Respond in JSON format only:
           : "Overnight pipeline already scheduled or running on this server.",
       });
     } catch (error) {
+      if (error instanceof Error && error.name === "OvernightWritingOffError") {
+        return res.status(403).json({ success: false, started: false, error: error.message });
+      }
       console.error("Error scheduling overnight pipeline:", error);
       res.status(500).json({ error: error instanceof Error ? error.message : "Failed to schedule overnight pipeline" });
     }

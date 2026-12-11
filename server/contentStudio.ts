@@ -77,6 +77,7 @@ import {
   spreadIllegalAdjacentIllustrations,
 } from "@shared/pipelineGateRepair";
 import { extractFirstH1, isAcceptableTitleH1Variance, replaceFirstH1, replaceOutlineTitle } from "./titleMismatchUtils";
+import { isUnattendedWritingAllowed } from "./startupFlags";
 import { cleanCatalogDescription } from "@shared/catalogDescription";
 import { generateCatalogCopy } from "./catalogCopyGenerator";
 
@@ -13032,10 +13033,21 @@ export async function runOvernightPipeline(): Promise<void> {
   }
 }
 
-/** Schedule overnight work on the running server (waits for current generation first). */
+export class OvernightWritingOffError extends Error {
+  constructor() {
+    super("Overnight / unattended writing is OFF. Turn it on in Content Studio → Auto-resume first.");
+    this.name = "OvernightWritingOffError";
+  }
+}
+
+/** Schedule overnight work on the running server (waits for current generation first). Requires the admin switch to be ON. */
 export function scheduleOvernightPipeline(): boolean {
   if (overnightPipelineScheduled || overnightPipelineRunning) {
     return false;
+  }
+  if (!isUnattendedWritingAllowed()) {
+    // Overnight writing only runs when the admin physically turned the switch on in the app.
+    throw new OvernightWritingOffError();
   }
   overnightPipelineScheduled = true;
   console.log("[Overnight] Scheduled — will start when current work finishes (keep dev server running)");
