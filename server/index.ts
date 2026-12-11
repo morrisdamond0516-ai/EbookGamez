@@ -1,3 +1,4 @@
+import "./spendGuard"; // must stay FIRST: patches the OpenAI SDK so every client obeys the daily call limit
 import express, { type Request, Response, NextFunction } from "express";
 import compression from "compression";
 import { registerRoutes } from "./routes";
@@ -1197,8 +1198,8 @@ async function applyPromoSchemaChanges(): Promise<void> {
       setTimeout(async () => {
         if (isStartupAutoResumeDisabled()) {
           console.log(
-            "[Startup] Auto-resume PAUSED (DISABLE_STARTUP_AUTO_RESUME or NODE_ENV=development). " +
-              "Use Content Studio buttons to run generation manually. Set ENABLE_STARTUP_AUTO_RESUME=true to restore Replit-style boot behavior.",
+            "[Startup] Auto-resume PAUSED (default). No generation runs on boot. " +
+              "Use Content Studio buttons to run generation manually. (ENABLE_STARTUP_AUTO_RESUME=true opts in — not recommended: it once cost ~$300.)",
           );
           return;
         }

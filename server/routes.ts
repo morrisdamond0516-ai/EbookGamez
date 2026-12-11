@@ -4885,6 +4885,30 @@ Respond in JSON format only:
     }
   });
 
+  // GET /api/admin/live-compare[?refresh=1] — read-only Cursor vs live comparison (server/liveCompare.ts). Never writes to live.
+  app.get("/api/admin/live-compare", async (req, res) => {
+    if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    try {
+      const { compareWithLive } = await import("./liveCompare");
+      res.json(await compareWithLive(req.query.refresh === "1"));
+    } catch (error) {
+      console.error("Error comparing with live:", error);
+      res.status(500).json({ error: "Failed to compare with live" });
+    }
+  });
+
+  // GET /api/admin/ai-usage — paid OpenAI calls per day vs the daily limits (see server/spendGuard.ts)
+  app.get("/api/admin/ai-usage", async (req, res) => {
+    if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    try {
+      const { getAiUsage } = await import("./spendGuard");
+      res.json(await getAiUsage(parseInt(String(req.query.days || "14"), 10) || 14));
+    } catch (error) {
+      console.error("Error reading ai usage:", error);
+      res.status(500).json({ error: "Failed to read AI usage" });
+    }
+  });
+
   // GET /api/content-studio/change-log?draftId=630&limit=100
   // What changed on a book and when (title / cover / background / status / content / storefront syncs).
   // Written by the database trigger in server/bookSyncTrigger.ts, so it covers every code path.
