@@ -7,3 +7,4 @@
 - [Withdrawn-book access](withdrawn-book-access.md) — hiding a listing blocks new sales, not existing customers’ paid rights.
 - [Extended titles are distinct books](extended-titles.md) — books sharing a base title with different extended titles and different content are separate books, not duplicates.
 - [Cover style batch selection](cover-style-batch-selection.md) — the user accepts separate batches, each using one style for its assigned books.
+- [Children's audience author guidance](children-audience-author-guidance.md) — filter author techniques by the book's intended age before chapter generation.
