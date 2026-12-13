@@ -4,6 +4,43 @@
  */
 export type CoverRecoverySource = "production" | "catalog" | "local" | "draft-peer" | "manual";
 
+/** Longest-first so vivid-painterly-pro wins over painterly fragments. */
+export const COVER_STYLE_ID_PATTERNS = [
+  "vivid-painterly-pro",
+  "classic-library-239",
+  "atmospheric-cinema",
+  "reference-inspired",
+  "artistic-painterly",
+  "artistic-compact",
+  "vivid-atmospheric",
+  "standalone-scenes",
+  "cinematic-openai",
+  "replit-cinematic",
+  "experimental-239",
+  "dalle3-vivid",
+  "classic-239",
+  "test-style-a",
+  "test-style-b",
+  "test-style-c",
+  "test-style-d",
+  "test-style-e",
+  "test-style-f",
+  "test-style-g",
+  "test-style-h",
+] as const;
+
+/** Infer coverStyleId from cover/background filenames (e.g. ai-bg-artistic-painterly-….png). */
+export function inferCoverStyleIdFromUrls(
+  ...urls: Array<string | null | undefined>
+): string | null {
+  const haystack = urls.filter(Boolean).join(" ").toLowerCase();
+  if (!haystack) return null;
+  for (const style of COVER_STYLE_ID_PATTERNS) {
+    if (haystack.includes(style)) return style;
+  }
+  return null;
+}
+
 export type CoverDeferredMeta = {
   source: CoverRecoverySource;
   coverUrl: string;

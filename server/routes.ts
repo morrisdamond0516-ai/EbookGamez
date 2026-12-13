@@ -6235,15 +6235,37 @@ Respond in JSON format only:
           .orderBy(desc(draftEbooks.id));
       }
       const { enrichDraftForCoverReview } = await import("./coverStorage");
+      const { inferCoverStyleIdFromUrls } = await import("@shared/coverMetadata");
       const catalogIndex = await contentStudio.loadCatalogBookLinkIndex();
+      const styleHealIds: number[] = [];
       const enriched = drafts.map((draft) => {
         const catalogBook = contentStudio.findCatalogBookLinkForDraft(draft.id, draft.title, catalogIndex);
+        const base = enrichDraftForCoverReview(draft);
+        let coverStyleId = base.coverStyleId;
+        if (!coverStyleId && (base.coverUrl || base.backgroundUrl || draft.coverUrl || draft.backgroundUrl)) {
+          const inferred = inferCoverStyleIdFromUrls(
+            base.coverUrl || draft.coverUrl,
+            base.backgroundUrl || draft.backgroundUrl,
+          );
+          if (inferred) {
+            coverStyleId = inferred;
+            styleHealIds.push(draft.id);
+          }
+        }
         return {
-          ...enrichDraftForCoverReview(draft),
+          ...base,
+          coverStyleId,
           inCatalog: catalogBook != null,
           publishedBookId: catalogBook?.id ?? null,
         };
       });
+      // Persist inferred styles so Cover Review stops parking them in "Regen Later"
+      if (styleHealIds.length > 0) {
+        const { reconnectMissingCoverStyles } = await import("./coverRecovery");
+        reconnectMissingCoverStyles({ draftIds: styleHealIds }).catch((err) =>
+          console.warn("[Cover Review] style reconnect failed:", err?.message || err),
+        );
+      }
       res.json(enriched);
     } catch (error) {
       console.error("Error fetching drafts for review:", error);
@@ -8597,79 +8619,24 @@ Respond in JSON format only:
     }
   });
 
-  // POST /api/content-studio/migrate-cover-styles - Populate coverStyleId from filename patterns
+  // POST /api/content-studio/migrate-cover-styles - Populate coverStyleId from filename / production
   app.post("/api/content-studio/migrate-cover-styles", async (req, res) => {
     if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
     try {
-      console.log("Starting cover style migration from filenames...");
-      
-      // Get all drafts with background URLs
-      const drafts = await db.select().from(draftEbooks);
-      
-      // Style patterns to look for in filenames
-      const stylePatterns = [
-        "replit-cinematic",
-        "dalle3-vivid", 
-        "cinematic-openai",
-        "artistic-painterly",
-        "artistic-compact",
-        "vivid-atmospheric",
-        "standalone-scenes",
-        "reference-inspired",
-        "vivid-painterly-pro",
-        "atmospheric-cinema",
-        "experimental-239",
-        "classic-239",
-        "classic-library-239",
-        "test-style-a",
-        "test-style-b",
-        "test-style-c",
-        "test-style-d",
-        "test-style-e",
-        "test-style-f",
-        "test-style-g",
-        "test-style-h"
-      ];
-      
-      let updated = 0;
-      let skipped = 0;
-      const results: Array<{id: number; title: string; style: string | null}> = [];
-      
-      for (const draft of drafts) {
-        // Skip if already has a style assigned
-        if (draft.coverStyleId) {
-          skipped++;
-          continue;
-        }
-        
-        const filename = draft.backgroundUrl || draft.coverUrl || "";
-        let foundStyle: string | null = null;
-        
-        // Check for style pattern in filename
-        for (const style of stylePatterns) {
-          if (filename.includes(style)) {
-            foundStyle = style;
-            break;
-          }
-        }
-        
-        if (foundStyle) {
-          await db.update(draftEbooks)
-            .set({ coverStyleId: foundStyle })
-            .where(eq(draftEbooks.id, draft.id));
-          updated++;
-          results.push({ id: draft.id, title: draft.title, style: foundStyle });
-        }
-      }
-      
-      console.log(`Cover style migration complete: ${updated} updated, ${skipped} skipped (already had style)`);
-      
-      res.json({ 
-        success: true, 
-        message: `Updated ${updated} covers with style IDs from filenames`,
-        updated,
-        skipped,
-        results
+      const { reconnectMissingCoverStyles } = await import("./coverRecovery");
+      const dryRun = !!req.body?.dryRun;
+      const result = await reconnectMissingCoverStyles({ dryRun });
+      res.json({
+        success: true,
+        message: `${dryRun ? "Dry run — would update" : "Updated"} ${result.updated.length} covers with style IDs`,
+        updated: result.updated.length,
+        skipped: result.skipped,
+        results: result.updated.map((r) => ({
+          id: r.draftId,
+          title: r.title,
+          style: r.style,
+          source: r.source,
+        })),
       });
     } catch (error: any) {
       console.error("Error migrating cover styles:", error);

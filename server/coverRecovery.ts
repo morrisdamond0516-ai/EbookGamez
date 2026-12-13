@@ -14,6 +14,7 @@ import {
   withCoverDeferredInDescription,
   parseCoverDeferredFromDescription,
   stripCoverDeferredFromDescription,
+  inferCoverStyleIdFromUrls,
 } from "@shared/coverMetadata";
 import { fetchCoverFromProduction } from "./coverProxy";
 import { LOST_COVER_REGEN_IDS } from "@shared/coverConstants";
@@ -82,15 +83,28 @@ async function loginProductionAdmin(): Promise<string | null> {
 
 async function fetchProductionDraftCovers(
   token: string,
-): Promise<Map<number, { coverUrl?: string; backgroundUrl?: string; title: string }>> {
-  const map = new Map<number, { coverUrl?: string; backgroundUrl?: string; title: string }>();
+): Promise<
+  Map<
+    number,
+    { coverUrl?: string; backgroundUrl?: string; title: string; coverStyleId?: string | null }
+  >
+> {
+  const map = new Map<
+    number,
+    { coverUrl?: string; backgroundUrl?: string; title: string; coverStyleId?: string | null }
+  >();
   for (const status of ["published", "ready"]) {
     const res = await fetch(`${PRODUCTION_BASE}/api/content-studio/drafts?status=${status}`, {
       headers: { "x-admin-token": token },
     });
     if (!res.ok) continue;
-    const rows: { id: number; title: string; coverUrl?: string; backgroundUrl?: string }[] =
-      await res.json();
+    const rows: {
+      id: number;
+      title: string;
+      coverUrl?: string;
+      backgroundUrl?: string;
+      coverStyleId?: string | null;
+    }[] = await res.json();
     for (const row of rows) {
       map.set(row.id, row);
     }
@@ -114,6 +128,7 @@ export async function recoverExistingCovers(options?: {
       description: draftEbooks.description,
       coverUrl: draftEbooks.coverUrl,
       backgroundUrl: draftEbooks.backgroundUrl,
+      coverStyleId: draftEbooks.coverStyleId,
       publishedAt: draftEbooks.publishedAt,
     })
     .from(draftEbooks);
@@ -160,6 +175,7 @@ export async function recoverExistingCovers(options?: {
     const title = draft.title || `Draft #${draft.id}`;
     let coverUrl = draft.coverUrl;
     let backgroundUrl = draft.backgroundUrl;
+    let coverStyleId = draft.coverStyleId || null;
     let source: CoverRecoverySource | undefined;
     let note: string | undefined;
 
@@ -171,8 +187,10 @@ export async function recoverExistingCovers(options?: {
       const catalog = findCatalogLinkInMemory(draft.id, title, catalogRowByDraftId, catalogRowByTitle);
       const restorePublished = catalog != null && draft.status === "ready";
       const needsDeferred = !existingDeferred && LOST_COVER_REGEN_IDS.has(draft.id);
+      const styleFromFile = coverStyleId || inferCoverStyleIdFromUrls(coverUrl, backgroundUrl);
+      const needsStyle = !draft.coverStyleId && !!styleFromFile;
 
-      if (!dryRun && (restorePublished || needsDeferred)) {
+      if (!dryRun && (restorePublished || needsDeferred || needsStyle)) {
         const description = needsDeferred
           ? withCoverDeferredInDescription(stripCoverDeferredFromDescription(draft.description), {
               source: "local",
@@ -188,12 +206,14 @@ export async function recoverExistingCovers(options?: {
           .update(draftEbooks)
           .set({
             ...(needsDeferred ? { description } : {}),
+            ...(needsStyle ? { coverStyleId: styleFromFile } : {}),
             overlayApproved: true,
             ...(restorePublished
               ? { status: "published", publishedAt: draft.publishedAt ?? new Date() }
               : {}),
           })
           .where(eq(draftEbooks.id, draft.id));
+        if (needsStyle) coverStyleId = styleFromFile;
 
         if (catalog) {
           await db
@@ -228,6 +248,7 @@ export async function recoverExistingCovers(options?: {
     if (prod?.coverUrl && (await coverExistsOnProduction(prod.coverUrl))) {
       coverUrl = prod.coverUrl;
       backgroundUrl = prod.backgroundUrl || prod.coverUrl;
+      if (prod.coverStyleId) coverStyleId = prod.coverStyleId;
       source = "production";
       note = "Matched production draft API";
     }
@@ -285,9 +306,20 @@ export async function recoverExistingCovers(options?: {
 
     const downloaded = await downloadCoverIfMissing(coverUrl);
     const action: CoverRecoveryResult["action"] = downloaded ? "recovered" : "deferred";
+    coverStyleId =
+      coverStyleId ||
+      inferCoverStyleIdFromUrls(coverUrl, backgroundUrl) ||
+      null;
 
     if (dryRun) {
-      results.push({ draftId: draft.id, title, action, coverUrl, source, note: `${note}; dry-run` });
+      results.push({
+        draftId: draft.id,
+        title,
+        action,
+        coverUrl,
+        source,
+        note: `${note}; style=${coverStyleId || "unknown"}; dry-run`,
+      });
       continue;
     }
 
@@ -315,6 +347,7 @@ export async function recoverExistingCovers(options?: {
         backgroundUrl: backgroundUrl || coverUrl,
         description,
         overlayApproved: true,
+        ...(coverStyleId ? { coverStyleId } : {}),
         ...(restorePublished
           ? { status: "published", publishedAt: draft.publishedAt ?? new Date() }
           : {}),
@@ -347,7 +380,101 @@ export async function recoverExistingCovers(options?: {
     });
   }
 
+  // Always reconnect styles so recovered covers land in the correct Cover Review section
+  const styleFix = await reconnectMissingCoverStyles({ dryRun, draftIds: options?.draftIds });
+  if (styleFix.updated.length) {
+    console.log(
+      `[Recover Covers] Reconnected ${styleFix.updated.length} coverStyleId(s) from filename/production`,
+    );
+  }
+
   return results;
+}
+
+export type CoverStyleReconnectResult = {
+  draftId: number;
+  title: string;
+  style: string;
+  source: "existing-filename" | "production" | "unchanged";
+};
+
+/**
+ * Find covers that have an image but no coverStyleId and reconnect them
+ * (filename pattern, then production draft style). Moves them out of
+ * "Existing Covers — Regen Later" into their real style section.
+ */
+export async function reconnectMissingCoverStyles(options?: {
+  draftIds?: number[];
+  dryRun?: boolean;
+}): Promise<{ updated: CoverStyleReconnectResult[]; skipped: number }> {
+  const dryRun = options?.dryRun ?? false;
+  const drafts = options?.draftIds?.length
+    ? await db
+        .select({
+          id: draftEbooks.id,
+          title: draftEbooks.title,
+          coverUrl: draftEbooks.coverUrl,
+          backgroundUrl: draftEbooks.backgroundUrl,
+          coverStyleId: draftEbooks.coverStyleId,
+          description: draftEbooks.description,
+        })
+        .from(draftEbooks)
+        .where(inArray(draftEbooks.id, options.draftIds))
+    : await db
+        .select({
+          id: draftEbooks.id,
+          title: draftEbooks.title,
+          coverUrl: draftEbooks.coverUrl,
+          backgroundUrl: draftEbooks.backgroundUrl,
+          coverStyleId: draftEbooks.coverStyleId,
+          description: draftEbooks.description,
+        })
+        .from(draftEbooks);
+
+  const missing = drafts.filter(
+    (d) => !d.coverStyleId && !!(d.coverUrl || d.backgroundUrl),
+  );
+
+  let token: string | null = null;
+  let prodById = new Map<number, { coverStyleId?: string | null }>();
+  if (missing.length > 0) {
+    token = await loginProductionAdmin();
+    if (token) prodById = await fetchProductionDraftCovers(token);
+  }
+
+  const updated: CoverStyleReconnectResult[] = [];
+  let skipped = drafts.length - missing.length;
+
+  for (const draft of missing) {
+    const fromFile = inferCoverStyleIdFromUrls(draft.coverUrl, draft.backgroundUrl);
+    const fromProd = prodById.get(draft.id)?.coverStyleId || null;
+    const style = fromFile || fromProd || null;
+    if (!style) {
+      skipped++;
+      continue;
+    }
+    if (!dryRun) {
+      // Once style is known, drop COVER_DEFERRED for normal books so they sit
+      // in their style section like every other cover. Keep the marker on the
+      // known lost-cover batch so Cover Review does not push them into paid regen.
+      const patch: { coverStyleId: string; description?: string } = { coverStyleId: style };
+      if (
+        !LOST_COVER_REGEN_IDS.has(draft.id) &&
+        parseCoverDeferredFromDescription(draft.description)
+      ) {
+        patch.description = stripCoverDeferredFromDescription(draft.description);
+      }
+      await db.update(draftEbooks).set(patch).where(eq(draftEbooks.id, draft.id));
+    }
+    updated.push({
+      draftId: draft.id,
+      title: draft.title || `Draft #${draft.id}`,
+      style,
+      source: fromFile ? "existing-filename" : "production",
+    });
+  }
+
+  return { updated, skipped };
 }
 
 /** Re-publish demoted drafts (ready) that have covers and a matching catalog row (by id or title). */
