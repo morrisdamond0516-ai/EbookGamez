@@ -5400,9 +5400,38 @@ export async function generateContentForDraft(draftId: number): Promise<string> 
       console.log(`[Content Gen] QUALITY ISSUES for "${title}": ${qualityIssues.join('; ')}`);
     }
 
+    let chapterRepairAttempted = false;
+    const hasRepairableChapterIssues =
+      hasTruncatedChapter || hasTooShortChapter || hasMissingChapters || hasTBC || hasPlaceholder;
+    if (
+      !isComplete &&
+      hasRepairableChapterIssues &&
+      wordCount >= effectiveMinWords &&
+      contentChapterMatches.length >= 2
+    ) {
+      chapterRepairAttempted = true;
+      console.log(`[Content Gen] "${title}" has incomplete chapters — starting targeted automatic chapter repair`);
+      await db.update(draftEbooks).set({ content, status: "draft" }).where(eq(draftEbooks.id, draftId));
+      try {
+        content = await repairIncompleteChapters(draftId);
+        wordCount = content.split(/\s+/).length;
+        const [repairedDraft] = await db
+          .select({ status: draftEbooks.status })
+          .from(draftEbooks)
+          .where(eq(draftEbooks.id, draftId));
+        newStatus = repairedDraft?.status === "ready" ? "ready" : "draft";
+        isComplete = newStatus === "ready";
+      } catch (repairError: any) {
+        newStatus = "draft";
+        isComplete = false;
+        console.error(`[Content Gen] Automatic chapter repair failed for "${title}":`, repairError?.message || repairError);
+        await db.update(draftEbooks).set({ content, status: "draft" }).where(eq(draftEbooks.id, draftId));
+      }
+    }
+
     // Pipeline already wrote prose (+ dialogue/illustrations when applicable).
-    // Do not leave books stuck in draft — auto-repair layout/missing figures once.
-    if (!isComplete && wordCount >= effectiveMinWords && contentChapterMatches.length >= 2) {
+    // Auto-repair layout/missing figures once when chapter repair was not needed.
+    if (!chapterRepairAttempted && !isComplete && wordCount >= effectiveMinWords && contentChapterMatches.length >= 2) {
       const onlyFixableIssues =
         qualityIssues.length > 0 &&
         qualityIssues.every(
@@ -5753,6 +5782,7 @@ REQUIREMENTS:
 Format: Start with "## Chapter ${chapterNum}: [Chapter Title]" then write the full chapter.`;
 
       let chapterContent = "";
+      let chapterRepairComplete = false;
       const repairMaxTokens = Math.min(16384, Math.max(8000, Math.round(chapterSpec.maxWordsPerChapter * 3)));
       for (let attempt = 1; attempt <= 3; attempt++) {
         console.log(`[Chapter Repair] Chapter ${chapterNum}/${totalPlannedChapters} attempt ${attempt} (max_tokens: ${repairMaxTokens})...`);
@@ -5798,14 +5828,20 @@ Format: Start with "## Chapter ${chapterNum}: [Chapter Title]" then write the fu
         const { truncated, reason } = detectChapterTruncation(chapterContent);
         console.log(`[Chapter Repair] Chapter ${chapterNum} attempt ${attempt}: ${words} words, truncated=${truncated}${truncated ? ` (${reason})` : ''}`);
 
-        if (truncated && attempt < 3 && chapterContent.split(/\s+/).length < chapterSpec.minWordsPerChapter * 0.5) {
-          console.log(`[Chapter Repair] Chapter ${chapterNum} is truncated and short — retrying`);
+        if (truncated && attempt < 3) {
+          console.log(`[Chapter Repair] Chapter ${chapterNum} is still truncated — retrying instead of saving an incomplete chapter`);
           continue;
         }
-        if (chapterContent.trim().length >= 200 && words >= Math.round(chapterSpec.minWordsPerChapter * 0.3)) {
+        if (!truncated && chapterContent.trim().length >= 200 && words >= Math.round(chapterSpec.minWordsPerChapter * 0.3)) {
           consecutiveTransportFailures = 0;
+          chapterRepairComplete = true;
           break;
         }
+      }
+
+      if (!chapterRepairComplete) {
+        console.error(`[Chapter Repair] Chapter ${chapterNum} did not produce a complete replacement after 3 attempts — retaining the existing chapter`);
+        continue;
       }
 
       if (chapterContent.trim().length < 100) {
