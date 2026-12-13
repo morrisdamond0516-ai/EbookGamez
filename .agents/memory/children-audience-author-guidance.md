@@ -1,10 +1,10 @@
 ---
-name: Children's audience author guidance
-description: Apply audience-age constraints to author-technique selection before book generation.
+name: Children's fiction safety guidance
+description: Preserve the user's accepted approach to children's author guidance.
 ---
 
-For children's fiction, filter the Story Architect's available author techniques to guidance appropriate for the specified child audience before generating chapters. Do not rely only on a child-safe prose prompt after broader authors have already been assigned.
+Keep the current author guidance and do not add an age-based roster filter solely because the Story Architect can select broader holiday authors. The outline and chapter-writing prompts already include child-safety rules, and the user accepts this approach when the resulting book is appropriate.
 
-**Why:** The user expects the existing Children's Fiction genre selection to guide author matching before generation begins.
+**Why:** The user reviewed draft 1009's safeguards and age fit, found the current approach acceptable, and said no author-guidance change is needed if the pipeline follows the children's-fiction rules.
 
-**How to apply:** Apply the audience filter during outline/author-roster planning for every new children's book; audit already-generated books separately rather than assuming an author assignment makes their content unsafe.
+**How to apply:** Preserve the child-specific outline and chapter-writing constraints. Review actual output for problems; do not treat a broad author roster by itself as proof that a children's book is inappropriate.
