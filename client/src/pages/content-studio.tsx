@@ -63,6 +63,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { RequireAdminToken } from "@/components/require-admin-token";
+import { HOLIDAY_SELECT_OPTIONS } from "@shared/multiAuthorCatalog";
 
 // Helper to format effect names for display
 const formatEffectName = (effect: string) => {
@@ -306,6 +307,7 @@ function ContentStudioMain() {
   const [togglingVisibility, setTogglingVisibility] = useState<Set<number>>(new Set());
 
   const [selectedGenre, setSelectedGenre] = useState<string>("");
+  const [selectedHoliday, setSelectedHoliday] = useState<string>("none");
   const [customGenre, setCustomGenre] = useState<string>("");
   const [count, setCount] = useState(20);
   const customDescriptionRef = useRef<HTMLTextAreaElement>(null);
@@ -2449,6 +2451,22 @@ function ContentStudioMain() {
               </div>
               
               <div className="space-y-2">
+                <label className="text-sm text-muted-foreground">Holiday (optional)</label>
+                <Select value={selectedHoliday} onValueChange={setSelectedHoliday}>
+                  <SelectTrigger className="w-[240px] bg-black/20 border-white/10" data-testid="select-holiday">
+                    <SelectValue placeholder="None (auto-detect)" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {HOLIDAY_SELECT_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.id || "none"} value={opt.id || "none"}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
                 <label className="text-sm text-muted-foreground">Count</label>
                 <Select value={count.toString()} onValueChange={(v) => setCount(parseInt(v))}>
                   <SelectTrigger className="w-[100px] bg-black/20 border-white/10" data-testid="select-count">
@@ -2463,8 +2481,19 @@ function ContentStudioMain() {
               </div>
               
               <Button
-                onClick={() => selectedGenre && generateMutation.mutate({ genre: selectedGenre, count })}
-                disabled={!selectedGenre || generateMutation.isPending}
+                onClick={() => {
+                  const holidayOpt = HOLIDAY_SELECT_OPTIONS.find((h) => h.id === selectedHoliday);
+                  const baseGenre = selectedGenre || (holidayOpt ? "Holiday" : "");
+                  if (!baseGenre) return;
+                  const effectiveGenre =
+                    holidayOpt && selectedHoliday !== "none"
+                      ? baseGenre === "Holiday"
+                        ? `${holidayOpt.label} Holiday`
+                        : `${baseGenre}, ${holidayOpt.label}`
+                      : baseGenre;
+                  generateMutation.mutate({ genre: effectiveGenre, count });
+                }}
+                disabled={(!selectedGenre && selectedHoliday === "none") || generateMutation.isPending}
                 className="bg-primary hover:bg-primary/90"
                 data-testid="button-generate-genre"
               >
@@ -2534,7 +2563,20 @@ function ContentStudioMain() {
                 <Button
                   onClick={() => {
                     const desc = customDescriptionRef.current?.value?.trim();
-                    if (desc) customBookMutation.mutate({ description: desc, genre: customGenre.trim() || selectedGenre || undefined });
+                    if (!desc) return;
+                    const holidayOpt = HOLIDAY_SELECT_OPTIONS.find((h) => h.id === selectedHoliday);
+                    const baseGenre = customGenre.trim() || selectedGenre || (holidayOpt ? "Holiday" : "");
+                    const effectiveGenre =
+                      holidayOpt && selectedHoliday !== "none" && baseGenre
+                        ? baseGenre.toLowerCase().includes(holidayOpt.label.toLowerCase())
+                          ? baseGenre
+                          : `${baseGenre}, ${holidayOpt.label}`
+                        : baseGenre || undefined;
+                    const effectiveDesc =
+                      holidayOpt && selectedHoliday !== "none" && !desc.toLowerCase().includes(holidayOpt.label.toLowerCase())
+                        ? `[Holiday Theme: ${holidayOpt.label}] ${desc}`
+                        : desc;
+                    customBookMutation.mutate({ description: effectiveDesc, genre: effectiveGenre });
                   }}
                   disabled={customBookMutation.isPending}
                   className="bg-primary hover:bg-primary/90 whitespace-nowrap"

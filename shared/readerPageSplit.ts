@@ -41,6 +41,37 @@ import {
   shouldRenderAsWorksheetLine,
 } from "./activityBookContent";
 import { isInstructionalSectionHeader } from "./educationalBookQuality";
+import { getGenreLayoutBlueprint, type ReaderLayoutMode } from "./multiAuthorCatalog";
+
+export interface ReaderLayoutPreset {
+  mode: ReaderLayoutMode;
+  smallIllustrations: boolean;
+  maxLines: number;
+  inlineIllustLines: number;
+  inlineMaxHeightPx: number;
+}
+
+/**
+ * Resolve publishing-grade page measurements & illustration sizing for a book's genre/title.
+ * - Novels/Thrillers/Romance/Fantasy/Sci-Fi: dedicated full-page art plates (28 lines).
+ * - Children's & Holiday Storybooks: balanced inline spreads (15-line art + 8-12 lines text).
+ * - Cookbooks / DIY / Fitness / Travel / Comics: inline editorial art (16-line art + steps/dialogue).
+ * - Textbooks / Workbooks / Activity / Journals: large inline diagrams (20-21 lines, 27-line pack).
+ */
+export function getReaderLayoutPreset(
+  genre: string,
+  title?: string | null,
+): ReaderLayoutPreset {
+  const bp = getGenreLayoutBlueprint(genre, { title });
+  const inlineMaxHeightPx = Math.floor(bp.inlineIllustLines * PX_PER_LINE - ILLUST_MARGIN_PX);
+  return {
+    mode: bp.mode,
+    smallIllustrations: bp.smallIllustrations,
+    maxLines: bp.maxLines,
+    inlineIllustLines: bp.inlineIllustLines,
+    inlineMaxHeightPx,
+  };
+}
 
 export const PAGE_WIDTH_PX = 500;
 export const PAGE_HEIGHT_PX = 680;
@@ -764,7 +795,64 @@ export function splitIntoPages(
       : mergeUnderfilled && !smallIllustrations
         ? densifyProsePages(merged, maxLines)
         : merged;
-  return reflowOverflowPages(densified, smallIllustrations, maxLines);
+  const overflowFixed = reflowOverflowPages(densified, smallIllustrations, maxLines);
+  return repairOrphanDialogueCues(overflowFixed, smallIllustrations, maxLines);
+}
+
+/** True when a line starts with spoken dialogue quotes. */
+export function isQuotedDialogueLine(line: string): boolean {
+  const t = (line.startsWith(CONT_PREFIX) ? line.slice(CONT_PREFIX.length) : line).trim();
+  return /^["“'‘]/.test(t);
+}
+
+/**
+ * True when a short trailing line is a dialogue lead-in (e.g. `Maria whispered:` or
+ * `He leaned closer and said,`) that should never be stranded alone at the bottom of a page.
+ */
+export function isDialogueLeadInLine(line: string): boolean {
+  const t = (line.startsWith(CONT_PREFIX) ? line.slice(CONT_PREFIX.length) : line).trim();
+  if (!t || t.length > 90 || t.startsWith("#") || /\[(?:ILLUSTRATION|IMAGE|COMIC PANEL):/i.test(t)) {
+    return false;
+  }
+  return (
+    /(?:\bsaid|\basked|\bwhispered|\breplied|\banswered|\bcalled|\bshouted|\bmurmured|\bsmiled|\bsighed|\badded|\bcontinued)\s*[:,]$/i.test(t) ||
+    (t.endsWith(":") && t.length <= 60 && !isInstructionalSectionHeader(t))
+  );
+}
+
+/**
+ * Publishing dialogue-integrity guard: never strand a 1-line dialogue lead-in at the bottom
+ * of a page when the spoken dialogue starts at the top of the next page.
+ */
+export function repairOrphanDialogueCues(
+  pages: string[][],
+  smallIllustrations: boolean,
+  maxLines: number,
+): string[][] {
+  if (pages.length <= 1) return pages;
+  const out = pages.map((p) => [...p]);
+  for (let i = 0; i < out.length - 1; i++) {
+    const cur = out[i];
+    const next = out[i + 1];
+    if (cur.length < 2 || next.length === 0 || nextPageIsNovelArtOnly(next)) continue;
+
+    let lastIdx = cur.length - 1;
+    while (lastIdx >= 0 && !cur[lastIdx].trim()) lastIdx--;
+    if (lastIdx <= 0) continue;
+
+    const firstNext = next.find((l) => l.trim() !== "");
+    if (!firstNext) continue;
+
+    if (isDialogueLeadInLine(cur[lastIdx]) && isQuotedDialogueLine(firstNext)) {
+      const candidateNext = [cur[lastIdx], ...next];
+      if (pageVisualLines(candidateNext, smallIllustrations) <= maxLines + 0.25) {
+        const moved = cur.splice(lastIdx, 1)[0];
+        while (cur.length > 0 && !cur[cur.length - 1].trim()) cur.pop();
+        next.unshift(moved);
+      }
+    }
+  }
+  return out.filter((p) => p.some((l) => l.trim()));
 }
 
 /** Push overflow lines from an overfull page onto the next page (preserve order). */

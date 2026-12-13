@@ -16,6 +16,7 @@ export const GENRES = [
   "Classic Literature",
   "Adventure",
   "History",
+  "Holiday",
 ] as const;
 
 export type Genre = (typeof GENRES)[number];
@@ -34,6 +35,7 @@ export const SLUG_TO_GENRE: Record<string, string> = {
   "classic-literature": "Classic Literature",
   "adventure": "Adventure",
   "history": "History",
+  "holiday": "Holiday",
 };
 
 /** Convert a display genre name to its URL slug. */

@@ -18,6 +18,7 @@ import {
 import { usesSchoolbookPageLayout } from "@shared/educationalBookQuality";
 import {
   splitIntoPages as splitContentIntoPages,
+  getReaderLayoutPreset,
   CONT_PREFIX,
   MAX_VISUAL_LINES,
   WORKBOOK_MAX_VISUAL_LINES,
@@ -349,7 +350,13 @@ function IllustrationImage({ src, maxHeight, maxWidth, description }: {
   );
 }
 
-function renderContentLine(line: string, idx: number, smallIllustrations = false, schoolbookLayout = false) {
+function renderContentLine(
+  line: string,
+  idx: number,
+  smallIllustrations = false,
+  schoolbookLayout = false,
+  inlineMaxHeightPx: number = ILLUST_MAX_PX_WORKBOOK,
+) {
   const raw = line.trim();
   // Continuation paragraphs (flowing from the previous page) have no opening indent —
   // matching standard book typography for paragraphs that span a page break.
@@ -380,19 +387,19 @@ function renderContentLine(line: string, idx: number, smallIllustrations = false
     const src = pipeIdx >= 0 ? fullSrc.substring(0, pipeIdx).trim() : fullSrc;
     const inlineCaption = pipeIdx >= 0 ? fullSrc.substring(pipeIdx + 3).trim() : null;
     const isUrl = src.startsWith("http") || src.startsWith("/");
-    // Schoolbooks: large kid-readable diagrams (~417px) with lesson text on the same page.
-    const inlineMaxHeight = smallIllustrations ? ILLUST_MAX_PX_WORKBOOK : 420;
+    // Genre-tuned inline figure height (storybooks ~293px, editorial/cookbooks/comics ~314px, schoolbooks ~417px).
+    const inlineMaxHeight = smallIllustrations ? inlineMaxHeightPx : 420;
     if (isUrl) {
       return (
         <div key={idx} style={{ margin: "6px auto 2px" }}>
-          {/* Fixed frame = packer ILLUST_LINES_INLINE so short images don't leave a silent empty band. */}
+          {/* Fixed frame = packer inline budget so short images don't leave a silent empty band. */}
           <div style={{
             display: "flex",
             justifyContent: "center",
             alignItems: "center",
             width: "100%",
             ...(smallIllustrations
-              ? { height: ILLUST_MAX_PX_WORKBOOK, maxHeight: ILLUST_MAX_PX_WORKBOOK }
+              ? { height: inlineMaxHeight, maxHeight: inlineMaxHeight }
               : {}),
           }}>
             <IllustrationImage
@@ -758,17 +765,18 @@ export default function BookReader() {
         });
       }
 
-      // Activity books / workbooks: inline puzzle art. Schoolbooks: inline diagrams with lesson text.
+      // Genre-matched layout preset: workbooks, schoolbooks, storybooks, cookbooks, DIY, and comics use inline paired art; novels use dedicated full-page art plates.
       const isWorkbookGenre = isActivityOrWorkbookGenre(draft.genre);
       const isSchoolbookGenre = usesSchoolbookPageLayout(draft.genre);
-      const useInlineIllustrations = isWorkbookGenre || isSchoolbookGenre;
+      const layoutPreset = getReaderLayoutPreset(draft.genre || "", draft.title);
+      const useInlineIllustrations = isWorkbookGenre || isSchoolbookGenre || layoutPreset.smallIllustrations;
 
       for (const chapter of chapters) {
         pages.push({ type: "chapter-title", content: { number: chapter.number, title: chapter.title } });
 
         const contentPages = splitIntoPages(chapter.content, 0, {
           smallIllustrations: useInlineIllustrations,
-          maxLines: isWorkbookGenre ? WORKBOOK_MAX_VISUAL_LINES : MAX_VISUAL_LINES,
+          maxLines: isWorkbookGenre ? WORKBOOK_MAX_VISUAL_LINES : layoutPreset.maxLines,
         });
         for (const pageLinesArr of contentPages) {
           pages.push({ type: "content", content: { lines: pageLinesArr, chapterTitle: chapter.title } });
@@ -1780,9 +1788,12 @@ export default function BookReader() {
                     )}
                     <div style={{ height: 20, flexShrink: 0 }} />
                     <div style={{ flexShrink: 0 }}>
-                      {pageLines.map((line: string, idx: number) =>
-                        renderContentLine(line, idx, isWorkbook || isSchoolbook, isSchoolbook)
-                      )}
+                      {pageLines.map((line: string, idx: number) => {
+                        const preset = getReaderLayoutPreset(draft?.genre || "", draft?.title);
+                        const inlineMode = isWorkbook || isSchoolbook || preset.smallIllustrations;
+                        const maxH = isWorkbook || isSchoolbook ? ILLUST_MAX_PX_WORKBOOK : preset.inlineMaxHeightPx;
+                        return renderContentLine(line, idx, inlineMode, isSchoolbook, maxH);
+                      })}
                     </div>
                   </div>
                 </BookPage>

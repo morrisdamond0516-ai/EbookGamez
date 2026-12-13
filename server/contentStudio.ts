@@ -80,6 +80,12 @@ import { extractFirstH1, isAcceptableTitleH1Variance, replaceFirstH1, replaceOut
 import { isUnattendedWritingAllowed } from "./startupFlags";
 import { cleanCatalogDescription } from "@shared/catalogDescription";
 import { generateCatalogCopy } from "./catalogCopyGenerator";
+import {
+  getBlendedAuthorRoster,
+  getGenreLayoutBlueprint,
+  detectHolidayProfile,
+  type BookContextHint,
+} from "@shared/multiAuthorCatalog";
 
 export { BatchOperationGuardError, assessDraftCompleteness, preflightActivityLineRepair } from "./batchOperationGuards";
 export {
@@ -1611,6 +1617,11 @@ const VISUAL_ENHANCED_GENRES: Record<string, { description: string; illustration
     description: "Children's fiction with AI-generated character illustrations, scene artwork, world-building visuals, and story moment images.",
     illustrationStyle: "charming children's book illustration, bright cheerful colours, friendly character art, storybook scene, soft rounded style suitable for young readers",
     promptPrefix: "This is a visual-enhanced children's fiction book. Include [ILLUSTRATION: detailed description] markers where AI-generated story illustrations should appear — character portraits, key story moments, setting and world scenes, action sequences, and emotional story beats. Each chapter should have 2-4 illustration markers showing warm, imaginative, child-friendly artwork that brings the story characters and world to life."
+  },
+  "Holiday": {
+    description: "Holiday book with AI-generated festive scene artwork, seasonal traditions, cozy gathering visuals, and holiday-specific story or recipe illustrations.",
+    illustrationStyle: "warm festive editorial and storybook illustration, rich seasonal lighting, authentic holiday traditions, inviting atmosphere, crisp full-bleed composition",
+    promptPrefix: "This is a visual-enhanced holiday book. Include [ILLUSTRATION: detailed description] markers at natural scene or section beats showing authentic seasonal atmosphere, festive traditions, gatherings, and holiday-specific imagery matching the exact holiday in the book. Each chapter should have 2-4 illustration markers placed cleanly between complete dialogue exchanges or recipe/activity steps."
   }
 };
 
@@ -1726,7 +1737,10 @@ const GENRES = [
   "Prompt Books",
   "Coloring Books",
   "Activity Books",
-  "Quote Books"
+  "Quote Books",
+
+  // Holiday & Seasonal
+  "Holiday"
 ];
 
 export async function generateTopicIdeas(genre: string, count: number = 2): Promise<string[]> {
@@ -1820,189 +1834,15 @@ function isFictionGenre(genre: string): boolean {
     "supernatural"].some(kw => lower.includes(kw));
 }
 
-function getGenreAuthorList(genre: string): { authors: { name: string; signature: string }[]; genreLabel: string } {
-  const lower = genre.toLowerCase();
-
-  if (lower.includes("horror") || lower.includes("supernatural")) {
-    return { genreLabel: "Horror", authors: [
-      { name: "Stephen King", signature: "Psychological realism, slow burn, three layers of fear (terror > horror > gross-out), character-driven horror grounded in real human fears" },
-      { name: "Shirley Jackson", signature: "Domestic dread, creeping unease, social dynamics as horror, ambiguous supernatural, familiar spaces turned hostile" },
-      { name: "Clive Barker", signature: "Lyrical body horror, dark fantasy, monsters that seduce, original mythologies, visceral imagination with poetic prose" },
-      { name: "Paul Tremblay", signature: "Ambiguity, unreliable reality, found-document techniques, reader as participant, controversial unresolved endings" },
-      { name: "Dean Koontz", signature: "Thriller-paced horror, escalating trouble, genre blending, hope alongside horror" },
-      { name: "H.P. Lovecraft", signature: "Cosmic dread, insignificance of humanity, forbidden knowledge, settings as living hostile entities" },
-    ]};
-  }
-  if (lower.includes("romance") || lower.includes("love")) {
-    return { genreLabel: "Romance", authors: [
-      { name: "Nora Roberts", signature: "Setting as character, earned happy endings, immersive daily life that grows romance organically" },
-      { name: "Colleen Hoover", signature: "Raw first-person intimacy, gut-punch plot twists, difficult subjects layered under love, gradual backstory reveals" },
-      { name: "Nicholas Sparks", signature: "Small-town atmosphere, emotional depth over physical, time as a character, bittersweet beauty" },
-      { name: "Julia Quinn", signature: "Witty banter as foreplay, humor in romance, social constraints as tension, verbal sparring chemistry" },
-      { name: "Diana Gabaldon", signature: "Epic scope across time, sensory intimacy (touch/scent/taste), strong independent protagonists" },
-      { name: "Emily Henry", signature: "Modern chemistry, progressive vulnerability, internal conflict over external, forced proximity" },
-    ]};
-  }
-  if (lower.includes("mystery") || lower.includes("thriller") || lower.includes("suspense") || lower.includes("crime") || lower.includes("detective")) {
-    return { genreLabel: "Mystery/Thriller", authors: [
-      { name: "Gillian Flynn", signature: "Unreliable narrators, psychological darkness, reversal of expectations, toxic relationships as mystery, moral ambiguity" },
-      { name: "Agatha Christie", signature: "Classic puzzle architecture, fair-play clue planting, red herrings, the final gathering reveal" },
-      { name: "Lee Child", signature: "Ultra-short impactful openers, suspense through questions, exposition through action, competence as thrill" },
-      { name: "James Patterson", signature: "Ultra-short chapters, relentless pacing, raising stakes continuously, multiple POV threads" },
-      { name: "Tana French", signature: "Atmospheric investigation, setting as mystery, psychological complexity, slow-burn community secrets" },
-      { name: "Dennis Lehane", signature: "Crime as tragedy, working-class authenticity, the price of truth, ticking clock urgency" },
-    ]};
-  }
-  if (lower.includes("fantasy") || lower.includes("myth")) {
-    return { genreLabel: "Fantasy", authors: [
-      { name: "J.R.R. Tolkien", signature: "Deep history as living force, linguistic worldbuilding, eucatastrophe, weight of ages on objects/places" },
-      { name: "Brandon Sanderson", signature: "Hard magic with rules and cost, the avalanche climax, consistent internal logic, foreshadowing payoffs" },
-      { name: "George R.R. Martin", signature: "Moral complexity, actions with consequences, rotating POV chapters, political intrigue" },
-      { name: "J.K. Rowling", signature: "Sense of wonder, mystery architecture in fantasy, found family bonds, humor in high stakes" },
-      { name: "Patrick Rothfuss", signature: "Prose as music, frame narrative structure, selective vivid detail, names carry power" },
-      { name: "Ursula K. Le Guin", signature: "Philosophical depth, cultural anthropology worldbuilding, restraint in prose, magic as ecology" },
-      { name: "Robin Hobb", signature: "Deep POV intimacy, earned suffering, animal bonds with nature, long-term realistic character arcs" },
-    ]};
-  }
-  if (lower.includes("sci-fi") || lower.includes("science fiction") || lower.includes("dystopian") || lower.includes("cyberpunk")) {
-    return { genreLabel: "Science Fiction", authors: [
-      { name: "Frank Herbert", signature: "Ecological worldbuilding, political chess across generations, prescient themes, sensory immersion in alien worlds" },
-      { name: "Isaac Asimov", signature: "Ideas as protagonists, speculative extrapolation, dialogue as discovery, civilization-scale thinking" },
-      { name: "Philip K. Dick", signature: "Reality questioning, empathy as core test of humanity, ordinary people in extraordinary worlds, paranoid atmosphere" },
-      { name: "William Gibson", signature: "Cyberpunk texture, dense atmospheric prose, technology as culture, street-level futurism, convergent storylines" },
-      { name: "Octavia Butler", signature: "Power dynamics as science, survival through adaptation, uncomfortable compromises, intimate scale in cosmic stories" },
-      { name: "Liu Cixin", signature: "Hard science as plot, cosmic indifference, civilizational stakes, sense of wonder from physics" },
-      { name: "Neal Stephenson", signature: "Maximalist technical detail, humor in complexity, multiple knowledge domains, grounded natural dialogue" },
-    ]};
-  }
-  if (lower.includes("historical")) {
-    return { genreLabel: "Historical Fiction", authors: [
-      { name: "Hilary Mantel", signature: "Intimate camera-behind-eyes POV, present tense immediacy, inhabit the era completely, moral ambiguity in history" },
-      { name: "Ken Follett", signature: "Epic scope with story turns every 4-6 pages, multiple protagonist viewpoints, research-backed details" },
-      { name: "Philippa Gregory", signature: "Women's untold stories, creative interpretation of historical gaps, domestic spaces as battlefields" },
-      { name: "Colson Whitehead", signature: "Magical realism in historical settings, structural innovation, violence without flinching, historical memory" },
-      { name: "Anthony Doerr", signature: "Poetic precision, parallel narrative structure, small moments in vast conflicts, science and wonder" },
-      { name: "Umberto Eco", signature: "Intellectual mystery in historical settings, language as time machine, labyrinthine multilayered plots" },
-    ]};
-  }
-  if (lower.includes("drama") && !lower.includes("literary")) {
-    return { genreLabel: "Drama", authors: [
-      { name: "Khaled Hosseini", signature: "Devastating emotional arcs, family bonds tested by war and fate, redemption through sacrifice, visceral human suffering rendered with tenderness" },
-      { name: "Jodi Picoult", signature: "Moral dilemmas with no easy answers, multiple POV storytelling, courtroom tension, family secrets that destroy and heal" },
-      { name: "Celeste Ng", signature: "Suburban pressure cooker, race and class collisions, motherhood as battlefield, slow-burn revelations that reframe everything" },
-      { name: "Dennis Lehane", signature: "Street-level realism, working-class voices, neighborhood as character, violence with emotional consequences, masculine vulnerability" },
-      { name: "Tayari Jones", signature: "Intimate relationship drama, systemic injustice as backdrop, emotional authenticity, dialogue that reveals character flaws" },
-      { name: "Richard Price", signature: "Urban grit, overlapping social worlds, authentic street dialogue, moral gray zones, ensemble casts with no heroes or villains" },
-    ]};
-  }
-  if (lower.includes("literary")) {
-    return { genreLabel: "Literary Fiction", authors: [
-      { name: "Donna Tartt", signature: "Obsessive detail, aesthetic beauty alongside darkness, literary suspense, campus/intellectual settings" },
-      { name: "Kazuo Ishiguro", signature: "Unreliable memory, quiet devastation, restraint and understatement, emotion through what's NOT said" },
-      { name: "Toni Morrison", signature: "Lyrical prose as music, cultural memory, mythic dimensions in personal stories, language as power" },
-      { name: "Chimamanda Ngozi Adichie", signature: "Dual cultural perspectives, political personal stories, sharp social observation, authentic dialogue" },
-      { name: "Cormac McCarthy", signature: "Sparse minimalist prose, biblical cadence, violence as revelation, landscape as character" },
-      { name: "Zadie Smith", signature: "Multicultural comedy, intellectual playfulness, class and identity, ensemble character novels" },
-    ]};
-  }
-  if (lower.includes("business") || lower.includes("entrepreneur") || lower.includes("finance")) {
-    return { genreLabel: "Business & Finance", authors: [
-      { name: "Simon Sinek", signature: "Start with why, clarity above all, rhetorical rhythm, cross-domain examples" },
-      { name: "Peter Thiel", signature: "Contrarian thinking, first principles, provocative opening questions, pithy aphorisms" },
-      { name: "Tim Ferriss", signature: "Ultra-practical actionable systems, personal experimentation, modular chapters, 80/20 principle" },
-      { name: "Robert Kiyosaki", signature: "Parable-based teaching, challenge sacred cows, visual models, aspirational motivation" },
-      { name: "Jim Collins", signature: "Research-backed excellence, memorable metaphors (Hedgehog/Flywheel), comparison methodology" },
-      { name: "Ray Dalio", signature: "Numbered principles, radical transparency about failures, systems thinking" },
-    ]};
-  }
-  if (lower.includes("health") || lower.includes("wellness") || lower.includes("fitness") || lower.includes("sleep") || lower.includes("nutrition")) {
-    return { genreLabel: "Health & Wellness", authors: [
-      { name: "Matthew Walker", signature: "Science storytelling, metaphors for complex biology, evidence-rich but engaging, practical endpoints" },
-      { name: "Andrew Huberman", signature: "Mechanism-first protocols, specific timing/dosage instructions, transparent limitations, empowerment" },
-      { name: "Michael Greger", signature: "Study-by-study evidence stacking, debunk industry claims, humor in health, daily checklists" },
-      { name: "James Nestor", signature: "Investigative journalism, personal guinea pig, historical context meets modern science, sensory immersion" },
-      { name: "Wim Hof", signature: "Experiential learning, progressive challenges, mind-body connection" },
-      { name: "Kelly Starrett", signature: "Diagnose then prescribe, visual step-by-step movement, daily practice integration" },
-    ]};
-  }
-  if (lower.includes("psychology") || lower.includes("philosophy") || lower.includes("mindset") || lower.includes("cognitive")) {
-    return { genreLabel: "Psychology", authors: [
-      { name: "Daniel Kahneman", signature: "Dual-process frameworks, experiments as stories, memorable acronyms, self-referential honesty about biases" },
-      { name: "Angela Duckworth", signature: "Storytelling first then data, self-assessment tools, hero profiles across fields, myth-busting with evidence" },
-      { name: "Mihaly Csikszentmihalyi", signature: "Cross-domain examples, flow model (challenge vs skill), interview-based evidence, intrinsic motivation" },
-      { name: "Viktor Frankl", signature: "Meaning through suffering, personal testimony, universal truths from specific horrors, existential courage" },
-      { name: "Carol Dweck", signature: "Fixed vs growth mindset framework, praise process not talent, education applications" },
-      { name: "Adam Grant", signature: "Counterintuitive hooks, workplace relevance, research accessibility, organizational psychology" },
-    ]};
-  }
-  if (lower.includes("self-help") || lower.includes("personal development") || lower.includes("productivity")) {
-    return { genreLabel: "Self-Help/Productivity", authors: [
-      { name: "James Clear", signature: "Atomic habits framework, 1% improvement compounding, identity-based change, systems over goals" },
-      { name: "Cal Newport", signature: "Deep work philosophy, digital minimalism, focused intensity over busyness, deliberate practice" },
-      { name: "Stephen Covey", signature: "7 habits framework, principle-centered leadership, inside-out change, character ethic" },
-      { name: "David Allen", signature: "Getting Things Done methodology, stress-free productivity, capture everything, next actions" },
-      { name: "BJ Fogg", signature: "Tiny habits, behavior design, anchor moments, celebration as reinforcement" },
-      { name: "Gretchen Rubin", signature: "Four tendencies framework, happiness project experimentation, self-knowledge as foundation" },
-    ]};
-  }
-  if (lower.includes("spiritual") || lower.includes("mindful") || lower.includes("meditat")) {
-    return { genreLabel: "Spirituality", authors: [
-      { name: "Eckhart Tolle", signature: "Present moment awareness, ego dissolution, pain body concept, stillness as power" },
-      { name: "Thich Nhat Hanh", signature: "Mindful breathing, engaged Buddhism, simple profound language, walking meditation" },
-      { name: "Deepak Chopra", signature: "Quantum consciousness, mind-body healing, seven spiritual laws, ancient wisdom meets science" },
-      { name: "Jay Shetty", signature: "Monk mindset for modern life, relatable storytelling, social media accessibility, purpose discovery" },
-      { name: "Pema Chodron", signature: "Comfortable with uncertainty, tonglen practice, compassion in difficulty, gentle warrior approach" },
-      { name: "Don Miguel Ruiz", signature: "Four agreements framework, Toltec wisdom, personal freedom, breaking domestication" },
-    ]};
-  }
-  if (lower.includes("short stor") || lower.includes("collection") || lower.includes("anthology") || lower.includes("flash fiction") || lower.includes("novelette")) {
-    return { genreLabel: "Short Story Collection", authors: [
-      { name: "Raymond Carver", signature: "Minimalist precision, every word load-bearing, working-class realism, endings that linger in silence, iceberg theory — the unsaid carries more weight than the said" },
-      { name: "Alice Munro", signature: "Compressed decades into pages, revelation through small domestic moments, time jumps that reframe everything, ordinary lives cracked open to show extraordinary depths" },
-      { name: "Flannery O'Connor", signature: "Dark grotesque comedy, violent grace moments, Southern Gothic atmosphere, characters who resist salvation until forced into confrontation with it" },
-      { name: "Neil Gaiman", signature: "Mythic resonance in modern settings, fairy tale logic made strange, endings that feel ancient and inevitable, voice as spell-casting" },
-      { name: "Ted Chiang", signature: "Single rigorously explored concept per story, philosophical stakes that feel personal, scientific wonder made emotionally devastating, elegant constraint" },
-      { name: "Shirley Jackson", signature: "Domestic dread, creeping wrongness, familiar settings turned hostile, social ritual as horror, ambiguous supernatural" },
-    ]};
-  }
-  if (lower.includes("children") || lower.includes("picture book") || lower.includes("early reader") || lower.includes("middle grade")) {
-    return { genreLabel: "Children's Fiction", authors: [
-      { name: "Roald Dahl", signature: "Delicious dark humour kids adore, villainous adults defeated by clever children, heightened absurdity grounded in real emotion, satisfying justice, vivid invented words that feel instantly real" },
-      { name: "E.B. White", signature: "Quiet profound themes (friendship, mortality, belonging) wrapped in gentle adventure, animals with full inner lives, spare poetic prose, endings that are both sad and beautiful" },
-      { name: "Beverly Cleary", signature: "Relatable everyday childhood problems, authentic child voice with genuine frustration and joy, humour rooted in real kid logic, family warmth without sentimentality" },
-      { name: "A.A. Milne", signature: "Innocent wonder, the magic of imagination, gentle philosophical musings through childlike logic, cozy world-building, warmth and friendship as the entire universe" },
-      { name: "Judy Blume", signature: "Honest depiction of childhood fears and social pressures, characters who think like real children, emotional truth without talking down to young readers" },
-      { name: "Rick Riordan", signature: "Fast-paced chapter endings, mythology made contemporary and funny, neurodivergent heroes as the strongest characters, friendship and loyalty as superpowers" },
-    ]};
-  }
-  if (lower.includes("young adult") || lower.includes("ya ") || lower === "ya") {
-    return { genreLabel: "Young Adult Fiction", authors: [
-      { name: "Suzanne Collins", signature: "High stakes from page one, first-person present tense urgency, social commentary through action, survival that costs the hero emotionally, propulsive pacing" },
-      { name: "John Green", signature: "Philosophical teenagers who speak in profound observations, finding meaning inside tragedy, the romance of ideas, humour and heartbreak interwoven" },
-      { name: "Rick Riordan", signature: "Action every chapter, inclusive diverse cast of heroes, ancient mythology in modern streets, humour as a coping mechanism, loyalty and found family" },
-      { name: "Veronica Roth", signature: "Identity as the central conflict, dystopian society as metaphor for adolescent belonging, moral complexity in faction/group loyalty, romantic tension under pressure" },
-      { name: "S.E. Hinton", signature: "Authentic teen voice without adult filtering, class conflict, brotherhood and loyalty, the tragedy of wasted potential, gritty emotional honesty" },
-      { name: "Cassandra Clare", signature: "Complex world mythology, romantic tension sustained across long arcs, chosen family over biological, queer representation, lore-rich world-building" },
-    ]};
-  }
-  if (isEducationalGenre(genre) || lower.includes("textbook") || lower.includes("curriculum") || lower.includes("workbook")) {
-    return { genreLabel: "Instructional Materials / Textbooks", authors: [
-      { name: "Grant Wiggins & Jay McTighe", signature: "Backward design — start from learning goals, then evidence of learning, then instruction; every chapter earns its objectives" },
-      { name: "John Hattie", signature: "Visible learning — clear success criteria, feedback loops, and practice that moves students from surface to deep understanding" },
-      { name: "Barak Rosenshine", signature: "Principles of instruction — small steps, worked examples, guided practice, checks for understanding, spaced review" },
-      { name: "Anita Archer", signature: "Explicit instruction — I do / We do / You do; precise language; high rates of student response" },
-      { name: "Doug Lemov", signature: "Teach Like a Champion techniques — ratio, checking for understanding, exit tickets, crisp explanations" },
-      { name: "Marilyn Burns", signature: "Math teaching clarity — concrete→pictorial→abstract, student misconceptions as teaching fuel, talk-rich practice" },
-    ]};
-  }
-  return { genreLabel: "General Non-Fiction", authors: [
-    { name: "James Clear", signature: "Atomic habits framework, 1% improvement, systems thinking, identity-based behavior change" },
-    { name: "Brene Brown", signature: "Vulnerability as strength, shame resilience, wholehearted living, research-backed emotional intelligence" },
-    { name: "Malcolm Gladwell", signature: "Counterintuitive insights, tipping points, 10000 hour rule, narrative non-fiction storytelling" },
-    { name: "Mark Manson", signature: "No-BS direct voice, uncomfortable truths, values-based living, strategic irreverence with depth" },
-    { name: "Cal Newport", signature: "Deep work philosophy, digital minimalism, focused craft over hustle culture" },
-    { name: "Robert Greene", signature: "48 laws of power, historical examples as strategy, mastery through apprenticeship, seduction of narrative" },
-  ]};
+function getGenreAuthorList(
+  genre: string,
+  context?: BookContextHint,
+): { authors: { name: string; signature: string }[]; genreLabel: string } {
+  const blended = getBlendedAuthorRoster(genre, context);
+  return {
+    authors: blended.authors,
+    genreLabel: blended.genreLabel,
+  };
 }
 
 interface StoryArchitectPlan {
@@ -2022,8 +1862,10 @@ async function generateStoryArchitectPlan(
   fiction: boolean,
   totalChapters?: number,
   creativeDirection?: string,
+  context?: BookContextHint,
 ): Promise<StoryArchitectPlan | null> {
-  const { authors, genreLabel } = getGenreAuthorList(genre);
+  const blended = getBlendedAuthorRoster(genre, { title, topic: context?.topic, holiday: context?.holiday });
+  const { authors, genreLabel, holiday } = blended;
 
   if (authors.length === 0) return null;
 
@@ -2041,12 +1883,16 @@ async function generateStoryArchitectPlan(
     ? `\nAUTHOR CREATIVE DIRECTION (honor this when assigning dialogue-heavy vs introspective techniques):\n${creativeDirection.trim()}\n`
     : "";
 
+  const holidayDirective = holiday
+    ? `\nHOLIDAY AUTO-BLEND (${holiday.label}):\nThis book celebrates ${holiday.label}. Combine the holiday-specialist authors with the ${genre} genre masters across chapters so every chapter carries authentic seasonal atmosphere (${holiday.sensoryTraditions}) and festive dialogue (${holiday.dialogueTone}).\n`
+    : "";
+
   const prompt = fiction
     ? `You are the AI Story Architect — a master literary strategist who understands how bestselling authors craft their magic. Your job is to analyze a book outline and strategically assign which author technique(s) should drive each chapter.
 
 BOOK: "${title}" (${genreLabel})
 ${totalChapters ? `TOTAL CHAPTERS TO PLAN: ${totalChapters} (you MUST assign techniques for chapters 1 through ${totalChapters})` : ''}
-${directionBlock}
+${directionBlock}${holidayDirective}
 AVAILABLE AUTHORS AND THEIR SIGNATURE TECHNIQUES:
 ${authorMenu}
 
@@ -2085,7 +1931,7 @@ Respond with ONLY a valid JSON object (no markdown, no code fences):
 
 BOOK: "${title}" (${genreLabel})
 ${totalChapters ? `TOTAL CHAPTERS TO PLAN: ${totalChapters} (you MUST assign techniques for chapters 1 through ${totalChapters})` : ''}
-${directionBlock}
+${directionBlock}${holidayDirective}
 AVAILABLE AUTHORS AND THEIR SIGNATURE TECHNIQUES:
 ${authorMenu}
 
@@ -2191,10 +2037,11 @@ function buildChapterTechniqueDirective(
   chapterNum: number,
   plan: StoryArchitectPlan | null,
   genre: string,
-  fiction: boolean
+  fiction: boolean,
+  context?: BookContextHint,
 ): string {
   if (!plan) {
-    return getGenreWritingTechniques(genre);
+    return getGenreWritingTechniques(genre, context);
   }
 
   let chapterPlan = plan.chapters.find(c => c.chapterNumber === chapterNum);
@@ -2207,12 +2054,13 @@ function buildChapterTechniqueDirective(
     }
   }
   if (!chapterPlan) {
-    return getGenreWritingTechniques(genre);
+    return getGenreWritingTechniques(genre, context);
   }
 
-  const { authors } = getGenreAuthorList(genre);
+  const blended = getBlendedAuthorRoster(genre, context);
+  const { authors, holiday, layoutBlueprint } = blended;
   const authorMap = new Map(authors.map(a => [a.name.toLowerCase(), a]));
-  const fullTechniques = getGenreWritingTechniques(genre);
+  const fullTechniques = getGenreWritingTechniques(genre, context);
   const techniqueBlocks = fullTechniques.split(/\n\n(?=[A-Z])/);
 
   const assignedNames = chapterPlan.assignedAuthors;
@@ -2247,6 +2095,10 @@ function buildChapterTechniqueDirective(
     blendInstruction = `FOR THIS CHAPTER, orchestrate ${count} master techniques together: ${allNames}. The AI Story Architect chose this many authors because this chapter demands the combined weight of all their approaches. Use ${assignedNames[0]} as the structural backbone, weave ${assignedNames[1]}'s energy through it, and let ${assignedNames.slice(2).join(" and ")} provide distinct layers of texture, depth, and surprise. Each author's voice should be felt at different moments — the chapter should feel like a symphony conducted by multiple masters.`;
   }
 
+  const holidayNote = holiday
+    ? `\n\nHOLIDAY ATMOSPHERE (${holiday.label}):\n- Sensory traditions: ${holiday.sensoryTraditions}\n- Dialogue tone: ${holiday.dialogueTone}\n- Visual motifs: ${holiday.visualMotifs}`
+    : "";
+
   return `AI STORY ARCHITECT — CHAPTER ${chapterNum} TECHNIQUE ASSIGNMENT
 ═══════════════════════════════════════════════════════════
 
@@ -2259,11 +2111,32 @@ TECHNIQUE DIRECTIVE: ${chapterPlan.techniqueDirective}
 ${blendInstruction}
 
 AUTHOR TECHNIQUES TO APPLY:
-${extractedTechniques}
+${extractedTechniques}${holidayNote}
+
+${layoutBlueprint.promptBlock}
+
 NOTE: The AI Story Architect strategically chose ${count === 1 ? 'this single author' : `these ${count} authors`} for this chapter based on what the story needs at this point. Apply ${count === 1 ? 'this technique deeply and consistently' : 'these techniques in the specific blend described above'}. Other chapters use different author combinations to create variety across the book — THIS chapter's unique identity comes from ${assignedNames.join(" and ")}.`;
 }
 
-function getGenreWritingTechniques(genre: string): string {
+function getGenreWritingTechniques(genre: string, context?: BookContextHint): string {
+  const base = getLegacyOrCatalogGenreTechniques(genre, context);
+  const blended = getBlendedAuthorRoster(genre, context);
+  const parts = [base];
+  if (blended.holiday && !base.includes("HOLIDAY AUTO-BLEND")) {
+    parts.push(
+      `HOLIDAY AUTO-BLEND — ${blended.holiday.label.toUpperCase()}:\n` +
+      `- SENSORY TRADITIONS: ${blended.holiday.sensoryTraditions}\n` +
+      `- DIALOGUE TONE: ${blended.holiday.dialogueTone}\n` +
+      `- VISUAL MOTIFS: ${blended.holiday.visualMotifs}`
+    );
+  }
+  if (!base.includes("PAGE MEASUREMENT &")) {
+    parts.push(blended.layoutBlueprint.promptBlock);
+  }
+  return parts.join("\n\n");
+}
+
+function getLegacyOrCatalogGenreTechniques(genre: string, context?: BookContextHint): string {
   const lower = genre.toLowerCase();
 
   if (lower.includes("horror") || lower.includes("supernatural")) {
@@ -2926,87 +2799,12 @@ GRETCHEN RUBIN — Self-Knowledge & Tendency Framework:
 COMBINE THESE APPROACHES: Mix Clear's systems thinking with Newport's contrarian rigor. Layer Covey's principle-centered depth over Allen's practical workflow systems. Use Fogg's tiny habits approach alongside Rubin's self-knowledge framework. The best productivity books don't just organize time — they transform how readers approach their entire lives.`;
   }
 
-  if (!isFictionGenre(genre)) {
-    return `GENRE MASTERY — NON-FICTION (Blending techniques from James Clear, Brene Brown, Malcolm Gladwell, Mark Manson, Cal Newport, Robert Greene):
-
-JAMES CLEAR — Systems, Habits & Ruthless Clarity:
-- SYSTEMS OVER GOALS: Teach readers to build repeatable systems, not just set goals. "You don't rise to the level of your goals, you fall to the level of your systems"
-- MEMORABLE FRAMEWORKS: Create numbered laws, simple formulas, and named concepts that readers remember and apply. The Two-Minute Rule, Habit Stacking, the Four Laws — make ideas stick
-- STORY THEN SCIENCE: Open each concept with a vivid real-world story, THEN explain the research behind it. Narrative first, evidence second
-- RUTHLESS EDITING: Every paragraph must earn its place. If a section doesn't teach something actionable, cut it. Respect the reader's time
-
-BRENE BROWN — Vulnerability, Research & Personal Voice:
-- RESEARCH MADE PERSONAL: Ground findings in your own struggles and breakthroughs. The author's vulnerability gives readers permission to be honest with themselves
-- DEBUNK MYTHS: Challenge cultural assumptions head-on. "Vulnerability is weakness" → vulnerability is courage. Confront the lies readers have internalized
-- WARM AUTHORITY: Write as "you/we/us" — create intimacy and presence. The reader should feel like they're having a conversation with a wise, honest friend
-- SHAME RESILIENCE: Name the emotional barriers (shame, fear, perfectionism) that prevent readers from changing. Acknowledging the struggle IS the first step
-
-MALCOLM GLADWELL — Narrative Non-Fiction & Counterintuitive Hooks:
-- THE COUNTERINTUITIVE HOOK: Start with a surprising premise that challenges conventional wisdom. "What if everything you know about X is wrong?" — make readers reconsider their assumptions
-- CASE STUDY AS DETECTIVE STORY: Use real-world characters and scenarios like a mystery — introduce a puzzle, investigate clues, build toward a revelation
-- PATTERN RECOGNITION ACROSS DOMAINS: Connect stories from completely different fields — sports, crime, music, medicine — to reveal hidden principles
-- ACCESSIBLE SCIENCE: Translate academic research into page-turning prose. The reader should feel like they're discovering something, not being lectured
-
-MARK MANSON — Raw Honesty & Anti-Guru Voice:
-- COUNTERINTUITIVE WISDOM: Challenge the toxic positivity of traditional self-help. Not everything can be fixed, and pretending otherwise is dishonest
-- BRUTAL HONESTY: Use direct, no-BS language. Share failures without polish. The author's imperfection IS their credibility
-- VALUES-BASED GUIDANCE: Help readers choose what's actually worth caring about, rather than trying to care about everything. Priority over productivity
-- HUMOR AS TEACHING TOOL: Use irreverence, self-deprecation, and pop culture references to keep heavy topics from becoming preachy
-
-CAL NEWPORT — Deep Work, Evidence & Contrarian Thinking:
-- CONTRARIAN THESIS: Take a position that goes against popular advice — then prove it with evidence. "Follow your passion" is bad advice? Show why, with specific examples
-- RULES AND PROTOCOLS: Give readers specific, implementable rules — not vague inspiration. "Work in 90-minute blocks" is better than "work harder"
-- CASE STUDIES OF EXCELLENCE: Profile specific people who achieved extraordinary results. Use their stories to extract replicable principles
-- DEPTH OVER BREADTH: Go deep on fewer concepts rather than skimming many. A reader should feel they have COMPLETE mastery after each chapter
-
-ROBERT GREENE — Historical Examples & Power Dynamics:
-- HISTORICAL PARABLES: Use stories from history — Napoleon, Cleopatra, Carnegie, Sun Tzu — to illustrate timeless principles. The past is the best teacher
-- LAWS AND FRAMEWORKS: Structure content as numbered laws, principles, or strategies. Each one is a standalone lesson with clear application
-- PSYCHOLOGICAL DEPTH: Explore the hidden motivations behind human behavior — ego, fear, desire for status, need for control. Don't just tell people what to do — explain why they resist
-- COMPREHENSIVE DEPTH: Every chapter should be so thorough that if someone read only that chapter, they'd have a complete understanding of that subtopic
-
-COMBINE THESE APPROACHES: Mix Clear's actionable frameworks with Brown's emotional depth. Layer Gladwell's narrative investigations over Manson's raw honesty. Use Newport's contrarian evidence alongside Greene's historical wisdom. The best non-fiction transforms how readers think AND act.`;
-  }
-
-  return `GENRE MASTERY — LITERARY FICTION (Blending techniques from Donna Tartt, Kazuo Ishiguro, Toni Morrison, Chimamanda Ngozi Adichie, Cormac McCarthy, Zadie Smith):
-
-DONNA TARTT — Atmospheric Immersion & Suspenseful Beauty:
-- LUSH MAXIMALIST PROSE: Rich, erudite language with extraordinary attention to detail — clothing, settings, objects, light. Every sentence should be beautiful enough to re-read
-- FILM-STYLE SETTINGS: Create immersive, atmospheric locations that drive the plot forward. Settings reflect character psychology and themes
-- SUSPENSE THROUGH CHARACTER: Build deep emotional connections before creating suspenseful situations. Readers should care about the outcome of a conversation as much as a car chase
-- MASTERFUL OPENINGS: Reveal key information upfront — "Bunny had been dead for several weeks." Create a "whydunnit" instead of "whodunnit" to sustain tension
-
-KAZUO ISHIGURO — Restraint, Memory & Unreliable Narration:
-- EMOTIONAL UNDERSTATEMENT: Let restraint carry immense emotional weight. What characters DON'T say matters more than what they do. Formal language masking deep feeling
-- UNRELIABLE MEMORY: Explore how characters reshape their past to protect themselves. Memory is manipulated according to emotional need — and the gap between memory and truth IS the story
-- GRADUAL REVELATION: Slowly uncover devastating truths through controlled pacing. Let readers piece together what the narrator can't admit to themselves
-- REGRET AND SELF-DECEPTION: Characters who realize too late what they've lost. The tragedy is in the recognition — the moment when illusion finally breaks
-
-TONI MORRISON — Poetic Power & Cultural Memory:
-- LANGUAGE AS MUSIC: Write prose that sounds like music when read aloud — rhythm, repetition, cadence. Sentences should have physical impact
-- COLLECTIVE MEMORY: Stories that belong to a community, not just an individual. Personal trauma reflects cultural trauma. Individual identity is inseparable from collective history
-- NON-LINEAR TIME: Move through time freely — past and present coexist, memories intrude on the current moment, the dead speak alongside the living
-- MORAL COURAGE: Address the hardest truths about human nature and society without flinching. Don't comfort the reader — challenge them
-
-CHIMAMANDA NGOZI ADICHIE — Specificity, Humor & Cultural Collision:
-- RADICAL SPECIFICITY: Describe the exact texture of fufu, the specific brand of hair relaxer, the particular shade of red earth. Specificity creates universality
-- CULTURAL COLLISION: Place characters between worlds — countries, classes, languages, identities. The tension of belonging to multiple worlds simultaneously
-- HUMOR IN SERIOUS FICTION: Even in stories about war, immigration, or identity crisis, humor reveals truth and keeps prose from becoming heavy-handed
-- QUIET DEVASTATION: The most powerful moments are quiet — a glance, a pause, a small betrayal. Understatement hits harder than melodrama
-
-CORMAC MCCARTHY — Sparse Power & Mythic Landscape:
-- STRIPPED-DOWN PROSE: Remove everything unnecessary — quotation marks, commas, excess adjectives. Let the starkness of the language mirror the starkness of the world
-- LANDSCAPE AS CHARACTER: The physical world — deserts, mountains, rivers — is a force as powerful as any human character. Nature is indifferent and vast
-- BIBLICAL RHYTHM: Write with the cadence of ancient texts. Short declarative sentences. And. And. And. Build through accumulation
-- VIOLENCE AS REVELATION: When violence occurs, it reveals fundamental truths about the characters and the world they inhabit. Never gratuitous — always meaningful
-
-ZADIE SMITH — Voice, Culture & Structural Play:
-- DISTINCTIVE VOICES: Each character should speak, think, and perceive the world differently. Voice IS character — dialect, vocabulary, rhythm, humor
-- STRUCTURAL EXPERIMENTATION: Play with form — shift perspectives, break timelines, use different modes of storytelling within a single novel
-- MULTICULTURAL TEXTURE: Layer multiple cultural perspectives, languages, and worldviews. The richness comes from the collision and blending of traditions
-- INTELLECTUAL PLAY: Ideas, theories, and philosophical questions woven through the narrative. Characters who think deeply about the world they inhabit
-
-COMBINE THESE APPROACHES: Mix Tartt's atmospheric beauty with Ishiguro's emotional restraint. Layer Morrison's poetic power over Adichie's cultural specificity. Use McCarthy's spare intensity alongside Smith's playful structure. Great literary fiction creates its own rules.`;
+  // Any genre not matched by the legacy long-form blocks above (Adventure, Black History,
+  // Comics, Graphic Novels, Cookbooks, Poetry, Travel, Humor, Parenting, Relationships,
+  // Art/Photo/Activity/Coloring, DIY/Home Décor/Fashion, Sports/Gaming, Film/Music/Pop Culture,
+  // Journals/Planners/Quote Books, Religion, Writing, Holiday, etc.) now gets its own
+  // dedicated multi-author roster + holiday auto-blend + layout blueprint.
+  return getBlendedAuthorRoster(genre, context).techniqueSummary;
 }
 
 function getCoverImageryDescription(title: string, genre: string, coverAnalysis?: string): string {
@@ -3135,7 +2933,7 @@ export async function generateEbookOutline(topic: string, genre: string, title?:
   const direction = creativeDirection?.trim() || topic;
   const fiction = isFictionGenre(genre);
   const coverContext = getCoverImageryDescription(bookTitle, genre, coverAnalysis);
-  const genreTechniques = getGenreWritingTechniques(genre);
+  const genreTechniques = getGenreWritingTechniques(genre, { title: bookTitle, topic });
 
   const visualConfig = getVisualEnhancedConfig(genre);
   const visualInstructions = visualConfig 
@@ -3434,7 +3232,7 @@ export async function generateEbookContent(outline: string, topic: string, genre
     : "";
   const fiction = isFictionGenre(genre || "");
   const coverContext = getCoverImageryDescription(bookTitle, genre || "General", coverAnalysis);
-  const genreTechniques = getGenreWritingTechniques(genre || "General");
+  const genreTechniques = getGenreWritingTechniques(genre || "General", { title: bookTitle, topic });
   const chapterSpec = getGenreChapterSpec(genre || "General");
 
   const outlineChapters = parseChaptersFromOutline(outline);
@@ -3507,7 +3305,7 @@ export async function generateEbookContent(outline: string, topic: string, genre
   
   console.log(`[Content Gen] Writing "${bookTitle}" (${genre}): ${totalChapters} chapters, ~${wordsPerChapter} words each (range: ${chapterSpec.minWordsPerChapter}-${chapterSpec.maxWordsPerChapter}), target: ${targetTotalWords} total`);
 
-  const storyArchitectPlan = await generateStoryArchitectPlan(outline, genre || "General", bookTitle, fiction, totalChapters, direction);
+  const storyArchitectPlan = await generateStoryArchitectPlan(outline, genre || "General", bookTitle, fiction, totalChapters, direction, { title: bookTitle, topic });
   if (storyArchitectPlan) {
     console.log(`[Story Architect] Technique map ready — ${storyArchitectPlan.chapters.length} chapters mapped with strategic author assignments`);
   } else {
@@ -3716,7 +3514,7 @@ This section appears at the very beginning of the book, BEFORE Chapter 1. Write 
 
     console.log(`[Content Gen] Writing chapter ${chapterNum}/${totalChapters} of "${bookTitle}"${resumeFromChapter > 0 ? ' (RESUMED)' : ''}`);
 
-    const chapterTechniques = buildChapterTechniqueDirective(chapterNum, storyArchitectPlan, genre || "General", fiction);
+    const chapterTechniques = buildChapterTechniqueDirective(chapterNum, storyArchitectPlan, genre || "General", fiction, { title: bookTitle, topic });
     const architectAssignment = storyArchitectPlan?.chapters.find(c => c.chapterNumber === chapterNum);
     if (architectAssignment) {
       console.log(`[Story Architect] Ch${chapterNum}: ${architectAssignment.assignedAuthors.join(" + ")}`);
@@ -5016,7 +4814,7 @@ export async function rewriteSection(draftId: number, sectionNumber: number): Pr
   let storyArchitectPlan: StoryArchitectPlan | null = null;
   if (draft.outline && (draft.outline.includes("Story Architect") || draft.outline.includes("technique"))) {
     try {
-      storyArchitectPlan = await generateStoryArchitectPlan(draft.outline, genre, title, fiction);
+      storyArchitectPlan = await generateStoryArchitectPlan(draft.outline, genre, title, fiction, undefined, undefined, { title, topic: draft.topic });
     } catch {}
   }
   
@@ -5043,7 +4841,7 @@ REQUIREMENTS:
     const isLast = sectionNumber === totalChapters;
     const chapterOutline = draft.outline ? parseChaptersFromOutline(draft.outline)[sectionNumber - 1] || "" : "";
     
-    const chapterTechniques = buildChapterTechniqueDirective(sectionNumber, storyArchitectPlan, genre, fiction);
+    const chapterTechniques = buildChapterTechniqueDirective(sectionNumber, storyArchitectPlan, genre, fiction, { title, topic: draft.topic });
     const creativeDirection = getCreativeDirectionForDraft(draft);
     const voiceBrief =
       creativeDirection.includes("Dialogue guidance") || creativeDirection.includes("Character voices")
@@ -5659,7 +5457,7 @@ export async function appendConcludingChapter(draftId: number): Promise<string> 
   const outline = draft.outline || "";
   const fiction = isFictionGenre(genre);
   const chapterSpec = getGenreChapterSpec(genre);
-  const genreTechniques = getGenreWritingTechniques(genre);
+  const genreTechniques = getGenreWritingTechniques(genre, { title, topic });
   const coverContext = getCoverImageryDescription(title, genre);
 
   const existingChapters = (existingContent.match(/##\s*Chapter\s+\d+/gi) || []);
