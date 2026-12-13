@@ -3764,7 +3764,14 @@ Sitemap: https://ebookgamez.com/sitemap.xml
       } else {
         drafts = await db.select({
           ...baseColumns,
-          contentWordCount: sql<number>`CASE WHEN ${draftEbooks.content} IS NULL OR length(${draftEbooks.content}) < 10 THEN 0 ELSE (length(${draftEbooks.content}) - length(replace(${draftEbooks.content}, ' ', '')) + 1) END`.as('content_word_count'),
+          contentWordCount: sql<number>`CASE
+            WHEN ${draftEbooks.content} IS NULL OR length(${draftEbooks.content}) < 10 THEN 0
+            WHEN position('[ILLUSTRATION:' in ${draftEbooks.content}) = 0 THEN (length(${draftEbooks.content}) - length(replace(${draftEbooks.content}, ' ', '')) + 1)
+            ELSE GREATEST(0,
+              (length(${draftEbooks.content}) - length(replace(${draftEbooks.content}, ' ', '')) + 1)
+              - COALESCE((SELECT sum(length(m[1]) - length(replace(m[1], ' ', '')) + 1) FROM regexp_matches(${draftEbooks.content}, '(\\[ILLUSTRATION:[^\\]]*\\])', 'gi') AS m), 0)
+            )
+          END`.as('content_word_count'),
           contentLen: sql<number>`COALESCE(length(${draftEbooks.content}), 0)`.as('content_len'),
           outlineLen: sql<number>`COALESCE(length(${draftEbooks.outline}), 0)`.as('outline_len'),
           writtenChapterCount: sql<number>`regexp_count(E'\n' || COALESCE(${draftEbooks.content}, ''), E'\n#{1,2} chapter ', 1, 'i')`.as('written_chapter_count'),

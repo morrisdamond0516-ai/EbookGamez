@@ -1391,14 +1391,56 @@ function ContentStudioMain() {
   });
 
   const [contentGenRunning, setContentGenRunning] = useState(false);
-  const [contentGenProgress, setContentGenProgress] = useState<{ total: number; completed: number; current: string; currentId: number | null; nextTitle: string; nextId: number | null; running: boolean; failed: string[] }>({ total: 0, completed: 0, current: "", currentId: null, nextTitle: "", nextId: null, running: false, failed: [] });
+  const [statusPollError, setStatusPollError] = useState<string | null>(null);
+  const [contentGenProgress, setContentGenProgress] = useState<{
+    total: number;
+    completed: number;
+    current: string;
+    currentId: number | null;
+    nextTitle: string;
+    nextId: number | null;
+    running: boolean;
+    failed: string[];
+    stage?: "idle" | "cover_analysis" | "outline" | "writing" | "illustrating" | "quality_check" | "repairing";
+    stageDetail?: string;
+    chapterCurrent?: number;
+    chapterTotal?: number;
+    liveWordCount?: number;
+    imageCurrent?: number;
+    imageTotal?: number;
+    lastActivityAt?: string | null;
+    lastError?: string | null;
+    stalled?: boolean;
+    idleSeconds?: number;
+  }>({
+    total: 0,
+    completed: 0,
+    current: "",
+    currentId: null,
+    nextTitle: "",
+    nextId: null,
+    running: false,
+    failed: [],
+    stage: "idle",
+    stageDetail: "",
+    chapterCurrent: 0,
+    chapterTotal: 0,
+    liveWordCount: 0,
+    imageCurrent: 0,
+    imageTotal: 0,
+    lastActivityAt: null,
+    lastError: null,
+    stalled: false,
+    idleSeconds: 0,
+  });
   const [illustrationNeeds, setIllustrationNeeds] = useState<{ id: number; title: string; genre: string; status: string; reason: string; actionType: "illustrations-only" | "rewrite-and-illustrate" }[]>([]);
   const [selectedForRewrite, setSelectedForRewrite] = useState<Set<number>>(new Set());
   const [illustrationGenRunning, setIllustrationGenRunning] = useState(false);
   const [illustrationLiveProgress, setIllustrationLiveProgress] = useState<{
     running: boolean; bookId: number | null; bookTitle: string;
     totalBooks: number; completedBooks: number; currentImage: number; totalImages: number;
-  }>({ running: false, bookId: null, bookTitle: "", totalBooks: 0, completedBooks: 0, currentImage: 0, totalImages: 0 });
+    lastActivityAt?: string | null; lastError?: string | null; stalled?: boolean; idleSeconds?: number;
+  }>({ running: false, bookId: null, bookTitle: "", totalBooks: 0, completedBooks: 0, currentImage: 0, totalImages: 0, stalled: false, idleSeconds: 0 });
 
   const generateMissingContentMutation = useMutation({
     mutationFn: async () => {
@@ -1606,12 +1648,16 @@ function ContentStudioMain() {
   };
 
   const pollContentGenStatus = () => {
+    let consecutiveFailures = 0;
     const interval = setInterval(async () => {
       try {
         const res = await fetch("/api/content-studio/content-gen-status", {
           headers: { "x-admin-token": localStorage.getItem("ebgz_admin_token") || "" },
         });
+        if (!res.ok) throw new Error(`Status check returned ${res.status}`);
         const data = await res.json();
+        consecutiveFailures = 0;
+        setStatusPollError(null);
         setContentGenProgress(data);
         if (!data.running) {
           clearInterval(interval);
@@ -1621,9 +1667,15 @@ function ContentStudioMain() {
           fetchIllustrationNeeds();
           toast({ title: "Content Generation Complete", description: `Generated content for ${data.completed - data.failed.length} ebooks` });
         }
-      } catch {
-        clearInterval(interval);
-        setContentGenRunning(false);
+      } catch (err: any) {
+        consecutiveFailures++;
+        if (consecutiveFailures >= 2) {
+          setStatusPollError(`Live status counter lost connection (${err?.message || "network error"}) — retrying…`);
+        }
+        if (consecutiveFailures >= 12) {
+          clearInterval(interval);
+          setStatusPollError("Live status counter could not reach the server. Refresh the page to reconnect.");
+        }
       }
     }, 5000);
   };
@@ -1800,6 +1852,34 @@ function ContentStudioMain() {
   }, []);
 
   const anyGenRunning = contentGenRunning || illustrationLiveProgress.running || illustrationGenRunning;
+
+  const getStageLabel = (stage?: string) => {
+    switch (stage) {
+      case "cover_analysis": return "Analyzing cover";
+      case "outline": return "Creating outline";
+      case "writing": return "Writing prose & dialogue";
+      case "illustrating": return "Generating illustrations";
+      case "quality_check": return "Running quality checks";
+      case "repairing": return "Auto-repairing chapters";
+      default: return "Working";
+    }
+  };
+
+  const getOverallGenPercent = () => {
+    const total = Math.max(1, contentGenProgress.total || 1);
+    let inBookFraction = 0.05;
+    if (contentGenProgress.stage === "outline") {
+      inBookFraction = 0.1;
+    } else if (contentGenProgress.stage === "writing" && (contentGenProgress.chapterTotal || 0) > 0) {
+      const chDone = Math.max(0, (contentGenProgress.chapterCurrent || 1) - 1);
+      inBookFraction = 0.1 + 0.65 * (chDone / (contentGenProgress.chapterTotal || 1));
+    } else if (contentGenProgress.stage === "illustrating" && (contentGenProgress.imageTotal || 0) > 0) {
+      inBookFraction = 0.75 + 0.2 * ((contentGenProgress.imageCurrent || 0) / (contentGenProgress.imageTotal || 1));
+    } else if (contentGenProgress.stage === "quality_check" || contentGenProgress.stage === "repairing") {
+      inBookFraction = 0.95;
+    }
+    return Math.min(99, Math.round(((contentGenProgress.completed + inBookFraction) / total) * 100));
+  };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -2032,9 +2112,23 @@ function ContentStudioMain() {
               {contentGenRunning ? (
                 <>
                   <div className="text-3xl font-bold text-amber-400" data-testid="text-active-jobs-count">
-                    {contentGenProgress.completed}/{contentGenProgress.total}
+                    Book {Math.min(contentGenProgress.completed + 1, Math.max(1, contentGenProgress.total))}/{Math.max(1, contentGenProgress.total)}
                   </div>
-                  <p className="text-xs text-amber-400/80">books — writing / dialogue in progress</p>
+                  <p className="text-xs text-amber-300 font-medium" data-testid="text-active-stage">
+                    {getStageLabel(contentGenProgress.stage)}
+                    {contentGenProgress.completed > 0 ? ` · ${contentGenProgress.completed} finished` : ""}
+                  </p>
+                  {contentGenProgress.stage === "illustrating" && (contentGenProgress.imageTotal || 0) > 0 ? (
+                    <p className="text-xs text-purple-300 mt-1" data-testid="text-active-illustration-count">
+                      Illustrations: {contentGenProgress.imageCurrent || 0}/{contentGenProgress.imageTotal}
+                      {(contentGenProgress.liveWordCount || 0) > 0 ? ` · ${(contentGenProgress.liveWordCount || 0).toLocaleString()} prose words` : ""}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-emerald-300/90 mt-1" data-testid="text-active-prose-count">
+                      {(contentGenProgress.chapterTotal || 0) > 0 ? `Ch ${contentGenProgress.chapterCurrent || 1}/${contentGenProgress.chapterTotal} · ` : ""}
+                      {(contentGenProgress.liveWordCount || 0).toLocaleString()} prose words
+                    </p>
+                  )}
                   {contentGenProgress.current && (
                     <p className="text-xs text-muted-foreground mt-1 truncate" title={`ID ${contentGenProgress.currentId}: ${contentGenProgress.current}`}>
                       Current: <span className="text-amber-300 font-mono">#{contentGenProgress.currentId}</span> {contentGenProgress.current.length > 35 ? contentGenProgress.current.substring(0, 35) + '...' : contentGenProgress.current}
@@ -2043,6 +2137,17 @@ function ContentStudioMain() {
                   {contentGenProgress.nextTitle && (
                     <p className="text-xs text-muted-foreground mt-1 truncate" title={`ID ${contentGenProgress.nextId}: ${contentGenProgress.nextTitle}`}>
                       <span className="text-yellow-400">★</span> Next: <span className="text-amber-300 font-mono">#{contentGenProgress.nextId}</span> {contentGenProgress.nextTitle.length > 35 ? contentGenProgress.nextTitle.substring(0, 35) + '...' : contentGenProgress.nextTitle}
+                    </p>
+                  )}
+                  {(contentGenProgress.stalled || statusPollError) && (
+                    <p className="text-xs text-red-300 bg-red-950/60 border border-red-500/40 rounded px-2 py-1 mt-2" data-testid="alert-generation-stalled">
+                      <AlertTriangle className="h-3 w-3 inline mr-1" />
+                      {statusPollError || `No new output for ${Math.floor((contentGenProgress.idleSeconds || 0) / 60)}m — generation may be stalled.`}
+                    </p>
+                  )}
+                  {contentGenProgress.lastError && (
+                    <p className="text-xs text-red-400 mt-1 truncate" title={contentGenProgress.lastError}>
+                      Error: {contentGenProgress.lastError}
                     </p>
                   )}
                   {contentGenProgress.failed.length > 0 && (
@@ -2114,6 +2219,12 @@ function ContentStudioMain() {
                         Image {illustrationLiveProgress.currentImage}/{illustrationLiveProgress.totalImages}
                       </p>
                     </>
+                  )}
+                  {illustrationLiveProgress.stalled && (
+                    <p className="text-xs text-red-300 bg-red-950/60 border border-red-500/40 rounded px-2 py-1 mt-2" data-testid="alert-illustrations-stalled">
+                      <AlertTriangle className="h-3 w-3 inline mr-1" />
+                      No new image for {Math.floor((illustrationLiveProgress.idleSeconds || 0) / 60)}m — illustration run may be stalled.
+                    </p>
                   )}
                   {illustrationNeeds.length > 0 && (
                     <p className="text-xs text-muted-foreground mt-2">{illustrationNeeds.length} book{illustrationNeeds.length > 1 ? 's' : ''} in queue</p>
@@ -4107,16 +4218,45 @@ function ContentStudioMain() {
               </CardHeader>
               {contentGenRunning && (
                 <div className="mx-6 mb-4 p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg" data-testid="content-gen-progress">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
-                    <span className="text-sm text-amber-400 font-medium">
-                      Writing content: {contentGenProgress.completed}/{contentGenProgress.total}
-                    </span>
-                    {contentGenProgress.current && (
-                      <span className="text-xs text-amber-400/70 truncate max-w-[300px]">— {contentGenProgress.current}</span>
-                    )}
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Loader2 className="h-4 w-4 animate-spin text-amber-400 shrink-0" />
+                      <span className="text-sm text-amber-400 font-medium">
+                        Book {Math.min(contentGenProgress.completed + 1, Math.max(1, contentGenProgress.total))}/{Math.max(1, contentGenProgress.total)} · {getStageLabel(contentGenProgress.stage)}
+                      </span>
+                      {contentGenProgress.current && (
+                        <span className="text-xs text-amber-400/70 truncate max-w-[300px]">— {contentGenProgress.current}</span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      {(contentGenProgress.chapterTotal || 0) > 0 && (
+                        <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40">
+                          Ch {contentGenProgress.chapterCurrent || 1}/{contentGenProgress.chapterTotal}
+                        </Badge>
+                      )}
+                      <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40">
+                        {(contentGenProgress.liveWordCount || 0).toLocaleString()} prose words
+                      </Badge>
+                      {(contentGenProgress.imageTotal || 0) > 0 && (
+                        <Badge className="bg-purple-500/20 text-purple-300 border-purple-500/40">
+                          Images {contentGenProgress.imageCurrent || 0}/{contentGenProgress.imageTotal}
+                        </Badge>
+                      )}
+                    </div>
                   </div>
-                  <Progress value={contentGenProgress.total > 0 ? (contentGenProgress.completed / contentGenProgress.total) * 100 : 0} className="h-2" />
+                  <Progress value={getOverallGenPercent()} className="h-2" />
+                  {contentGenProgress.stageDetail && (
+                    <p className="text-xs text-muted-foreground mt-1">{contentGenProgress.stageDetail}</p>
+                  )}
+                  {(contentGenProgress.stalled || statusPollError) && (
+                    <p className="text-xs text-red-300 mt-1.5 flex items-center gap-1">
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                      {statusPollError || `No progress reported for ${Math.floor((contentGenProgress.idleSeconds || 0) / 60)} minutes — generation may be stalled.`}
+                    </p>
+                  )}
+                  {contentGenProgress.lastError && (
+                    <p className="text-xs text-red-400 mt-1">Last error: {contentGenProgress.lastError}</p>
+                  )}
                   {contentGenProgress.failed.length > 0 && (
                     <p className="text-xs text-red-400 mt-1">{contentGenProgress.failed.length} failed</p>
                   )}
@@ -4237,7 +4377,25 @@ function ContentStudioMain() {
                             ${draft.suggestedPrice || "—"}
                           </TableCell>
                           <TableCell>
-                            {(draft.contentWordCount || 0) > 0 ? (
+                            {contentGenRunning && contentGenProgress.currentId === draft.id ? (
+                              <div className="flex flex-col gap-1">
+                                <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40 whitespace-nowrap">
+                                  <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                  {contentGenProgress.stage === "outline" || contentGenProgress.stage === "cover_analysis"
+                                    ? getStageLabel(contentGenProgress.stage)
+                                    : `${Math.max(contentGenProgress.liveWordCount || 0, draft.contentWordCount || 0).toLocaleString()} prose words`}
+                                </Badge>
+                                {contentGenProgress.stage === "illustrating" && (contentGenProgress.imageTotal || 0) > 0 ? (
+                                  <Badge className="bg-purple-500/20 text-purple-300 border-purple-500/40 text-[10px] whitespace-nowrap">
+                                    Images {contentGenProgress.imageCurrent || 0}/{contentGenProgress.imageTotal}
+                                  </Badge>
+                                ) : (contentGenProgress.chapterTotal || 0) > 0 ? (
+                                  <span className="text-[10px] text-amber-300/80">
+                                    Ch {contentGenProgress.chapterCurrent || 1}/{contentGenProgress.chapterTotal}
+                                  </span>
+                                ) : null}
+                              </div>
+                            ) : (draft.contentWordCount || 0) > 0 ? (
                                 <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30">
                                   <CheckCircle className="h-3 w-3 mr-1" />
                                   {(draft.contentWordCount || 0).toLocaleString()} words

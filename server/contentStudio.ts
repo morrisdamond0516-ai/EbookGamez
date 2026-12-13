@@ -1422,11 +1422,19 @@ async function callAIProvider(prompt: string, temperature: number, maxTokens: nu
  * Stream long gpt-5.2 completions. Non-streaming chapter calls often die at ~60s on
  * Windows/Cloudflare paths (UND_ERR_SOCKET / "other side closed") while streaming works.
  */
+function countProseWords(text: string | null | undefined): number {
+  if (!text) return 0;
+  const cleaned = text.replace(/\[ILLUSTRATION:[^\]]*\]/gi, " ").trim();
+  if (!cleaned) return 0;
+  return cleaned.split(/\s+/).length;
+}
+
 async function streamChatCompletion(options: {
   client?: OpenAI;
   model?: string;
   messages: Array<{ role: "system" | "user" | "assistant"; content: string }>;
   max_completion_tokens: number;
+  onProgress?: (accumulatedContent: string) => void;
 }): Promise<{ content: string; finishReason: string | null }> {
   const client = options.client ?? getContentClient();
   const stream = await client.chat.completions.create({
@@ -1437,10 +1445,23 @@ async function streamChatCompletion(options: {
   });
   let content = "";
   let finishReason: string | null = null;
+  let lastProgressAt = 0;
   for await (const chunk of stream) {
     const choice = chunk.choices?.[0];
-    if (choice?.delta?.content) content += choice.delta.content;
+    if (choice?.delta?.content) {
+      content += choice.delta.content;
+      if (options.onProgress) {
+        const now = Date.now();
+        if (now - lastProgressAt >= 1000) {
+          lastProgressAt = now;
+          try { options.onProgress(content); } catch {}
+        }
+      }
+    }
     if (choice?.finish_reason) finishReason = choice.finish_reason;
+  }
+  if (options.onProgress && content.length > 0) {
+    try { options.onProgress(content); } catch {}
   }
   return { content, finishReason };
 }
@@ -3671,10 +3692,27 @@ Format: Start with "## Chapter ${chapterNum}: [Chapter Title]" then write the fu
           { role: "system" as const, content: systemPrompt },
           { role: "user" as const, content: chapterPrompt + extraInstruction + truncationFix },
         ];
+        const priorProseWords = allChapterContent.reduce((sum, ch) => sum + countProseWords(ch), 0) + countProseWords(aboutSection);
+        updateContentGenProgress({
+          stage: "writing",
+          stageDetail: `Writing chapter ${chapterNum} of ${totalChapters}${attempt > 1 ? ` (attempt ${attempt})` : ""}`,
+          chapterCurrent: chapterNum,
+          chapterTotal: totalChapters,
+          liveWordCount: priorProseWords,
+        });
         // Must stream — non-streaming long gpt-5.2 calls get UND_ERR_SOCKET (~60s) on this network path
         let { content: chapterContent, finishReason } = await streamChatCompletion({
           messages,
           max_completion_tokens: maxTokens,
+          onProgress: (streamed) => {
+            updateContentGenProgress({
+              stage: "writing",
+              stageDetail: `Writing chapter ${chapterNum} of ${totalChapters}${attempt > 1 ? ` (attempt ${attempt})` : ""}`,
+              chapterCurrent: chapterNum,
+              chapterTotal: totalChapters,
+              liveWordCount: priorProseWords + countProseWords(streamed),
+            });
+          },
         });
         
         if (detectRefusal(chapterContent)) {
@@ -3793,9 +3831,80 @@ export function isGenerationActive(): boolean {
   return activeGenerationCount > 0;
 }
 
-let contentGenProgress: { total: number; completed: number; current: string; currentId: number | null; nextTitle: string; nextId: number | null; running: boolean; failed: string[] } = {
-  total: 0, completed: 0, current: "", currentId: null, nextTitle: "", nextId: null, running: false, failed: []
+export type ContentGenStage =
+  | "idle"
+  | "cover_analysis"
+  | "outline"
+  | "writing"
+  | "illustrating"
+  | "quality_check"
+  | "repairing";
+
+type ContentGenProgressState = {
+  total: number;
+  completed: number;
+  current: string;
+  currentId: number | null;
+  nextTitle: string;
+  nextId: number | null;
+  running: boolean;
+  failed: string[];
+  stage: ContentGenStage;
+  stageDetail: string;
+  chapterCurrent: number;
+  chapterTotal: number;
+  liveWordCount: number;
+  imageCurrent: number;
+  imageTotal: number;
+  startedAt: string | null;
+  lastActivityAt: string | null;
+  lastError: string | null;
 };
+
+const STALL_THRESHOLD_SECONDS = 240;
+
+function makeIdleContentGenProgress(): ContentGenProgressState {
+  return {
+    total: 0,
+    completed: 0,
+    current: "",
+    currentId: null,
+    nextTitle: "",
+    nextId: null,
+    running: false,
+    failed: [],
+    stage: "idle",
+    stageDetail: "",
+    chapterCurrent: 0,
+    chapterTotal: 0,
+    liveWordCount: 0,
+    imageCurrent: 0,
+    imageTotal: 0,
+    startedAt: null,
+    lastActivityAt: null,
+    lastError: null,
+  };
+}
+
+let contentGenProgress: ContentGenProgressState = makeIdleContentGenProgress();
+
+function resetContentGenProgress(total: number): ContentGenProgressState {
+  const now = new Date().toISOString();
+  contentGenProgress = {
+    ...makeIdleContentGenProgress(),
+    total,
+    running: true,
+    startedAt: now,
+    lastActivityAt: now,
+  };
+  return contentGenProgress;
+}
+
+function updateContentGenProgress(patch: Partial<ContentGenProgressState>): void {
+  Object.assign(contentGenProgress, patch, {
+    lastActivityAt: new Date().toISOString(),
+  });
+}
 
 let contentGenStopEpoch = 0;
 let pendingIllustrationIds: number[] = [];
@@ -3809,13 +3918,22 @@ let illustrationProgress: {
   currentImage: number;
   totalImages: number;
   lastGeneratedFile: string;
+  lastActivityAt: string | null;
+  lastError: string | null;
 } = {
   running: false, bookId: null, bookTitle: "", totalBooks: 0, completedBooks: 0,
-  currentImage: 0, totalImages: 0, lastGeneratedFile: ""
+  currentImage: 0, totalImages: 0, lastGeneratedFile: "", lastActivityAt: null, lastError: null,
 };
 
+function computeStallStatus(running: boolean, lastActivityAt: string | null): { stalled: boolean; idleSeconds: number } {
+  if (!running || !lastActivityAt) return { stalled: false, idleSeconds: 0 };
+  const idleSeconds = Math.max(0, Math.floor((Date.now() - new Date(lastActivityAt).getTime()) / 1000));
+  return { stalled: idleSeconds >= STALL_THRESHOLD_SECONDS, idleSeconds };
+}
+
 export function getIllustrationProgress() {
-  return { ...illustrationProgress };
+  const { stalled, idleSeconds } = computeStallStatus(illustrationProgress.running, illustrationProgress.lastActivityAt);
+  return { ...illustrationProgress, stalled, idleSeconds };
 }
 
 export function queueIllustrations(ids: number[]) {
@@ -3905,7 +4023,8 @@ export function getStopEpoch(): number {
 }
 
 export function getContentGenProgress() {
-  return { ...contentGenProgress };
+  const { stalled, idleSeconds } = computeStallStatus(contentGenProgress.running, contentGenProgress.lastActivityAt);
+  return { ...contentGenProgress, stalled, idleSeconds };
 }
 
 export async function getIllustrationNeeds(): Promise<{ id: number; title: string; genre: string; status: string; reason: string; actionType: "illustrations-only" | "rewrite-and-illustrate" }[]> {
@@ -5107,6 +5226,22 @@ export async function generateContentForDraft(draftId: number): Promise<string> 
   activeGenerationCount++;
   const myEpoch = getStopEpoch();
   console.log(`[Generation Guard] Active generations: ${activeGenerationCount}, epoch: ${myEpoch}`);
+  const managedStandaloneProgress = !contentGenProgress.running;
+  if (managedStandaloneProgress) {
+    resetContentGenProgress(1);
+  }
+  updateContentGenProgress({
+    current: title,
+    currentId: draftId,
+    stage: "cover_analysis",
+    stageDetail: "Preparing book & analyzing cover",
+    chapterCurrent: 0,
+    chapterTotal: 0,
+    liveWordCount: existingContent ? countProseWords(existingContent) : 0,
+    imageCurrent: 0,
+    imageTotal: 0,
+    lastError: null,
+  });
   await db.update(draftEbooks).set({ status: "generating" }).where(eq(draftEbooks.id, draftId));
 
   try {
@@ -5121,9 +5256,16 @@ export async function generateContentForDraft(draftId: number): Promise<string> 
       console.log(`[Content Gen] ABORTED: "${title}" — stop signal received before outline generation`);
       await db.update(draftEbooks).set({ status: "draft" }).where(eq(draftEbooks.id, draftId));
       activeGenerationCount = Math.max(0, activeGenerationCount - 1);
+      if (managedStandaloneProgress) {
+        updateContentGenProgress({ running: false, stage: "idle", stageDetail: "Stopped by user", current: "", currentId: null });
+      }
       return "";
     }
 
+    updateContentGenProgress({
+      stage: "outline",
+      stageDetail: "Creating and scoring book outline",
+    });
     const existingOutline = hasMultiAuthorOutline && draft.outline && draft.outline.trim().length > 100 ? draft.outline : null;
     let outline = existingOutline || await generateEbookOutline(topic, genre, title, coverAnalysis, creativeDirection);
     if (!existingOutline) {
@@ -5338,8 +5480,46 @@ export async function generateContentForDraft(draftId: number): Promise<string> 
       if (!draftHasPublishableCover(draft)) {
         console.log(`[Visual Enhanced] "${title}" — deferring illustration images until cover exists (cover-first workflow)`);
       } else {
-        content = await generateIllustrations(content, genre, title, draftId, characterBible);
-        wordCount = content.split(/\s+/).length;
+        const pendingImgCount = (content.match(/\[ILLUSTRATION:\s*(?!\/|http)/gi) || []).length;
+        updateContentGenProgress({
+          stage: "illustrating",
+          stageDetail: `Generating illustrations (0/${pendingImgCount})`,
+          liveWordCount: countProseWords(content),
+          imageCurrent: 0,
+          imageTotal: pendingImgCount,
+        });
+        const prevIllusRunning = illustrationProgress.running;
+        const prevIllus = { ...illustrationProgress };
+        if (!prevIllusRunning) {
+          illustrationProgress = {
+            running: true,
+            bookId: draftId,
+            bookTitle: title,
+            totalBooks: Math.max(1, contentGenProgress.total || 1),
+            completedBooks: contentGenProgress.completed || 0,
+            currentImage: 0,
+            totalImages: pendingImgCount,
+            lastGeneratedFile: prevIllus.lastGeneratedFile || "",
+            lastActivityAt: new Date().toISOString(),
+            lastError: null,
+          };
+        }
+        try {
+          content = await generateIllustrations(content, genre, title, draftId, characterBible);
+        } finally {
+          if (!prevIllusRunning) {
+            illustrationProgress = {
+              ...prevIllus,
+              running: false,
+              bookId: null,
+              bookTitle: "",
+              currentImage: 0,
+              totalImages: 0,
+              lastActivityAt: new Date().toISOString(),
+            };
+          }
+        }
+        wordCount = countProseWords(content);
       }
     }
 
@@ -5366,6 +5546,11 @@ export async function generateContentForDraft(draftId: number): Promise<string> 
 
     let dialoguePass = true;
     if (structurallyComplete) {
+      updateContentGenProgress({
+        stage: "quality_check",
+        stageDetail: "Running dialogue & prose quality checks",
+        liveWordCount: countProseWords(content),
+      });
       console.log(`[Content Gen] "${title}" passed structural checks — running full dialogue quality review...`);
       const dialogueResult = await checkDialogueQuality(content, title, genre, outline);
       dialoguePass = dialogueResult.pass;
@@ -5410,6 +5595,11 @@ export async function generateContentForDraft(draftId: number): Promise<string> 
       contentChapterMatches.length >= 2
     ) {
       chapterRepairAttempted = true;
+      updateContentGenProgress({
+        stage: "repairing",
+        stageDetail: "Auto-repairing incomplete chapters",
+        liveWordCount: countProseWords(content),
+      });
       console.log(`[Content Gen] "${title}" has incomplete chapters — starting targeted automatic chapter repair`);
       await db.update(draftEbooks).set({ content, status: "draft" }).where(eq(draftEbooks.id, draftId));
       try {
@@ -5465,10 +5655,35 @@ export async function generateContentForDraft(draftId: number): Promise<string> 
 
     activeGenerationCount--;
     console.log(`[Generation Guard] Generation complete for "${title}". Active: ${activeGenerationCount}`);
+    if (managedStandaloneProgress) {
+      updateContentGenProgress({
+        completed: 1,
+        running: false,
+        stage: "idle",
+        stageDetail: "",
+        current: "",
+        currentId: null,
+        liveWordCount: countProseWords(content),
+      });
+    }
     return content;
-  } catch (error) {
+  } catch (error: any) {
     activeGenerationCount--;
     console.log(`[Generation Guard] Generation failed for draft ${draftId}. Active: ${activeGenerationCount}`);
+    updateContentGenProgress({
+      lastError: error?.message || `Generation failed for "${title}"`,
+      ...(managedStandaloneProgress
+        ? {
+            completed: 1,
+            running: false,
+            stage: "idle" as ContentGenStage,
+            stageDetail: "",
+            current: "",
+            currentId: null,
+            failed: [...contentGenProgress.failed, title],
+          }
+        : {}),
+    });
     await db.update(draftEbooks).set({ status: "failed" }).where(eq(draftEbooks.id, draftId));
     throw error;
   }
@@ -6262,6 +6477,8 @@ export async function autoRepairAndPromoteAfterPipeline(draftId: number): Promis
         currentImage: 0,
         totalImages: pending,
         lastGeneratedFile: prevIllus.lastGeneratedFile || "",
+        lastActivityAt: new Date().toISOString(),
+        lastError: null,
       };
       try {
         content = await generateIllustrations(
@@ -7535,7 +7752,7 @@ export async function generateMissingContent(): Promise<void> {
   console.log(`[Bulk Content]   2) ${multiAuthorComplete.length} REWRITES (pre-system stubs — not multi-author, need full rewrite)`);
   console.log(`[Bulk Content]   3) ${freshWrites.length} fresh writes (no content yet)`);
 
-  contentGenProgress = { total: eligible.length, completed: 0, current: "", currentId: null, nextTitle: "", nextId: null, running: true, failed: [] };
+  resetContentGenProgress(eligible.length);
 
   (async () => {
     for (let pi = 0; pi < prioritized.length; pi++) {
@@ -7721,7 +7938,7 @@ export async function generateContentForSelected(ids: number[]): Promise<void> {
 
   console.log(`[Selected Content] Starting generation for ${selected.length} selected ebooks`);
 
-  contentGenProgress = { total: selected.length, completed: 0, current: "", currentId: null, nextTitle: "", nextId: null, running: true, failed: [] };
+  resetContentGenProgress(selected.length);
 
   (async () => {
     let consecutiveTransportFailures = 0;
@@ -7799,7 +8016,7 @@ export async function rewriteIncompleteContent(): Promise<void> {
   }
 
   console.log(`[Bulk Rewrite] Found ${incomplete.length} incomplete ebooks to rewrite`);
-  contentGenProgress = { total: incomplete.length, completed: 0, current: "", currentId: null, nextTitle: "", nextId: null, running: true, failed: [] };
+  resetContentGenProgress(incomplete.length);
 
   (async () => {
     for (let ri = 0; ri < incomplete.length; ri++) {
@@ -8044,7 +8261,7 @@ export async function rewriteVisualEnhancedBooks(): Promise<void> {
     console.log(`  - [${w.action}] [${w.draft.status}] ${w.draft.genre}: "${w.draft.title}" (ID ${w.draft.id}) — ${w.reason}`);
   }
 
-  contentGenProgress = { total: needsWork.length, completed: 0, current: "", currentId: null, nextTitle: "", nextId: null, running: true, failed: [] };
+  resetContentGenProgress(needsWork.length);
 
   (async () => {
     for (let vi = 0; vi < needsWork.length; vi++) {
@@ -8228,8 +8445,8 @@ export async function fillEmptyChaptersWithIllustrations(targetList: { bookId: n
   const totalChapters = targetList.reduce((sum, t) => sum + t.chapters.length, 0);
   console.log(`[Fill Empty Chapters] Starting: ${targetList.length} books, ${totalChapters} chapters to fill with 2 illustrations each`);
 
-  contentGenProgress = { total: targetList.length, completed: 0, current: "", currentId: null, nextTitle: "", nextId: null, running: true, failed: [] };
-  illustrationProgress = { running: true, bookId: null, bookTitle: "", totalBooks: targetList.length, completedBooks: 0, currentImage: 0, totalImages: totalChapters * 2, lastGeneratedFile: "" };
+  resetContentGenProgress(targetList.length);
+  illustrationProgress = { running: true, bookId: null, bookTitle: "", totalBooks: targetList.length, completedBooks: 0, currentImage: 0, totalImages: totalChapters * 2, lastGeneratedFile: "", lastActivityAt: new Date().toISOString(), lastError: null };
 
   (async () => {
     for (let bi = 0; bi < targetList.length; bi++) {
@@ -8787,6 +9004,8 @@ export async function generateIllustrationsOnly(draftIds: number[]): Promise<voi
     currentImage: 0,
     totalImages: 0,
     lastGeneratedFile: "",
+    lastActivityAt: new Date().toISOString(),
+    lastError: null,
   };
 
   (async () => {
@@ -9030,7 +9249,7 @@ export async function rewriteSpecificDrafts(draftIds: number[]): Promise<void> {
 
   saveTargetedRewriteIds(workItems.map(w => w.draft.id));
 
-  contentGenProgress = { total: workItems.length, completed: 0, current: "", currentId: null, nextTitle: "", nextId: null, running: true, failed: [] };
+  resetContentGenProgress(workItems.length);
 
   (async () => {
     for (let ti = 0; ti < workItems.length; ti++) {
@@ -12276,6 +12495,16 @@ export async function generateIllustrations(content: string, genre: string, titl
 
   illustrationProgress.totalImages = matches.length;
   illustrationProgress.currentImage = 0;
+  illustrationProgress.lastActivityAt = new Date().toISOString();
+  illustrationProgress.lastError = null;
+  if (contentGenProgress.running) {
+    updateContentGenProgress({
+      stage: "illustrating",
+      stageDetail: `Generating illustration 0 of ${matches.length}`,
+      imageCurrent: 0,
+      imageTotal: matches.length,
+    });
+  }
 
   const illustrationDir = "uploads/illustrations";
   if (!fs.existsSync(illustrationDir)) {
@@ -12297,6 +12526,15 @@ export async function generateIllustrations(content: string, genre: string, titl
 
     try {
       illustrationProgress.currentImage = i + 1;
+      illustrationProgress.lastActivityAt = new Date().toISOString();
+      if (contentGenProgress.running) {
+        updateContentGenProgress({
+          stage: "illustrating",
+          stageDetail: `Generating illustration ${i + 1} of ${matches.length}`,
+          imageCurrent: i + 1,
+          imageTotal: matches.length,
+        });
+      }
       console.log(`[Illustrations] Generating ${i + 1}/${matches.length}: ${description.substring(0, 80)}...`);
 
       const isChart =
@@ -12375,6 +12613,15 @@ export async function generateIllustrations(content: string, genre: string, titl
       updatedContent = updatedContent.replace(fullMarker, `[ILLUSTRATION: ${imageUrl} | ${captionText}]`);
       generatedCount++;
       illustrationProgress.lastGeneratedFile = filename;
+      illustrationProgress.lastActivityAt = new Date().toISOString();
+      if (contentGenProgress.running) {
+        updateContentGenProgress({
+          stage: "illustrating",
+          stageDetail: `Generated illustration ${i + 1} of ${matches.length}`,
+          imageCurrent: i + 1,
+          imageTotal: matches.length,
+        });
+      }
       console.log(`[Illustrations] Generated illustration ${i + 1}/${matches.length}: ${filename}`);
 
       if (saveDraftId) {
