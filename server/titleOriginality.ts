@@ -20,6 +20,11 @@ export type TitleOriginalityResult = {
   error?: string;
 };
 
+export type RelatedTitleResearchResult = {
+  titles: string[];
+  successfulSearches: number;
+};
+
 export function normalizeTitleForOriginality(title: string): string {
   return (title || "")
     .toLowerCase()
@@ -109,6 +114,75 @@ async function searchGoogleBooks(title: string): Promise<ExternalTitleHit[]> {
     });
   }
   return hits;
+}
+
+/**
+ * Search public book catalogs for titles related to the upcoming idea before
+ * paying for title generation. The final per-title originality check remains
+ * necessary because search indexes are incomplete and the model can ignore
+ * supplied examples.
+ */
+export async function researchRelatedBookTitles(
+  queries: string[],
+  limitPerSource = 20,
+): Promise<RelatedTitleResearchResult> {
+  const cleanQueries = [...new Set(
+    queries.map((query) => query.trim()).filter((query) => query.length >= 3),
+  )].slice(0, 4);
+  if (cleanQueries.length === 0) {
+    throw new Error("At least one topic or seasonal search term is required for title presearch.");
+  }
+
+  const requests = cleanQueries.flatMap((query) => [
+    {
+      source: "Open Library",
+      url: `https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&limit=${limitPerSource}&fields=title`,
+    },
+    {
+      source: "Google Books",
+      url: `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=${limitPerSource}`,
+    },
+  ]);
+  const results = await Promise.allSettled(
+    requests.map(async ({ source, url }) => {
+      const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+      if (!response.ok) throw new Error(`${source} returned HTTP ${response.status}`);
+      const data = await response.json() as {
+        docs?: Array<{ title?: string }>;
+        items?: Array<{ volumeInfo?: { title?: string } }>;
+      };
+      return [
+        ...(data.docs || []).map((item) => item.title || ""),
+        ...(data.items || []).map((item) => item.volumeInfo?.title || ""),
+      ];
+    }),
+  );
+
+  const titles = new Set<string>();
+  let successfulSearches = 0;
+  const errors: string[] = [];
+  for (const result of results) {
+    if (result.status === "fulfilled") {
+      successfulSearches++;
+      for (const title of result.value) {
+        const cleaned = title.trim();
+        if (cleaned) titles.add(cleaned);
+      }
+    } else {
+      errors.push(result.reason?.message || String(result.reason));
+    }
+  }
+
+  if (successfulSearches === 0) {
+    throw new Error(
+      `Could not presearch public book catalogs, so title generation was not started. ${errors[0] || ""}`.trim(),
+    );
+  }
+  if (errors.length > 0) {
+    console.warn(`[TitleOriginality] Some presearches failed: ${errors.join("; ")}`);
+  }
+
+  return { titles: [...titles], successfulSearches };
 }
 
 /**

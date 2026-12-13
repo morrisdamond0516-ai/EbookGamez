@@ -11444,11 +11444,39 @@ export type ResearchTitlesOptions = {
 };
 
 export type ResearchTitlesResult = {
+  requestedCount: number;
   ideas: ResearchedTitleIdea[];
   createdDraftIds: number[];
   usedRequestIds: number[];
   skippedDuplicates: number;
+  skippedIdeas: Array<{ title: string; reason: string }>;
+  replacementError?: string;
 };
+
+function getSeasonalTitleSearchTerm(date: Date): string {
+  const month = date.getMonth();
+  if (month === 11) return "Christmas winter holiday books";
+  if (month === 0) return "New Year winter books";
+  if (month === 1) return "Valentine romance books";
+  if (month >= 2 && month <= 4) return "spring books";
+  if (month >= 5 && month <= 7) return "summer books";
+  if (month === 8) return "back to school books";
+  if (month === 9) return "Halloween books";
+  return "Thanksgiving autumn books";
+}
+
+function buildTitlePresearchQueries(
+  focusNotes: string,
+  approvedRequests: Array<{ requestText: string; suggestedTitle: string | null }>,
+  date: Date,
+): string[] {
+  const queries = [
+    ...focusNotes.split(/[,\n;]+/).map((part) => part.trim()),
+    ...approvedRequests.slice(0, 3).map((request) => request.suggestedTitle || request.requestText),
+  ].filter((query) => query.length >= 3);
+  if (queries.length === 0) queries.push(getSeasonalTitleSearchTerm(date));
+  return [...new Set(queries)].slice(0, 4);
+}
 
 async function getExistingTitleSet(): Promise<Set<string>> {
   const [draftRows, bookRows] = await Promise.all([
@@ -11470,6 +11498,62 @@ function isDuplicateTitle(candidate: string, existing: Set<string>): boolean {
     if (areTitlesSimilar(candidate, existingTitle).similar) return true;
   }
   return false;
+}
+
+function parseResearchedTitleIdeas(raw: string): ResearchedTitleIdea[] {
+  const parsed = JSON.parse(raw || "{}");
+  return (parsed.ideas || []).map((idea: ResearchedTitleIdea) => ({
+    title: extractCleanTitle(idea.title || ""),
+    genre: idea.genre || "Fiction",
+    topic: idea.topic || idea.description || idea.title,
+    description: idea.description || idea.topic || "",
+    source: idea.source === "customer_request" ? "customer_request" : "trending",
+    requestId: idea.requestId ?? undefined,
+    rationale: idea.rationale || "",
+    writingBrief: idea.writingBrief
+      ? {
+          targetAudience: idea.writingBrief.targetAudience || idea.rationale || "General readers",
+          marketRationale: idea.writingBrief.marketRationale || idea.rationale || "",
+          toneAndVoice: idea.writingBrief.toneAndVoice || "",
+          dialogueGuidance: idea.writingBrief.dialogueGuidance || "",
+          characterVoices: Array.isArray(idea.writingBrief.characterVoices) ? idea.writingBrief.characterVoices : [],
+          narrativeBeats: Array.isArray(idea.writingBrief.narrativeBeats) ? idea.writingBrief.narrativeBeats : [],
+          themes: Array.isArray(idea.writingBrief.themes) ? idea.writingBrief.themes : [],
+        }
+      : {
+          targetAudience: idea.rationale || "Today's ebook readers",
+          marketRationale: idea.rationale || "",
+          toneAndVoice: `Compelling ${idea.genre || "fiction"} voice suited for digital readers`,
+          dialogueGuidance: "Natural, distinct character voices; dialogue reveals personality and advances plot",
+          characterVoices: [],
+          narrativeBeats: [idea.topic || idea.description].filter(Boolean),
+          themes: [],
+        },
+  }));
+}
+
+async function generateReplacementTitleIdeas(
+  count: number,
+  excludedTitles: string[],
+  focusNotes: string,
+): Promise<ResearchedTitleIdea[]> {
+  const response = await getContentClient().chat.completions.create({
+    model: "gpt-4o-mini",
+    messages: [
+      {
+        role: "system",
+        content: `Generate exactly ${count} replacement ebook ideas as valid JSON using the same ideas schema: {"ideas":[{"title":"...","genre":"...","topic":"...","description":"...","source":"trending","requestId":null,"rationale":"...","writingBrief":{"targetAudience":"...","marketRationale":"...","toneAndVoice":"...","dialogueGuidance":"...","characterVoices":[],"narrativeBeats":[],"themes":[]}}]}. Do not use any title that appears in the excluded list or a close variant. Use genres from: ${getAvailableGenres().join(", ")}. Make each title distinct and suitable for a real ebook.`,
+      },
+      {
+        role: "user",
+        content: `Create ${count} replacements${focusNotes ? ` for this focus: ${focusNotes}` : ""}.\nEXCLUDED TITLES:\n${excludedTitles.slice(0, 180).join("\n")}`,
+      },
+    ],
+    temperature: 0.85,
+    max_tokens: 4000,
+    response_format: { type: "json_object" },
+  });
+  return parseResearchedTitleIdeas(response.choices[0]?.message?.content?.trim() || "{}");
 }
 
 export async function listBookRequests(status?: string) {
@@ -11527,8 +11611,18 @@ export async function researchAndCreateTitlePlacers(options: ResearchTitlesOptio
         .orderBy(desc(bookRequests.createdAt))
     : [];
 
+  // Search free public catalogs before making the paid AI title-generation call.
+  // The later per-title check still guards against titles absent from these results.
+  const { researchRelatedBookTitles } = await import("./titleOriginality");
+  const presearchQueries = buildTitlePresearchQueries(focusNotes, approvedRequests, new Date());
+  const presearch = await researchRelatedBookTitles(presearchQueries);
+  console.log(
+    `[Research Titles] Presearched public catalogs for ${presearchQueries.length} topic(s); found ${presearch.titles.length} related book titles before AI generation.`,
+  );
+
   const existingTitles = await getExistingTitleSet();
-  const existingSample = [...existingTitles].slice(0, 120);
+  const existingSample = [...existingTitles].slice(0, 80);
+  const relatedTitleSample = presearch.titles.slice(0, 80);
 
   const genres = getAvailableGenres();
   const requestSlots = Math.min(approvedRequests.length, count);
@@ -11552,7 +11646,7 @@ export async function researchAndCreateTitlePlacers(options: ResearchTitlesOptio
         role: "system",
         content: `You are an expert ebook market researcher and acquisitions editor for EbookGamez (fiction, nonfiction, kids, YA). Today is ${today}.
 
-Research what readers are buying and searching for RIGHT NOW: Amazon/KU trends, BookTok, seasonal hooks, evergreen niches with fresh angles, and underserved gaps.
+Use the supplied public-catalog presearch as real evidence of titles already in circulation. Do not claim live sales or social-media trend data unless it is present in the prompt. Develop timely, reader-focused ideas from the date, editor focus, and available request context.
 
 Return ONLY valid JSON:
 {
@@ -11583,6 +11677,7 @@ Rules:
 - Genres must be from: ${genres.join(", ")}
 - Titles must be original — do NOT duplicate or closely resemble existing catalog titles.
 - Titles must NOT match any book already published on the internet, Amazon, Google Books, libraries, or anywhere in the world. Invent fresh names. If a title sounds familiar, pick a different one.
+- Before proposing a title, compare it against the PUBLIC CATALOG PRESEARCH list below and avoid exact titles, close variants, and distinctive shared phrases.
 - No trademarked IP (Marvel, Harry Potter, Forgotten Realms, etc.).
 - Mix fiction, nonfiction, and children's when trending slots allow.
 - Cover-first pipeline: ideas need strong visual cover potential and clear genre signals.
@@ -11592,7 +11687,8 @@ Rules:
         role: "user",
         content: `Generate ${count} new ebook placers for Cover Review.${requestBlock}
 ${focusNotes ? `\nEditor focus: ${focusNotes}` : ""}
-${existingSample.length ? `\nAVOID titles similar to these existing books:\n${existingSample.slice(0, 80).join("\n")}` : ""}`,
+${relatedTitleSample.length ? `\nPUBLIC CATALOG PRESEARCH — retrieved before this AI generation request. Avoid these existing titles and close variants:\n${relatedTitleSample.join("\n")}` : ""}
+${existingSample.length ? `\nAVOID titles similar to these existing EbookGamez titles:\n${existingSample.join("\n")}` : ""}`,
       },
     ],
     temperature: 0.85,
@@ -11603,35 +11699,7 @@ ${existingSample.length ? `\nAVOID titles similar to these existing books:\n${ex
   let parsedIdeas: ResearchedTitleIdea[] = [];
   try {
     const raw = response.choices[0]?.message?.content?.trim() || "{}";
-    const parsed = JSON.parse(raw);
-    parsedIdeas = (parsed.ideas || []).map((idea: ResearchedTitleIdea) => ({
-      title: extractCleanTitle(idea.title || ""),
-      genre: idea.genre || "Fiction",
-      topic: idea.topic || idea.description || idea.title,
-      description: idea.description || idea.topic || "",
-      source: idea.source === "customer_request" ? "customer_request" : "trending",
-      requestId: idea.requestId ?? undefined,
-      rationale: idea.rationale || "",
-      writingBrief: idea.writingBrief
-        ? {
-            targetAudience: idea.writingBrief.targetAudience || idea.rationale || "General readers",
-            marketRationale: idea.writingBrief.marketRationale || idea.rationale || "",
-            toneAndVoice: idea.writingBrief.toneAndVoice || "",
-            dialogueGuidance: idea.writingBrief.dialogueGuidance || "",
-            characterVoices: Array.isArray(idea.writingBrief.characterVoices) ? idea.writingBrief.characterVoices : [],
-            narrativeBeats: Array.isArray(idea.writingBrief.narrativeBeats) ? idea.writingBrief.narrativeBeats : [],
-            themes: Array.isArray(idea.writingBrief.themes) ? idea.writingBrief.themes : [],
-          }
-        : {
-            targetAudience: idea.rationale || "Today's ebook readers",
-            marketRationale: idea.rationale || "",
-            toneAndVoice: `Compelling ${idea.genre || "fiction"} voice suited for digital readers`,
-            dialogueGuidance: "Natural, distinct character voices; dialogue reveals personality and advances plot",
-            characterVoices: [],
-            narrativeBeats: [idea.topic || idea.description].filter(Boolean),
-            themes: [],
-          },
-    }));
+    parsedIdeas = parseResearchedTitleIdeas(raw);
   } catch (err) {
     console.error("[Research Titles] Failed to parse AI response:", err);
     throw new Error("AI could not generate title ideas. Please try again.");
@@ -11639,68 +11707,96 @@ ${existingSample.length ? `\nAVOID titles similar to these existing books:\n${ex
 
   const createdDraftIds: number[] = [];
   const usedRequestIds: number[] = [];
+  const createdIdeas: ResearchedTitleIdea[] = [];
+  const skippedIdeas: Array<{ title: string; reason: string }> = [];
   let skippedDuplicates = 0;
   const seenThisBatch = new Set<string>();
 
   const { blockIfTitleNotOriginal } = await import("./titleCollisionRepair");
 
-  for (const idea of parsedIdeas) {
-    if (!idea.title || idea.title.length < 3) continue;
-    const key = idea.title.trim().toLowerCase();
-    if (seenThisBatch.has(key)) continue;
-    if (isDuplicateTitle(idea.title, existingTitles)) {
-      skippedDuplicates++;
-      continue;
-    }
+  const placeIdeas = async (ideas: ResearchedTitleIdea[]) => {
+    for (const idea of ideas) {
+      if (!idea.title || idea.title.length < 3) continue;
+      const key = idea.title.trim().toLowerCase();
+      if (seenThisBatch.has(key)) continue;
+      if (isDuplicateTitle(idea.title, existingTitles)) {
+        skippedDuplicates++;
+        skippedIdeas.push({ title: idea.title, reason: "Matches an existing EbookGamez title." });
+        continue;
+      }
 
-    const externalBlock = await blockIfTitleNotOriginal(idea.title, idea.genre);
-    if (externalBlock) {
-      console.warn(
-        `[Research Titles] Skipping "${idea.title}" — external title collision: ${externalBlock}`,
-      );
-      skippedDuplicates++;
-      continue;
-    }
+      const externalBlock = await blockIfTitleNotOriginal(idea.title, idea.genre);
+      if (externalBlock) {
+        console.warn(
+          `[Research Titles] Skipping "${idea.title}" — external title collision: ${externalBlock}`,
+        );
+        skippedDuplicates++;
+        skippedIdeas.push({ title: idea.title, reason: externalBlock });
+        continue;
+      }
 
-    seenThisBatch.add(key);
-    existingTitles.add(key);
+      seenThisBatch.add(key);
+      existingTitles.add(key);
 
-    const topic = idea.topic.includes(idea.title) ? idea.topic : `${idea.title}: ${idea.topic}`;
-    const brief = idea.writingBrief!;
-    const storedDescription = formatDescriptionWithWritingBrief(brief, idea.description || idea.topic);
+      const topic = idea.topic.includes(idea.title) ? idea.topic : `${idea.title}: ${idea.topic}`;
+      const brief = idea.writingBrief!;
+      const storedDescription = formatDescriptionWithWritingBrief(brief, idea.description || idea.topic);
 
-    const [draft] = await db
-      .insert(draftEbooks)
-      .values({
-        title: idea.title,
-        genre: idea.genre,
-        topic,
-        description: storedDescription,
-        suggestedPrice: "12.99",
-        status: "draft",
-      })
-      .returning();
-
-    createdDraftIds.push(draft.id);
-    console.log(
-      `[Research Titles] Placer #${draft.id}: "${idea.title}" (${idea.genre}) — ${idea.source}${idea.requestId ? ` from request #${idea.requestId}` : ""} [writing brief stored for story pipeline]`,
-    );
-
-    if (idea.source === "customer_request" && idea.requestId) {
-      const [fulfilled] = await db
-        .update(bookRequests)
-        .set({ status: "fulfilled", draftId: draft.id, fulfilledAt: new Date() })
-        .where(and(eq(bookRequests.id, idea.requestId), eq(bookRequests.status, "approved")))
+      const [draft] = await db
+        .insert(draftEbooks)
+        .values({
+          title: idea.title,
+          genre: idea.genre,
+          topic,
+          description: storedDescription,
+          suggestedPrice: "12.99",
+          status: "draft",
+        })
         .returning();
-      if (fulfilled) usedRequestIds.push(idea.requestId);
+
+      createdDraftIds.push(draft.id);
+      createdIdeas.push(idea);
+      console.log(
+        `[Research Titles] Placer #${draft.id}: "${idea.title}" (${idea.genre}) — ${idea.source}${idea.requestId ? ` from request #${idea.requestId}` : ""} [writing brief stored for story pipeline]`,
+      );
+
+      if (idea.source === "customer_request" && idea.requestId) {
+        const [fulfilled] = await db
+          .update(bookRequests)
+          .set({ status: "fulfilled", draftId: draft.id, fulfilledAt: new Date() })
+          .where(and(eq(bookRequests.id, idea.requestId), eq(bookRequests.status, "approved")))
+          .returning();
+        if (fulfilled) usedRequestIds.push(idea.requestId);
+      }
+    }
+  };
+
+  await placeIdeas(parsedIdeas);
+  let replacementError: string | undefined;
+  if (createdDraftIds.length < count) {
+    try {
+      const missingCount = count - createdDraftIds.length;
+      console.log(`[Research Titles] Generating ${missingCount} replacement idea(s) after final originality checks.`);
+      const replacements = await generateReplacementTitleIdeas(
+        missingCount,
+        [...existingTitles, ...presearch.titles, ...skippedIdeas.map((idea) => idea.title)],
+        focusNotes,
+      );
+      await placeIdeas(replacements);
+    } catch (error: any) {
+      replacementError = error?.message || String(error);
+      console.error(`[Research Titles] Replacement generation failed: ${replacementError}`);
     }
   }
 
   return {
-    ideas: parsedIdeas,
+    requestedCount: count,
+    ideas: createdIdeas,
     createdDraftIds,
     usedRequestIds,
     skippedDuplicates,
+    skippedIdeas,
+    replacementError,
   };
 }
 

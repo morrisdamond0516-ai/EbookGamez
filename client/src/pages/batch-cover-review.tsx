@@ -80,6 +80,7 @@ interface BookRequestRow {
 }
 
 interface ResearchTitlesResult {
+  requestedCount: number;
   ideas: Array<{
     title: string;
     genre: string;
@@ -90,6 +91,8 @@ interface ResearchTitlesResult {
   createdDraftIds: number[];
   usedRequestIds: number[];
   skippedDuplicates: number;
+  skippedIdeas: Array<{ title: string; reason: string }>;
+  replacementError?: string;
   message: string;
 }
 
@@ -1158,8 +1161,8 @@ export default function BatchCoverReview() {
       queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts"] });
       refetchBookRequests();
       toast({
-        title: "New title placers ready",
-        description: `Created ${data.createdDraftIds.length} drafts — scroll to the bottom of Cover Review, section "Awaiting AI Style & Cover".`,
+        title: data.createdDraftIds.length === data.requestedCount ? "New title placers ready" : "Some title placers were not created",
+        description: `Created ${data.createdDraftIds.length} of ${data.requestedCount} requested — scroll to the bottom of Cover Review, section "Awaiting AI Style & Cover".`,
       });
       setTimeout(() => {
         document.getElementById("section-title-placers")?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -5034,7 +5037,7 @@ export default function BatchCoverReview() {
               AI Research &amp; Create Titles
             </DialogTitle>
             <DialogDescription className="text-gray-400">
-              Researches today's audience, blends approved customer requests, and creates placers with a writing brief that guides outline, dialogue, and the Story Architect when you run content later.
+              Checks public book catalogs for related titles before AI generation, then validates each result before saving. Blends approved requests and stores a writing brief for later book creation.
             </DialogDescription>
           </DialogHeader>
 
@@ -5149,7 +5152,7 @@ export default function BatchCoverReview() {
               <div className="rounded-lg border border-violet-500/30 bg-violet-500/10 p-3 space-y-2">
                 <p className="text-sm font-medium text-violet-200 flex items-center gap-2">
                   <TrendingUp className="h-4 w-4" />
-                  Latest batch ({lastResearchResult.createdDraftIds.length} created)
+                  Latest batch ({lastResearchResult.createdDraftIds.length} of {lastResearchResult.requestedCount} requested)
                 </p>
                 <ul className="space-y-1 max-h-40 overflow-y-auto text-xs">
                   {lastResearchResult.ideas.slice(0, 12).map((idea, i) => (
@@ -5163,6 +5166,26 @@ export default function BatchCoverReview() {
                   ))}
                 </ul>
               </div>
+            )}
+            {lastResearchResult && lastResearchResult.skippedIdeas.length > 0 && (
+              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 space-y-2">
+                <p className="text-sm font-medium text-amber-200">
+                  {lastResearchResult.skippedIdeas.length} title{lastResearchResult.skippedIdeas.length === 1 ? "" : "s"} excluded
+                </p>
+                <ul className="space-y-1 max-h-32 overflow-y-auto text-xs">
+                  {lastResearchResult.skippedIdeas.map((idea, i) => (
+                    <li key={`${idea.title}-${i}`} className="text-amber-100">
+                      <span className="font-medium">{idea.title}</span>
+                      <span className="text-amber-200/80"> — {idea.reason}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {lastResearchResult?.replacementError && (
+              <p className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200">
+                Some titles were excluded, and the replacement request failed. {lastResearchResult.replacementError}
+              </p>
             )}
           </div>
 
