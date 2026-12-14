@@ -253,4 +253,38 @@ describe("readerPageSplit underfilled pages", () => {
       expect(pageVisualLines(page, false)).toBeLessThanOrEqual(MAX_VISUAL_LINES + 0.05);
     }
   });
+
+  it("accounts for real rendered heights of worksheet fill-in lines, ruled lines, and ASCII puzzles so activity books never bleed", () => {
+    const worksheetChapter = [
+      "## Worksheet 3: The Cost Ledger (the part your habit does not want you to do)",
+      "#### A) Sleep Cost",
+      "- Does it delay bedtime? Yes / No",
+      "If yes: average delay: ________ minutes",
+      "- Next-day fatigue (1-10): ________",
+      "**“What feeling is this habit trying to solve right now?”** ______________",
+      "____________________________",
+      "____________________________",
+      "Date: ______________________",
+      "Mood: ______________________",
+      "#### B) Money Cost",
+      "- Weekly estimate: $________",
+      "- Monthly estimate: $________",
+      "+---+---+---+---+---+",
+      "| A | B | C | D | E |",
+      "+---+---+---+---+---+",
+      "| F | G | H | I | J |",
+      "+---+---+---+---+---+",
+    ].join("\n");
+
+    const pages = splitIntoPages(worksheetChapter, 0, {
+      smallIllustrations: true,
+      maxLines: 27,
+      mergeUnderfilled: true,
+    });
+    // 18 tall worksheet/puzzle lines (~37+ visual lines of real CSS height) must split across 2 pages, never cram onto 1 overflowing page.
+    expect(pages.length).toBeGreaterThanOrEqual(2);
+    for (const page of pages) {
+      expect(pageVisualLines(page, true)).toBeLessThanOrEqual(27 + 0.05);
+    }
+  });
 });

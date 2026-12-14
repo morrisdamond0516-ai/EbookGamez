@@ -111,11 +111,19 @@ export const CONTENT_PX_BODY = 460;
 export const CONTENT_PX_INDENTED = 440;
 export const CONTENT_PX_TEXTINDENT = 20;
 export const CHARS_PER_LINE_TABLE = 60;
-export const HEADER_PX_PER_LINE = 16 * 1.25;
+export const HEADER_PX_PER_LINE = 16 * 1.5;
 export const HEADER_MARGIN_PX = 12 + 8;
 export const HEADER_CHARS_PER_LINE = 42;
 export const HEADER_LINE_COST = HEADER_PX_PER_LINE / PX_PER_LINE;
 export const HEADER_MARGIN_COST = HEADER_MARGIN_PX / PX_PER_LINE;
+/** Worksheet section header: 14px top + 10px bottom + 6px pad + 2px border = 32px chrome, 15px * 1.5 = 22.5px/line. */
+export const WORKSHEET_HEADER_CHROME_PX = 32;
+export const WORKSHEET_HEADER_LINE_PX = 22.5;
+/** RuledLine: minHeight 26 + borderBottom 1.5 + marginTop 2 = 29.5px. */
+export const WORKSHEET_RULED_LINE_PX = 29.5;
+/** ASCII puzzle <pre>: margin 10 + padding 12 + border 2 = 24px chrome, 9px * 1.15 ≈ 10.5px/row. */
+export const PUZZLE_PRE_CHROME_PX = 24;
+export const PUZZLE_PRE_LINE_PX = 10.5;
 /** Fiction full-bleed figure budget (~one page). */
 export const ILLUST_LINES_STANDARD = 22;
 /**
@@ -168,12 +176,35 @@ export function estimateVisualLines(line: string, smallIllustrations = false): n
   if (trimmed === "") return BLANK_DIV_HEIGHT_PX / PX_PER_LINE;
 
   if (isAsciiPuzzleLine(trimmed) || trimmed.startsWith("\x01PUZZLE\x01")) {
-    return Math.max(1, Math.ceil(trimmed.replace("\x01PUZZLE\x01", "").length / 58));
+    const rawPuzzle = trimmed.replace(/^\x01PUZZLE\x01/, "");
+    const rows = Math.max(1, Math.ceil(rawPuzzle.length / 58));
+    return (PUZZLE_PRE_CHROME_PX + rows * PUZZLE_PRE_LINE_PX) / PX_PER_LINE;
   }
   if (shouldRenderAsWorksheetLine(trimmed)) {
-    if (isRuledWritingLine(trimmed)) return 1.65;
-    if (parseLabeledWritingLine(trimmed)) return 1.55;
-    return 1.45;
+    const isBulletFill = trimmed.startsWith("- ") || trimmed.startsWith("\u2022 ");
+    const stripped = trimmed.replace(/^[-•]\s+/, "");
+    if (isRuledWritingLine(stripped)) {
+      // margin: 6px 0 4px (10px) + RuledLine (29.5px) = 39.5px → ~1.92 lines (2.0 safe)
+      return (10 + WORKSHEET_RULED_LINE_PX) / PX_PER_LINE + 0.08;
+    }
+    const labeled = parseLabeledWritingLine(stripped);
+    if (labeled) {
+      // margin: 7px 0 5px (12px) + RuledLine (29.5px) = 41.5px → ~2.01 lines (+ extra if label wraps)
+      const labelRows = Math.max(1, Math.ceil(labeled.label.length / 26));
+      const extraLabelPx = (labelRows - 1) * 16;
+      return (12 + WORKSHEET_RULED_LINE_PX + extraLabelPx) / PX_PER_LINE + 0.08;
+    }
+    // Inline fill-in prompt with flexWrap: "wrap", gap: 6, margin: "7px 0 5px", minWidth: 80 for RuledLine
+    const availPx = isBulletFill ? CONTENT_PX_INDENTED : CONTENT_PX_BODY;
+    const plainText = stripped.replace(/_{3,}/g, "").replace(/\*+/g, "").trim();
+    const textPx = plainText.length * PX_PER_CHAR_REGULAR;
+    const ruleCount = (stripped.match(/_{3,}/g) || []).length || 1;
+    if (textPx + ruleCount * 86 <= availPx) {
+      return (12 + WORKSHEET_RULED_LINE_PX) / PX_PER_LINE + 0.08;
+    }
+    const textRows = Math.max(1, Math.ceil(textPx / availPx));
+    const wrappedPx = 12 + textRows * 19 + 6 + WORKSHEET_RULED_LINE_PX;
+    return wrappedPx / PX_PER_LINE + 0.08;
   }
 
   const illustrationMatch =
@@ -208,6 +239,10 @@ export function estimateVisualLines(line: string, smallIllustrations = false): n
     // Schoolbook instructional chrome (Objectives / Example / Practice) is a padded callout ~3.2 lines.
     if (isInstructionalSectionHeader(trimmed) || isInstructionalSectionHeader(title)) {
       return 3.2;
+    }
+    if (isWorksheetSectionHeader(title)) {
+      const wsLines = Math.max(1, Math.ceil(title.length / 40));
+      return (WORKSHEET_HEADER_CHROME_PX + wsLines * WORKSHEET_HEADER_LINE_PX) / PX_PER_LINE;
     }
     const headerWrappedLines = Math.ceil(title.length / HEADER_CHARS_PER_LINE) || 1;
     return headerWrappedLines * HEADER_LINE_COST + HEADER_MARGIN_COST;

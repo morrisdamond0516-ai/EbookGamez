@@ -28,21 +28,23 @@ const INSTRUCTIONAL_SECTION_COLORS: Record<
   other: { bar: "#92400e", bg: "#fffbeb", label: "Lesson" },
 };
 
-/** Each handwriting rule ≈ 1.6 visual lines (room to write). */
+/** Each handwriting rule ≈ 2.0+ visual lines (matches 29.5px RuledLine + 10-12px vertical margin). */
 export function estimateWorksheetVisualLines(line: string): number {
-  if (isRuledWritingLine(line.trim())) return 1.65;
-  const labeled = parseLabeledWritingLine(line);
-  if (labeled) return 1.55;
-  return 1.45;
+  const stripped = line.trim().replace(/^[-•]\s+/, "");
+  if (isRuledWritingLine(stripped)) return 2.0;
+  const labeled = parseLabeledWritingLine(stripped);
+  if (labeled) return 2.1;
+  const plainText = stripped.replace(/_{3,}/g, "").replace(/\*+/g, "").trim();
+  return plainText.length * 6.6 + 86 > 440 ? 3.3 : 2.1;
 }
 
-/** Monospace estimate: ~58 chars fit in 460px at 9px. */
+/** Monospace estimate: <pre> chrome (24px) + ~10.5px per 58-char row. */
 export function estimateAsciiPuzzleVisualLines(line: string): number {
   const t = line.startsWith(PUZZLE_LINE_PREFIX)
     ? line.slice(PUZZLE_LINE_PREFIX.length)
     : line.trim();
-  const charsPerLine = 58;
-  return Math.max(1, Math.ceil(t.length / charsPerLine)) * 0.85 + 0.3;
+  const rows = Math.max(1, Math.ceil(t.length / 58));
+  return (24 + rows * 10.5) / 20.625;
 }
 
 function RuledLine({ width = "100%" }: { width?: string | number }) {
