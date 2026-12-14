@@ -867,12 +867,19 @@ export function getGenreLayoutBlueprint(
     lower.includes("early reader") ||
     (holiday && (lower.includes("holiday") || lower.includes("story") || lower.includes("kids")))
   ) {
+    const isChildrenFiction = lower.includes("children");
     return {
       mode: "storybook",
-      smallIllustrations: true,
+      smallIllustrations: !isChildrenFiction,
       inlineIllustLines: 15,
       maxLines: 27,
-      promptBlock: `PAGE MEASUREMENT & VISUAL PLACEMENT (Illustrated Storybook — 500×680px, 27-line page):
+      promptBlock: isChildrenFiction
+        ? `PAGE MEASUREMENT & VISUAL PLACEMENT (Children's Fiction — full-page art plates):
+- FULL-PAGE ILLUSTRATIONS: Each [ILLUSTRATION: ...] marker is rendered on its own full page at the same size as a chapter-end art plate. Never pair an illustration with story text on the same page.
+- COMPLETE STORY BEATS: Place markers after a complete scene or emotional beat. Keep the prose between art plates complete and readable; do not write short fragments just to create inline spreads.
+- READ-ALOUD DIALOGUE PROTECTION: Never place an [ILLUSTRATION: ...] marker in the middle of a back-and-forth dialogue exchange — finish the exchange first, then place the art plate.
+- NO LONELY STUBS: Each scene section before an illustration must feel complete and rhythmic when read aloud.`
+        : `PAGE MEASUREMENT & VISUAL PLACEMENT (Illustrated Storybook — 500×680px, 27-line page):
 - BALANCED ILLUSTRATED SPREADS: Write in clean story beats of ~8–12 lines (about 80–140 words) followed by a matching [ILLUSTRATION: ...] marker on its own line (~15 lines tall), so text and artwork sit together gracefully on the page without awkward blank gaps or cramped runoff.
 - READ-ALOUD DIALOGUE PROTECTION: Never place an [ILLUSTRATION: ...] marker in the middle of a back-and-forth dialogue exchange — finish the exchange first, then place the art beat.
 - NO LONELY STUBS: Every scene section before an illustration must feel complete and rhythmic when read aloud.`,

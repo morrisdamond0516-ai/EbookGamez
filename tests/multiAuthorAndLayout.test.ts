@@ -118,8 +118,14 @@ test("genre layout presets match publishing formulas (inline vs full-page art)",
 
   const storybook = getReaderLayoutPreset("Children's Fiction");
   assert.equal(storybook.mode, "storybook");
-  assert.equal(storybook.smallIllustrations, true);
+  assert.equal(storybook.smallIllustrations, false);
   assert.equal(storybook.inlineIllustLines, 15);
+
+  const christmasStorybook = getReaderLayoutPreset("Children's Fiction", "The Night Santa Lost His Glasses");
+  assert.equal(christmasStorybook.smallIllustrations, false);
+
+  const pictureBook = getReaderLayoutPreset("Picture Books");
+  assert.equal(pictureBook.smallIllustrations, true);
 
   const cookbook = getReaderLayoutPreset("Cookbooks");
   assert.equal(cookbook.mode, "editorial");

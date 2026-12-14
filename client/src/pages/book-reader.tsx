@@ -387,7 +387,7 @@ function renderContentLine(
     const src = pipeIdx >= 0 ? fullSrc.substring(0, pipeIdx).trim() : fullSrc;
     const inlineCaption = pipeIdx >= 0 ? fullSrc.substring(pipeIdx + 3).trim() : null;
     const isUrl = src.startsWith("http") || src.startsWith("/");
-    // Genre-tuned inline figure height (storybooks ~293px, editorial/cookbooks/comics ~314px, schoolbooks ~417px).
+    // Genre-tuned inline figure height (picture/holiday storybooks ~293px, editorial ~314px, schoolbooks ~417px).
     const inlineMaxHeight = smallIllustrations ? inlineMaxHeightPx : 420;
     if (isUrl) {
       return (
@@ -659,7 +659,8 @@ export default function BookReader() {
     const match = draft.topic.match(/by\s+(.+?)\.\s/);
     return match ? match[1] : "";
   }, [isClassicBook, draft?.topic]);
-  const publisherLabel = isClassicBook && classicAuthor ? classicAuthor : "EbookGamez.com";
+  const publisherLabel = "EbookGamez.com";
+  const authorLabel = isClassicBook && classicAuthor ? classicAuthor : publisherLabel;
   const chapters = useMemo(() => {
     if (!draft?.content) return [];
     const content = isActivityOrWorkbookGenre(draft.genre)
@@ -765,7 +766,7 @@ export default function BookReader() {
         });
       }
 
-      // Genre-matched layout preset: workbooks, schoolbooks, storybooks, cookbooks, DIY, and comics use inline paired art; novels use dedicated full-page art plates.
+      // Genre-matched layout preset: Children's Fiction and prose novels use full-page art; instructional and editorial genres keep paired inline art.
       const isWorkbookGenre = isActivityOrWorkbookGenre(draft.genre);
       const isSchoolbookGenre = usesSchoolbookPageLayout(draft.genre);
       const layoutPreset = getReaderLayoutPreset(draft.genre || "", draft.title);
@@ -1241,8 +1242,13 @@ export default function BookReader() {
                             color: genreColors.accent,
                             opacity: 0.7,
                           }}>
-                            {publisherLabel}
+                            {authorLabel}
                           </p>
+                          {isClassicBook && classicAuthor && (
+                            <p style={{ fontFamily: "'Cinzel', serif", fontSize: 9, letterSpacing: 2, color: genreColors.accent, opacity: 0.65, marginTop: 8 }}>
+                              {publisherLabel}
+                            </p>
+                          )}
                         </div>
                       </>
                     )}
@@ -1311,8 +1317,13 @@ export default function BookReader() {
                       color: PAGE_ACCENT,
                       marginTop: 16,
                     }} data-testid="text-book-author">
-                      {publisherLabel}
+                      {authorLabel}
                     </p>
+                    {isClassicBook && classicAuthor && (
+                      <p style={{ fontFamily: "'Cinzel', serif", fontSize: 9, letterSpacing: 2, color: PAGE_ACCENT, opacity: 0.65, marginTop: 8 }}>
+                        {publisherLabel}
+                      </p>
+                    )}
                     <div style={{ marginTop: 40, display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
                       <span style={{ fontSize: 11, fontStyle: "italic", fontFamily: "'Libre Baskerville', serif", color: PAGE_ACCENT }}>
                         A {page.content.genre} Book

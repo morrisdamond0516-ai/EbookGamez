@@ -54,7 +54,7 @@ export interface ReaderLayoutPreset {
 /**
  * Resolve publishing-grade page measurements & illustration sizing for a book's genre/title.
  * - Novels/Thrillers/Romance/Fantasy/Sci-Fi: dedicated full-page art plates (28 lines).
- * - Children's & Holiday Storybooks: balanced inline spreads (15-line art + 8-12 lines text).
+ * - Children's Fiction: dedicated full-page art plates; picture/holiday storybooks: inline spreads.
  * - Cookbooks / DIY / Fitness / Travel / Comics: inline editorial art (16-line art + steps/dialogue).
  * - Textbooks / Workbooks / Activity / Journals: large inline diagrams (20-21 lines, 27-line pack).
  */
@@ -390,7 +390,8 @@ export function mergeUnderfilledPages(
     // Prefer merging forward (keep reading order denser).
     if (i + 1 < out.length) {
       const combined = [...page, ...out[i + 1]];
-      if (pageVisualLines(combined, smallIllustrations) <= maxLines + 0.5) {
+      const nextIsFullPageArt = !smallIllustrations && nextPageIsNovelArtOnly(out[i + 1]);
+      if (!nextIsFullPageArt && pageVisualLines(combined, smallIllustrations) <= maxLines + 0.5) {
         out[i] = combined;
         out.splice(i + 1, 1);
         continue;
@@ -399,6 +400,7 @@ export function mergeUnderfilledPages(
     // Else merge backward — but never leave a section leader stranded at the bottom.
     if (i > 0) {
       const combined = [...out[i - 1], ...page];
+      const previousIsFullPageArt = !smallIllustrations && nextPageIsNovelArtOnly(out[i - 1]);
       const wouldOrphanLeader =
         pageEndsWithOrphanLeader(out[i - 1]) ||
         (pageEndsWithOrphanLeader(combined) &&
@@ -411,6 +413,7 @@ export function mergeUnderfilledPages(
         .filter(Boolean)
         .every((t) => paginationLeaderNeedsFollower(t));
       if (
+        !previousIsFullPageArt &&
         !thinIsLeaderOnly &&
         !wouldOrphanLeader &&
         pageVisualLines(combined, smallIllustrations) <= maxLines + 0.5
@@ -425,6 +428,7 @@ export function mergeUnderfilledPages(
     if (i + 1 < out.length) {
       const next = out[i + 1];
       while (next.length > 0) {
+        if (!smallIllustrations && nextPageIsNovelArtOnly(next)) break;
         const line = next[0];
         const trial = [...out[i], line];
         if (pageVisualLines(trial, smallIllustrations) > maxLines) break;
@@ -571,6 +575,7 @@ export function densifyProsePages(
   for (let pass = 0; pass < maxPasses; pass++) {
     let movedAny = false;
     for (let i = 0; i < out.length - 1; i++) {
+      if (nextPageIsNovelArtOnly(out[i])) continue;
       if (nextPageIsNovelArtOnly(out[i + 1])) continue;
       let pulls = 0;
       while (pulls < 24) {

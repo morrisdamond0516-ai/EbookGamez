@@ -8,6 +8,7 @@ import {
   MIN_PAGE_TEXT_WORDS,
   MAX_VISUAL_LINES,
   NOVEL_BOTTOM_SLACK_LINES,
+  getReaderLayoutPreset,
   pageVisualLines,
 } from "../shared/readerPageSplit";
 
@@ -52,6 +53,29 @@ describe("readerPageSplit underfilled pages", () => {
     expect(figPage).toBeDefined();
     expect(pageVisualLines(figPage!, true)).toBeGreaterThan(18);
     expect(pages.some((p) => p.some((l) => l.includes("Grade 1") || l.includes("Practice")))).toBe(true);
+  });
+
+  it("gives every Children's Fiction illustration its own full-size page", () => {
+    const preset = getReaderLayoutPreset("Children's Fiction", "A Christmas Story");
+    expect(preset.smallIllustrations).toBe(false);
+    const text = [
+      "The children reached the snowy village just before sunset.",
+      "[ILLUSTRATION: /uploads/illustrations/village.png | The village at dusk]",
+      "They followed the warm lights toward the town square.",
+      "[ILLUSTRATION: /uploads/illustrations/square.png | The decorated town square]",
+      "Everyone gathered around the tree.",
+    ].join("\n\n");
+    const pages = splitIntoPages(text, 0, {
+      smallIllustrations: preset.smallIllustrations,
+      maxLines: preset.maxLines,
+      mergeUnderfilled: true,
+    });
+    const artPages = pages.filter((page) => page.some((line) => /\[ILLUSTRATION:/.test(line)));
+    expect(artPages).toHaveLength(2);
+    for (const page of artPages) {
+      expect(page.filter(Boolean)).toHaveLength(1);
+      expect(page[0]).toContain("[ILLUSTRATION:");
+    }
   });
 
   it("scanUnderfilledReaderPages reports fewer thin pages after schoolbook merge", () => {
