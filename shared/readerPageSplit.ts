@@ -74,6 +74,14 @@ export function getReaderLayoutPreset(
   };
 }
 
+// ============================================================================
+// LOCKED READER PAGINATION MEASUREMENTS (USER-APPROVED DEFAULT)
+// ============================================================================
+// CRITICAL: DO NOT MODIFY any of these measurements, font/line-height constants,
+// slack values, worksheet/puzzle heights, or fixed 500x680 flipbook sizing
+// without EXPLICIT approval from the user. Automated lock tests in
+// tests/readerPageSplit.test.ts enforce these exact values.
+// ============================================================================
 export const PAGE_WIDTH_PX = 500;
 export const PAGE_HEIGHT_PX = 680;
 export const CONTENT_PAD_TOP = 16;
@@ -161,6 +169,53 @@ export const RUNNING_TITLE_LINES_PER_PAGE =
 export const SCHOOLBOOK_TARGET_FILL = 1 - SCHOOLBOOK_BOTTOM_SLACK_LINES / MAX_VISUAL_LINES;
 /** When breaking a paragraph across pages, leave at least this many visual lines behind. */
 export const MIN_TRAILING_LINES_ON_SPLIT = 2;
+
+/**
+ * Frozen canonical snapshot of all user-approved reader pagination measurements.
+ * Always used as the single source of truth across book-reader, flipbook-preview,
+ * and pagination quality checks. Do not alter without explicit user approval.
+ */
+export const LOCKED_READER_PAGINATION_SPEC = Object.freeze({
+  PAGE_WIDTH_PX,
+  PAGE_HEIGHT_PX,
+  CONTENT_PAD_TOP,
+  CONTENT_PAD_SIDE,
+  CONTENT_PAD_BOTTOM,
+  CONTENT_WIDTH_PX,
+  CONTENT_HEIGHT_PX,
+  RUNNING_TITLE_PX,
+  RUNNING_TITLE_GAP_PX,
+  LAYOUT_SAFE_PX,
+  NET_CONTENT_PX,
+  BODY_FONT_PX,
+  BODY_LINE_HEIGHT,
+  PX_PER_LINE,
+  MAX_VISUAL_LINES,
+  WORKBOOK_MAX_VISUAL_LINES,
+  PX_PER_CHAR_REGULAR,
+  PX_PER_CHAR_WIDE,
+  CONTENT_PX_BODY,
+  CONTENT_PX_INDENTED,
+  CONTENT_PX_TEXTINDENT,
+  CHARS_PER_LINE_TABLE,
+  HEADER_PX_PER_LINE,
+  HEADER_MARGIN_PX,
+  HEADER_CHARS_PER_LINE,
+  WORKSHEET_HEADER_CHROME_PX,
+  WORKSHEET_HEADER_LINE_PX,
+  WORKSHEET_RULED_LINE_PX,
+  PUZZLE_PRE_CHROME_PX,
+  PUZZLE_PRE_LINE_PX,
+  ILLUST_LINES_STANDARD,
+  ILLUST_LINES_INLINE,
+  ILLUST_MARGIN_PX,
+  ILLUST_CAPTION_LINES,
+  BLANK_DIV_HEIGHT_PX,
+  SCHOOLBOOK_BOTTOM_SLACK_LINES,
+  NOVEL_BOTTOM_SLACK_LINES,
+  PARA_MARGIN_LINE_COST,
+  MIN_TRAILING_LINES_ON_SPLIT,
+});
 
 export type SplitPagesOptions = {
   smallIllustrations?: boolean;

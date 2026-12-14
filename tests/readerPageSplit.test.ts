@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   splitIntoPages,
@@ -8,6 +10,7 @@ import {
   MIN_PAGE_TEXT_WORDS,
   MAX_VISUAL_LINES,
   NOVEL_BOTTOM_SLACK_LINES,
+  LOCKED_READER_PAGINATION_SPEC,
   getReaderLayoutPreset,
   pageVisualLines,
 } from "../shared/readerPageSplit";
@@ -286,5 +289,69 @@ describe("readerPageSplit underfilled pages", () => {
     for (const page of pages) {
       expect(pageVisualLines(page, true)).toBeLessThanOrEqual(27 + 0.05);
     }
+  });
+
+  it("LOCKED pagination measurements — do not alter without explicit user approval", () => {
+    expect(LOCKED_READER_PAGINATION_SPEC).toEqual({
+      PAGE_WIDTH_PX: 500,
+      PAGE_HEIGHT_PX: 680,
+      CONTENT_PAD_TOP: 16,
+      CONTENT_PAD_SIDE: 20,
+      CONTENT_PAD_BOTTOM: 28,
+      CONTENT_WIDTH_PX: 460,
+      CONTENT_HEIGHT_PX: 636,
+      RUNNING_TITLE_PX: 26,
+      RUNNING_TITLE_GAP_PX: 20,
+      LAYOUT_SAFE_PX: 8,
+      NET_CONTENT_PX: 582,
+      BODY_FONT_PX: 12.5,
+      BODY_LINE_HEIGHT: 1.65,
+      PX_PER_LINE: 20.625,
+      MAX_VISUAL_LINES: 28,
+      WORKBOOK_MAX_VISUAL_LINES: 27,
+      PX_PER_CHAR_REGULAR: 6.6,
+      PX_PER_CHAR_WIDE: 7.6,
+      CONTENT_PX_BODY: 460,
+      CONTENT_PX_INDENTED: 440,
+      CONTENT_PX_TEXTINDENT: 20,
+      CHARS_PER_LINE_TABLE: 60,
+      HEADER_PX_PER_LINE: 24,
+      HEADER_MARGIN_PX: 20,
+      HEADER_CHARS_PER_LINE: 42,
+      WORKSHEET_HEADER_CHROME_PX: 32,
+      WORKSHEET_HEADER_LINE_PX: 22.5,
+      WORKSHEET_RULED_LINE_PX: 29.5,
+      PUZZLE_PRE_CHROME_PX: 24,
+      PUZZLE_PRE_LINE_PX: 10.5,
+      ILLUST_LINES_STANDARD: 22,
+      ILLUST_LINES_INLINE: 21,
+      ILLUST_MARGIN_PX: 16,
+      ILLUST_CAPTION_LINES: 1.2,
+      BLANK_DIV_HEIGHT_PX: 8,
+      SCHOOLBOOK_BOTTOM_SLACK_LINES: 2,
+      NOVEL_BOTTOM_SLACK_LINES: 1.75,
+      PARA_MARGIN_LINE_COST: 0.2,
+      MIN_TRAILING_LINES_ON_SPLIT: 2,
+    });
+
+    // Ensure both reader components remain locked to fixed 500x680 geometry (never stretch mode).
+    const bookReaderSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "client/src/pages/book-reader.tsx"),
+      "utf8",
+    );
+    const previewSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "client/src/components/flipbook-preview.tsx"),
+      "utf8",
+    );
+    expect(bookReaderSrc).toContain('size="fixed"');
+    expect(bookReaderSrc).toContain("autoSize={false}");
+    expect(bookReaderSrc).toContain("width={PAGE_WIDTH_PX}");
+    expect(bookReaderSrc).toContain("height={PAGE_HEIGHT_PX}");
+    expect(bookReaderSrc).not.toContain('size={isPortrait ? "fixed" : "stretch"}');
+
+    expect(previewSrc).toContain('size="fixed"');
+    expect(previewSrc).toContain("autoSize={false}");
+    expect(previewSrc).toContain("width={PAGE_WIDTH_PX}");
+    expect(previewSrc).toContain("height={PAGE_HEIGHT_PX}");
   });
 });
