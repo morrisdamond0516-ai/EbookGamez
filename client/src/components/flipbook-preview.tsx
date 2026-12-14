@@ -26,7 +26,9 @@ import {
   CONTENT_PAD_TOP,
   CONTENT_PAD_SIDE,
   CONTENT_PAD_BOTTOM,
+  getReaderLayoutPreset,
 } from "@shared/readerPageSplit";
+import { detectHolidayProfile } from "@shared/multiAuthorCatalog";
 
 // ─── Layout canvas (must match book-reader + shared/readerPageSplit) ─────────
 const PAGE_BG     = "#faf6ed";
@@ -34,13 +36,20 @@ const PAGE_TEXT   = "#000000";
 const PAGE_ACCENT = "#4a3a28";
 const PAGE_HEADING = "#000000";
 
-/** Storefront preview uses the same page formula as the real reader. */
-function splitIntoPages(text: string, genre: string): string[][] {
+/** Christmas previews use the same genre page formula as the full reader. */
+function isChristmasBook(genre: string, title: string): boolean {
+  return detectHolidayProfile(genre, { title })?.id === "christmas";
+}
+
+function splitIntoPages(text: string, genre: string, title: string): string[][] {
   const schoolbookLayout = usesSchoolbookPageLayout(genre);
   const workbookLayout = isActivityOrWorkbookGenre(genre);
+  const holidayLayout = isChristmasBook(genre, title)
+    ? getReaderLayoutPreset(genre, title)
+    : null;
   return sharedSplitIntoPages(text, 0, {
-    smallIllustrations: schoolbookLayout || workbookLayout,
-    maxLines: workbookLayout ? WORKBOOK_MAX_VISUAL_LINES : MAX_VISUAL_LINES,
+    smallIllustrations: holidayLayout?.smallIllustrations ?? (schoolbookLayout || workbookLayout),
+    maxLines: holidayLayout?.maxLines ?? (workbookLayout ? WORKBOOK_MAX_VISUAL_LINES : MAX_VISUAL_LINES),
     mergeUnderfilled: true,
   });
 }
@@ -68,10 +77,20 @@ const GENRE_COLORS: Record<string, { spine: string; coverBg: string; coverText: 
 const DEFAULT_COLORS = { spine: "#3a2508", coverBg: "#2a1a05", coverText: "#e8d4a0", accent: "#f59e0b" };
 function getGenreColors(genre: string) { return GENRE_COLORS[genre] || DEFAULT_COLORS; }
 
-function IllustrationImage({ src, caption, schoolbookLayout = false }: { src: string; caption?: string | null; schoolbookLayout?: boolean }) {
+function IllustrationImage({
+  src,
+  caption,
+  inlineLayout = false,
+  inlineMaxHeightPx = ILLUST_MAX_PX_INLINE,
+}: {
+  src: string;
+  caption?: string | null;
+  inlineLayout?: boolean;
+  inlineMaxHeightPx?: number;
+}) {
   const [errored, setErrored] = useState(false);
   if (errored) return null;
-  const maxH = schoolbookLayout ? ILLUST_MAX_PX_INLINE : 560;
+  const maxH = inlineLayout ? inlineMaxHeightPx : 560;
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%", marginTop: 6, marginBottom: 2 }}>
       <div style={{
@@ -79,13 +98,13 @@ function IllustrationImage({ src, caption, schoolbookLayout = false }: { src: st
         justifyContent: "center",
         alignItems: "center",
         width: "100%",
-        ...(schoolbookLayout ? { height: maxH, maxHeight: maxH } : {}),
+        ...(inlineLayout ? { height: maxH, maxHeight: maxH } : {}),
       }}>
         <img
           src={src}
           alt={caption || "Illustration"}
           onError={() => setErrored(true)}
-          style={{ maxWidth: schoolbookLayout ? "98%" : "96%", maxHeight: maxH, objectFit: "contain", borderRadius: 4 }}
+          style={{ maxWidth: inlineLayout ? "98%" : "96%", maxHeight: maxH, objectFit: "contain", borderRadius: 4 }}
         />
       </div>
       {caption && (
@@ -97,7 +116,13 @@ function IllustrationImage({ src, caption, schoolbookLayout = false }: { src: st
   );
 }
 
-function renderContentLine(line: string, idx: number, schoolbookLayout = false) {
+function renderContentLine(
+  line: string,
+  idx: number,
+  schoolbookLayout = false,
+  inlineIllustrations = schoolbookLayout,
+  inlineIllustrationMaxHeightPx = ILLUST_MAX_PX_INLINE,
+) {
   const raw = line.trim();
   const isContinuation = raw.startsWith(CONT_PREFIX);
   const trimmed = isContinuation ? raw.slice(CONT_PREFIX.length).trim() : raw;
@@ -126,7 +151,15 @@ function renderContentLine(line: string, idx: number, schoolbookLayout = false) 
     const src = pipeIdx >= 0 ? fullSrc.substring(0, pipeIdx).trim() : fullSrc;
     const caption = pipeIdx >= 0 ? fullSrc.substring(pipeIdx + 3).trim() : null;
     if (src.startsWith("/") || src.startsWith("http")) {
-      return <IllustrationImage key={idx} src={src} caption={caption} schoolbookLayout={schoolbookLayout} />;
+      return (
+        <IllustrationImage
+          key={idx}
+          src={src}
+          caption={caption}
+          inlineLayout={inlineIllustrations}
+          inlineMaxHeightPx={inlineIllustrationMaxHeightPx}
+        />
+      );
     }
     return null; // unresolved placeholder — skip
   }
@@ -419,8 +452,11 @@ export default function FlipbookPreview({ bookId, onClose, onBuy }: FlipbookPrev
     };
   }, []);
 
+  const christmasLayout = preview && isChristmasBook(preview.genre, preview.title)
+    ? getReaderLayoutPreset(preview.genre, preview.title)
+    : null;
   const allPages = preview
-    ? splitIntoPages(preview.content, preview.genre)
+    ? splitIntoPages(preview.content, preview.genre, preview.title)
     : [];
   // Respect previewPageLimit for non-chapter books (e.g. coloring books = 5 pages)
   const pages = preview?.previewPageLimit != null
@@ -580,7 +616,16 @@ export default function FlipbookPreview({ bookId, onClose, onBuy }: FlipbookPrev
                   <div style={{ height: 20, flexShrink: 0 }} />
                   <div style={{ flexShrink: 0 }}>
                   {pageLines.map((line, li) =>
-                    renderContentLine(line, li, usesSchoolbookPageLayout(preview.genre))
+                    renderContentLine(
+                      line,
+                      li,
+                      usesSchoolbookPageLayout(preview.genre),
+                      christmasLayout?.smallIllustrations ?? (
+                        usesSchoolbookPageLayout(preview.genre) ||
+                        isActivityOrWorkbookGenre(preview.genre)
+                      ),
+                      christmasLayout?.inlineMaxHeightPx ?? ILLUST_MAX_PX_INLINE,
+                    )
                   )}
                   </div>
                 </div>
