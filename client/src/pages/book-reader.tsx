@@ -20,6 +20,8 @@ import {
   splitIntoPages as splitContentIntoPages,
   getReaderLayoutPreset,
   CONT_PREFIX,
+  PAGE_WIDTH_PX,
+  PAGE_HEIGHT_PX,
   MAX_VISUAL_LINES,
   WORKBOOK_MAX_VISUAL_LINES,
   ILLUST_MAX_PX_INLINE,
@@ -224,7 +226,7 @@ const BookPage = forwardRef<HTMLDivElement, {
         {pageNum != null && totalPages && (
           <div style={{
             position: "absolute",
-            bottom: 16,
+            bottom: 10,
             left: 0,
             right: 0,
             textAlign: "center",
@@ -562,10 +564,18 @@ export default function BookReader() {
   const [, draftParams] = useRoute("/read/:id");
   const [, bookParams] = useRoute("/read/book/:bookId");
   const [showToc, setShowToc] = useState(false);
+  const calcBookScale = (vw: number, vh: number) => {
+    const portrait = vw < 768;
+    const naturalWidth = portrait ? PAGE_WIDTH_PX : PAGE_WIDTH_PX * 2;
+    // Leave room for the realistic page-edge thickness (~44px total) and breathing margin.
+    const availW = Math.max(240, vw - 48);
+    const availH = Math.max(360, vh - 170);
+    return Math.min(1, availW / naturalWidth, availH / PAGE_HEIGHT_PX);
+  };
   const [currentPage, setCurrentPage] = useState(0);
   const [isPortrait, setIsPortrait] = useState(window.innerWidth < 768);
-  const [mobileScale, setMobileScale] = useState(() =>
-    window.innerWidth < 768 ? Math.min(1, (window.innerWidth * 0.96) / 560) : 1
+  const [bookScale, setBookScale] = useState(() =>
+    calcBookScale(window.innerWidth, window.innerHeight)
   );
   const [accessDenied, setAccessDenied] = useState(false);
   const [accessMessage, setAccessMessage] = useState("");
@@ -595,8 +605,9 @@ export default function BookReader() {
   useEffect(() => {
     const handleResize = () => {
       const vw = window.innerWidth;
+      const vh = window.innerHeight;
       setIsPortrait(vw < 768);
-      setMobileScale(vw < 768 ? Math.min(1, (vw * 0.96) / 560) : 1);
+      setBookScale(calcBookScale(vw, vh));
     };
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
@@ -1057,24 +1068,26 @@ export default function BookReader() {
       )}
 
       {/* Book container with realistic edges */}
-      {/* On mobile the book renders at full 500px and is scaled down via CSS transform so
-          the pagination line-count math (which assumes 460px content width) stays correct. */}
+      {/* Always render each page at the exact 500x680 fixed geometry that readerPageSplit
+          calculates for, and scale the whole spread proportionally via CSS transform when
+          the viewport is smaller. This prevents desktop stretch-mode bottom whitespace and
+          narrow-window dialogue clipping. */}
       <div style={{
         width: "100%",
         display: "flex",
         justifyContent: "center",
         alignItems: "flex-start",
-        height: mobileScale < 1 ? `${Math.ceil((680 + 16) * mobileScale)}px` : undefined,
+        height: bookScale < 1 ? `${Math.ceil((PAGE_HEIGHT_PX + 16) * bookScale)}px` : undefined,
         overflow: "visible",
         flexShrink: 0,
       }}>
       <div className="relative" style={{
-        maxWidth: isPortrait ? undefined : 1100,
-        width: isPortrait ? "560px" : "95%",
+        width: isPortrait ? PAGE_WIDTH_PX : PAGE_WIDTH_PX * 2,
+        height: PAGE_HEIGHT_PX,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        transform: mobileScale < 1 ? `scale(${mobileScale})` : undefined,
+        transform: bookScale < 1 ? `scale(${bookScale})` : undefined,
         transformOrigin: "top center",
       }}>
 
@@ -1161,13 +1174,13 @@ export default function BookReader() {
         {/* @ts-ignore */}
         <HTMLFlipBook
           ref={bookRef}
-          width={500}
-          height={680}
-          size={isPortrait ? "fixed" : "stretch"}
-          minWidth={250}
-          maxWidth={550}
-          minHeight={350}
-          maxHeight={750}
+          width={PAGE_WIDTH_PX}
+          height={PAGE_HEIGHT_PX}
+          size="fixed"
+          minWidth={PAGE_WIDTH_PX}
+          maxWidth={PAGE_WIDTH_PX}
+          minHeight={PAGE_HEIGHT_PX}
+          maxHeight={PAGE_HEIGHT_PX}
           showCover={true}
           mobileScrollSupport={true}
           onFlip={handleFlip}
@@ -1178,7 +1191,7 @@ export default function BookReader() {
           flippingTime={800}
           usePortrait={isPortrait}
           startZIndex={0}
-          autoSize={true}
+          autoSize={false}
           clickEventForward={true}
           useMouseEvents={true}
           swipeDistance={30}

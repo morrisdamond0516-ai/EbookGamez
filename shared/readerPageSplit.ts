@@ -39,6 +39,7 @@ import {
   isRuledWritingLine,
   parseLabeledWritingLine,
   shouldRenderAsWorksheetLine,
+  isWorksheetSectionHeader,
 } from "./activityBookContent";
 import { isInstructionalSectionHeader } from "./educationalBookQuality";
 import { getGenreLayoutBlueprint, type ReaderLayoutMode } from "./multiAuthorCatalog";
@@ -141,8 +142,10 @@ export const MIN_PAGE_TEXT_WORDS = 40;
  */
 export const SCHOOLBOOK_BOTTOM_SLACK_LINES = 2;
 export const SCHOOLBOOK_BOTTOM_SLACK_PX = Math.round(SCHOOLBOOK_BOTTOM_SLACK_LINES * PX_PER_LINE);
-/** Novel/prose: pack to ~1 inch above the foot (~3 lines at 12.5px/1.65). */
-export const NOVEL_BOTTOM_SLACK_LINES = 3;
+/** Novel/prose: pack close to the foot (~1.75 lines slack, matching schoolbook balance without exceeding maxLines). */
+export const NOVEL_BOTTOM_SLACK_LINES = 1.75;
+/** Exact CSS paragraph bottom margin (4px / 20.625px = 0.194 lines, rounded conservatively to 0.20). */
+export const PARA_MARGIN_LINE_COST = 0.2;
 /** Running chapter strip on every content page (book-reader + flipbook-preview). */
 export const RUNNING_TITLE_LINES_PER_PAGE =
   (RUNNING_TITLE_PX + RUNNING_TITLE_GAP_PX) / PX_PER_LINE;
@@ -194,7 +197,13 @@ export function estimateVisualLines(line: string, smallIllustrations = false): n
 
   const headerMatch = trimmed.match(/^#{2,}\s*\**\s*(.+?)\s*\**\s*$/);
   const boldOnly = trimmed.match(/^\*\*([^*]+)\*\*\s*:?\s*$/);
-  if (headerMatch || boldOnly) {
+  const boldIsSectionHeader =
+    !!boldOnly &&
+    (isInstructionalSectionHeader(trimmed) ||
+      isInstructionalSectionHeader(boldOnly[1].replace(/\*+/g, "").trim()) ||
+      isWorksheetSectionHeader(boldOnly[1].replace(/\*+/g, "").trim()) ||
+      smallIllustrations);
+  if (headerMatch || boldIsSectionHeader) {
     const title = (headerMatch?.[1] || boldOnly?.[1] || "").replace(/\*+/g, "").trim();
     // Schoolbook instructional chrome (Objectives / Example / Practice) is a padded callout ~3.2 lines.
     if (isInstructionalSectionHeader(trimmed) || isInstructionalSectionHeader(title)) {
@@ -209,7 +218,7 @@ export function estimateVisualLines(line: string, smallIllustrations = false): n
   const isDialogue = trimmed.startsWith('"') || trimmed.startsWith("\u201c") || trimmed.startsWith("'");
 
   if (isTableRow) {
-    return Math.ceil(trimmed.length / CHARS_PER_LINE_TABLE) + 0.2;
+    return Math.ceil(trimmed.length / CHARS_PER_LINE_TABLE) + PARA_MARGIN_LINE_COST;
   }
 
   const underscores = (trimmed.match(/_/g) || []).length;
@@ -222,7 +231,7 @@ export function estimateVisualLines(line: string, smallIllustrations = false): n
   } else {
     wrapped = Math.ceil((estimatedPx + CONTENT_PX_TEXTINDENT) / CONTENT_PX_BODY);
   }
-  return Math.max(1, wrapped) + 0.25;
+  return Math.max(1, wrapped) + PARA_MARGIN_LINE_COST;
 }
 
 export function pageVisualLines(page: string[], smallIllustrations: boolean): number {
@@ -391,7 +400,7 @@ export function mergeUnderfilledPages(
     if (i + 1 < out.length) {
       const combined = [...page, ...out[i + 1]];
       const nextIsFullPageArt = !smallIllustrations && nextPageIsNovelArtOnly(out[i + 1]);
-      if (!nextIsFullPageArt && pageVisualLines(combined, smallIllustrations) <= maxLines + 0.5) {
+      if (!nextIsFullPageArt && pageVisualLines(combined, smallIllustrations) <= maxLines) {
         out[i] = combined;
         out.splice(i + 1, 1);
         continue;
@@ -416,7 +425,7 @@ export function mergeUnderfilledPages(
         !previousIsFullPageArt &&
         !thinIsLeaderOnly &&
         !wouldOrphanLeader &&
-        pageVisualLines(combined, smallIllustrations) <= maxLines + 0.5
+        pageVisualLines(combined, smallIllustrations) <= maxLines
       ) {
         out[i - 1] = combined;
         out.splice(i, 1);
@@ -570,7 +579,7 @@ export function densifyProsePages(
 ): string[][] {
   if (pages.length <= 1) return pages;
   const out = pages.map((p) => [...p]);
-  const target = Math.max(maxLines - NOVEL_BOTTOM_SLACK_LINES, maxLines * 0.88);
+  const target = Math.max(maxLines - NOVEL_BOTTOM_SLACK_LINES, maxLines * 0.92);
   const maxPasses = 3;
   for (let pass = 0; pass < maxPasses; pass++) {
     let movedAny = false;
@@ -850,7 +859,7 @@ export function repairOrphanDialogueCues(
 
     if (isDialogueLeadInLine(cur[lastIdx]) && isQuotedDialogueLine(firstNext)) {
       const candidateNext = [cur[lastIdx], ...next];
-      if (pageVisualLines(candidateNext, smallIllustrations) <= maxLines + 0.25) {
+      if (pageVisualLines(candidateNext, smallIllustrations) <= maxLines) {
         const moved = cur.splice(lastIdx, 1)[0];
         while (cur.length > 0 && !cur[cur.length - 1].trim()) cur.pop();
         next.unshift(moved);

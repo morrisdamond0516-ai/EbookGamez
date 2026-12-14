@@ -208,4 +208,49 @@ describe("readerPageSplit underfilled pages", () => {
       }
     }
   });
+
+  it("packs dialogue-heavy storybook pages tightly without overflowing or stranding dialogue cues", () => {
+    const preset = getReaderLayoutPreset("Children's Fiction", "The Night Santa Lost His Glasses");
+    const turns = Array.from({ length: 30 }, (_, i) =>
+      i % 3 === 0
+        ? `Santa whispered:`
+        : `"Line ${i + 1} of crisp holiday dialogue with enough words to test real wrapping cleanly."`,
+    ).join("\n\n");
+    const pages = splitIntoPages(turns, 0, {
+      smallIllustrations: preset.smallIllustrations,
+      maxLines: preset.maxLines,
+      mergeUnderfilled: true,
+    });
+    expect(pages.length).toBeGreaterThan(1);
+    for (const page of pages) {
+      expect(pageVisualLines(page, false)).toBeLessThanOrEqual(preset.maxLines + 0.05);
+    }
+    for (const page of pages.slice(0, -1)) {
+      expect(pageVisualLines(page, false)).toBeGreaterThanOrEqual(preset.maxLines - 4);
+      const lastNonBlank = [...page].reverse().find((l) => l.trim() !== "") || "";
+      expect(lastNonBlank).not.toBe("Santa whispered:");
+    }
+  });
+
+  it("measures bold inline prose lines as regular paragraphs rather than oversized section headers", () => {
+    const lines = [
+      ...Array.from({ length: 12 }, (_, i) => `Narrative paragraph ${i + 1} sets the holiday scene with warm lights and snow.`),
+      "**also jake is here**",
+      "**and yes i told him you were coming**",
+      "**don't kill me**",
+      "**love u**",
+      "I stared at the glowing phone screen in the quiet car.",
+    ].join("\n\n");
+    const pages = splitIntoPages(lines, 0, {
+      smallIllustrations: false,
+      maxLines: MAX_VISUAL_LINES,
+      mergeUnderfilled: true,
+    });
+    expect(pages.length).toBeGreaterThan(0);
+    // First page should not flush early with a huge gap before the bold text messages.
+    expect(pageVisualLines(pages[0], false)).toBeGreaterThan(22);
+    for (const page of pages) {
+      expect(pageVisualLines(page, false)).toBeLessThanOrEqual(MAX_VISUAL_LINES + 0.05);
+    }
+  });
 });

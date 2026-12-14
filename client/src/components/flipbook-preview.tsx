@@ -269,7 +269,7 @@ const BookPage = forwardRef<HTMLDivElement, {
         {children}
       </div>
       {pageNum != null && totalPages && (
-        <div style={{ position: "absolute", bottom: 16, left: 0, right: 0, textAlign: "center", fontSize: 11, color: PAGE_ACCENT, opacity: 0.7, fontWeight: 500, fontFamily: "'Libre Baskerville', Georgia, serif" }}>
+        <div style={{ position: "absolute", bottom: 10, left: 0, right: 0, textAlign: "center", fontSize: 11, color: PAGE_ACCENT, opacity: 0.7, fontWeight: 500, fontFamily: "'Libre Baskerville', Georgia, serif" }}>
           {pageNum}
         </div>
       )}
