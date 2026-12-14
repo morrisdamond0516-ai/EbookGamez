@@ -100,10 +100,13 @@ const formatPositionName = (position: string) => {
   return positionLabels[position] || position;
 };
 
-/** Normalize cover paths for local dev (objstore → uploads; server proxies missing files). */
-function coverImgSrc(url: string | null | undefined): string {
+/** Serve objstore covers via the cached resized endpoint so admin tables don't download full 2MB+ PNGs. */
+function coverImgSrc(url: string | null | undefined, width = 160): string {
   if (!url) return "";
-  return url.replace(/^\/objstore\/covers\//, "/uploads/covers/");
+  if (url.startsWith("/objstore/covers/") && !url.includes("?")) {
+    return `${url}?w=${width}`;
+  }
+  return url;
 }
 
 function DraftCoverThumb({
@@ -137,6 +140,8 @@ function DraftCoverThumb({
     <img
       src={src}
       alt={alt}
+      loading="lazy"
+      decoding="async"
       className={className}
       onError={() => {
         if (fallback && src !== fallback) setSrc(fallback);

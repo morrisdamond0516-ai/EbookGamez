@@ -358,6 +358,35 @@ app.get('/img/:width/*', async (req, res) => {
   }
 });
 
+async function gcsWithRetry<T>(
+  fn: (client: import("@google-cloud/storage").Storage) => Promise<T>,
+  label: string,
+  logTag = "ObjStore",
+): Promise<T> {
+  const { getSharedStorageClient, resetSharedStorageClient } = await import("./objectStorage");
+  let lastErr: any;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      return await fn(getSharedStorageClient());
+    } catch (err: any) {
+      lastErr = err;
+      const isAuth =
+        err.message?.includes("Authentication timed out") ||
+        err.message?.includes("ETIMEDOUT") ||
+        err.message?.includes("ECONNRESET") ||
+        err.message?.includes("socket hang up") ||
+        err.message?.includes("socket disconnected");
+      if (isAuth) {
+        console.warn(`[${logTag}] Auth/network error for ${label} (attempt ${attempt}/3): ${err.message} — resetting client`);
+        resetSharedStorageClient();
+      }
+      if (!isAuth || attempt === 3) throw err;
+      await new Promise(r => setTimeout(r, 800 * attempt));
+    }
+  }
+  throw lastErr;
+}
+
 // Serve uploaded files statically, with Object Storage fallback for covers
 app.use('/uploads/covers', express.static('uploads/covers', { maxAge: '7d' }), async (req, res, next) => {
   try {
@@ -367,27 +396,15 @@ app.use('/uploads/covers', express.static('uploads/covers', { maxAge: '7d' }), a
     const { serveCoverWithFallback } = await import("./coverProxy");
     if (await serveCoverWithFallback(coverPath, res)) return;
 
-    const publicPaths = process.env.PUBLIC_OBJECT_SEARCH_PATHS || "";
-    const bucketName = publicPaths.split(",").filter(s => s.trim())[0]?.split("/")[1];
+    const { getSharedStorageClient, getObjStoreBucketName } = await import("./objectStorage");
+    const bucketName = getObjStoreBucketName();
     if (!bucketName) return res.status(404).send("Cover not found");
 
-    const { Storage } = await import("@google-cloud/storage");
-    const storageClient = new Storage({
-      credentials: {
-        audience: "replit",
-        subject_token_type: "access_token",
-        token_url: "http://127.0.0.1:1106/token",
-        type: "external_account",
-        credential_source: {
-          url: "http://127.0.0.1:1106/credential",
-          format: { type: "json", subject_token_field_name: "access_token" },
-        },
-        universe_domain: "googleapis.com",
-      },
-      projectId: "",
-    });
-    const file = storageClient.bucket(bucketName).file(`public/covers/${coverPath}`);
-    const [exists] = await file.exists();
+    const [exists] = await gcsWithRetry(
+      (client) => client.bucket(bucketName).file(`public/covers/${coverPath}`).exists(),
+      coverPath,
+      "UploadCover",
+    );
     if (!exists) return res.status(404).send("Cover not found");
 
     const ext = coverPath.split('.').pop()?.toLowerCase();
@@ -396,10 +413,15 @@ app.use('/uploads/covers', express.static('uploads/covers', { maxAge: '7d' }), a
       "Content-Type": contentType,
       "Cache-Control": "public, max-age=86400",
     });
-    file.createReadStream().pipe(res);
+    const readStream = getSharedStorageClient().bucket(bucketName).file(`public/covers/${coverPath}`).createReadStream();
+    readStream.on('error', (err: any) => {
+      console.error(`[UploadCover] Read stream error for ${coverPath}:`, err.message);
+      if (!res.headersSent) res.status(500).end();
+    });
+    readStream.pipe(res);
   } catch (err: any) {
     console.error("Upload cover fallback error:", err.message);
-    if (!res.headersSent) next();
+    if (!res.headersSent) res.status(500).send("Error loading cover");
   }
 });
 app.use('/uploads', express.static('uploads', { maxAge: '7d' }));
@@ -417,26 +439,7 @@ app.get('/objstore/covers/*', async (req, res) => {
     const wantResize = widthParam >= 50 && widthParam <= 2000;
     const acceptWebp = req.headers.accept?.includes('image/webp');
 
-    const { getSharedStorageClient, getObjStoreBucketName, resetSharedStorageClient } = await import("./objectStorage");
-
-    const gcsWithRetry = async <T>(fn: () => Promise<T>, label: string): Promise<T> => {
-      let lastErr: any;
-      for (let attempt = 1; attempt <= 3; attempt++) {
-        try {
-          return await fn();
-        } catch (err: any) {
-          lastErr = err;
-          const isAuth = err.message?.includes("Authentication timed out") || err.message?.includes("ETIMEDOUT") || err.message?.includes("ECONNRESET") || err.message?.includes("socket hang up");
-          if (isAuth) {
-            console.warn(`[Cover] Auth/network error for ${label} (attempt ${attempt}/3): ${err.message} — resetting client`);
-            resetSharedStorageClient();
-          }
-          if (!isAuth || attempt === 3) throw err;
-          await new Promise(r => setTimeout(r, 800 * attempt));
-        }
-      }
-      throw lastErr;
-    }
+    const { getSharedStorageClient, getObjStoreBucketName } = await import("./objectStorage");
 
     const bucketName = getObjStoreBucketName();
 
@@ -462,9 +465,11 @@ app.get('/objstore/covers/*', async (req, res) => {
         return fs.createReadStream(cachePath).pipe(res);
       }
 
-      const storageClient = getSharedStorageClient();
-      const file = storageClient.bucket(bucketName).file(`public/covers/${coverPath}`);
-      const [exists] = await gcsWithRetry(() => file.exists(), coverPath);
+      const [exists] = await gcsWithRetry(
+        (client) => client.bucket(bucketName).file(`public/covers/${coverPath}`).exists(),
+        coverPath,
+        "Cover",
+      );
       if (!exists) return res.status(404).send("Cover not found");
 
       const sharp = (await import('sharp')).default;
@@ -501,18 +506,29 @@ app.get('/objstore/covers/*', async (req, res) => {
       writeStream.on('error', () => fs.unlink(cachePath, () => {}));
 
     } else {
-      const storageClient = getSharedStorageClient();
-      const file = storageClient.bucket(bucketName).file(`public/covers/${coverPath}`);
-      const [exists] = await gcsWithRetry(() => file.exists(), coverPath);
+      const [exists] = await gcsWithRetry(
+        (client) => client.bucket(bucketName).file(`public/covers/${coverPath}`).exists(),
+        coverPath,
+        "Cover",
+      );
       if (!exists) return res.status(404).send("Cover not found");
-      const [metadata] = await gcsWithRetry(() => file.getMetadata(), coverPath);
+      const [metadata] = await gcsWithRetry(
+        (client) => client.bucket(bucketName).file(`public/covers/${coverPath}`).getMetadata(),
+        coverPath,
+        "Cover",
+      );
       const ext = coverPath.split('.').pop()?.toLowerCase();
       const contentType = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : ext === 'png' ? 'image/png' : metadata.contentType || 'application/octet-stream';
       res.set({
         "Content-Type": contentType,
         "Cache-Control": "public, max-age=86400",
       });
-      getSharedStorageClient().bucket(bucketName).file(`public/covers/${coverPath}`).createReadStream().pipe(res);
+      const readStream = getSharedStorageClient().bucket(bucketName).file(`public/covers/${coverPath}`).createReadStream();
+      readStream.on('error', (err: any) => {
+        console.error(`[Cover] Read stream error for ${coverPath}:`, err.message);
+        if (!res.headersSent) res.status(500).end();
+      });
+      readStream.pipe(res);
     }
   } catch (err: any) {
     console.error("Object storage cover error:", err.message);
@@ -544,9 +560,11 @@ app.get('/objstore/illustrations/:filename', async (req, res) => {
       return res.status(404).send("Illustration not found");
     }
 
-    const storageClient = getSharedStorageClient();
-    const file = storageClient.bucket(bucketName).file(`public/illustrations/${filename}`);
-    const [exists] = await file.exists();
+    const [exists] = await gcsWithRetry(
+      (client) => client.bucket(bucketName).file(`public/illustrations/${filename}`).exists(),
+      filename,
+      "IllustServe",
+    );
     if (!exists) {
       console.warn(`[IllustServe] Not found in GCS: public/illustrations/${filename}`);
       return res.status(404).send("Illustration not found");
@@ -555,7 +573,7 @@ app.get('/objstore/illustrations/:filename', async (req, res) => {
       "Content-Type": "image/png",
       "Cache-Control": "public, max-age=2592000, immutable",
     });
-    const readStream = file.createReadStream();
+    const readStream = getSharedStorageClient().bucket(bucketName).file(`public/illustrations/${filename}`).createReadStream();
     readStream.on('error', (err: any) => {
       console.error(`[IllustServe] Stream error for ${filename}:`, err.message);
       if (!res.headersSent) res.status(500).end();
