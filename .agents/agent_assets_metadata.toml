@@ -773,3 +773,45 @@ mtime_ms = 1796801460576
 storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:a3aa5aa5-5b39-456a-a510-7a80e97ba33a/f857a6ad-cfe3-423c-a826-382adfc98f5a/3c20000a-9ed4-4e3c-ae7e-df383ea80f10"
 storage_version_token = "1796801461449480"
 content_type = "text/html"
+
+[[outputs]]
+id = "PMi2NuqCUgk01Pvrg7Xe0"
+uri = "file://generated-artifacts/cover-polish-tests/output/snowy-christmas-wish-polished.png"
+type = "image"
+title = "A Snowy Christmas Wish — polished test"
+description = "AI-polished comparison copy. Original published cover remains unchanged."
+logical_id = "362e748b-f7fc-499a-bf12-30da4a67462a"
+content_hash = "sha256:cca17b375fda85b179ccfb5446600c9237f76d75747cfb8a76602d42bf026f18"
+size = 2406582
+mtime_ms = 1797214502295
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:a3aa5aa5-5b39-456a-a510-7a80e97ba33a/362e748b-f7fc-499a-bf12-30da4a67462a/ada8b588-c4d6-4bac-9525-14987cdb3c77"
+storage_version_token = "1797214601010054"
+content_type = "image/png"
+
+[[outputs]]
+id = "jo3LEqEbdhftrKK_3Kutz"
+uri = "file://generated-artifacts/cover-polish-tests/output/night-santa-lost-glasses-polished.png"
+type = "image"
+title = "The Night Santa Lost His Glasses — polished test"
+description = "AI-polished comparison copy. Original published cover remains unchanged."
+logical_id = "8d9b98c5-8bfe-434c-b6f1-3f39cc56f18f"
+content_hash = "sha256:3eb2c0c2ab68d448eac65872ed134acae299dcb3e3da80c099550e76e16b3f33"
+size = 2423026
+mtime_ms = 1797214504255
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:a3aa5aa5-5b39-456a-a510-7a80e97ba33a/8d9b98c5-8bfe-434c-b6f1-3f39cc56f18f/e349a4cb-a951-45f0-a0eb-4c9c3cae49ff"
+storage_version_token = "1797214601674686"
+content_type = "image/png"
+
+[[outputs]]
+id = "z5mwWU50dPF198ZVmU51z"
+uri = "file://generated-artifacts/cover-polish-tests/output/christmas-chronicles-starry-pines-polished.png"
+type = "image"
+title = "The Christmas Chronicles of Starry Pines — polished test"
+description = "AI-polished comparison copy. Original published cover remains unchanged."
+logical_id = "ee59af09-d064-467e-85c9-239038343c3c"
+content_hash = "sha256:53cd58601c82a7b01e465b72d84b3b280dd9bc6da5d82b5044f2ba134f20ceaf"
+size = 2438652
+mtime_ms = 1797214568743
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:a3aa5aa5-5b39-456a-a510-7a80e97ba33a/ee59af09-d064-467e-85c9-239038343c3c/c1f9d1a5-368a-4e3f-a65e-35969f062be4"
+storage_version_token = "1797214602300441"
+content_type = "image/png"
