@@ -1405,6 +1405,9 @@ function ContentStudioMain() {
     nextTitle: string;
     nextId: number | null;
     running: boolean;
+    stopping?: boolean;
+    stopped?: boolean;
+    activeGenerationScopes?: number;
     failed: string[];
     stage?: "idle" | "cover_analysis" | "outline" | "writing" | "illustrating" | "quality_check" | "repairing";
     stageDetail?: string;
@@ -1444,6 +1447,7 @@ function ContentStudioMain() {
   const [illustrationLiveProgress, setIllustrationLiveProgress] = useState<{
     running: boolean; bookId: number | null; bookTitle: string;
     totalBooks: number; completedBooks: number; currentImage: number; totalImages: number;
+    stopping?: boolean; stopped?: boolean; activeGenerationScopes?: number;
     lastActivityAt?: string | null; lastError?: string | null; stalled?: boolean; idleSeconds?: number;
   }>({ running: false, bookId: null, bookTitle: "", totalBooks: 0, completedBooks: 0, currentImage: 0, totalImages: 0, stalled: false, idleSeconds: 0 });
 
@@ -1670,7 +1674,9 @@ function ContentStudioMain() {
           setIllustrationGenRunning(false);
           queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts"] });
           fetchIllustrationNeeds();
-          toast({ title: "Content Generation Complete", description: `Generated content for ${data.completed - data.failed.length} ebooks` });
+          toast(data.stopped
+            ? { title: "Content generation stopped", description: "No more writing or dialogue requests are running." }
+            : { title: "Content Generation Complete", description: `Generated content for ${data.completed - data.failed.length} ebooks` });
         }
       } catch (err: any) {
         consecutiveFailures++;
@@ -1687,12 +1693,17 @@ function ContentStudioMain() {
 
   const stopContentGen = async () => {
     try {
-      await fetch("/api/content-studio/stop-content-gen", {
+      const resp = await fetch("/api/content-studio/stop-content-gen", {
         method: "POST",
         headers: { "x-admin-token": localStorage.getItem("ebgz_admin_token") || "" },
       });
-      setContentGenRunning(false);
-      toast({ title: "Writing stopped", description: "Prose / dialogue generation was told to stop." });
+      if (!resp.ok) throw new Error("Failed to stop writing");
+      const data = await resp.json();
+      setContentGenProgress(data.content);
+      setContentGenRunning(Boolean(data.content?.running));
+      toast(data.content?.stopping
+        ? { title: "Stopping writing", description: "The active provider request is being cancelled." }
+        : { title: "Writing stopped", description: "No writing or dialogue requests are running." });
     } catch {
       toast({ title: "Error", description: "Failed to stop writing", variant: "destructive" });
     }
@@ -1711,9 +1722,12 @@ function ContentStudioMain() {
           headers: { "x-admin-token": localStorage.getItem("ebgz_admin_token") || "" },
         });
       }
-      setIllustrationGenRunning(false);
-      setIllustrationLiveProgress((prev) => ({ ...prev, running: false }));
-      toast({ title: "Art stopped", description: "Illustration generation was told to stop. If it keeps going, stop the Replit process." });
+      const data = await resp.json();
+      setIllustrationLiveProgress(data.illustrations);
+      setIllustrationGenRunning(Boolean(data.illustrations?.running));
+      toast(data.illustrations?.stopping
+        ? { title: "Stopping illustrations", description: "The active image request is being cancelled." }
+        : { title: "Art stopped", description: "No illustration requests are running." });
     } catch {
       toast({ title: "Error", description: "Failed to stop illustrations — stop the Replit app to halt spend", variant: "destructive" });
     }
@@ -1730,10 +1744,15 @@ function ContentStudioMain() {
         await stopIllustrationGen();
         return;
       }
-      setContentGenRunning(false);
-      setIllustrationGenRunning(false);
-      setIllustrationLiveProgress((prev) => ({ ...prev, running: false }));
-      toast({ title: "Everything stopped", description: "Writing/dialogue and illustrations were told to stop." });
+      const data = await resp.json();
+      setContentGenProgress(data.content);
+      setContentGenRunning(Boolean(data.content?.running));
+      setIllustrationLiveProgress(data.illustrations);
+      setIllustrationGenRunning(Boolean(data.illustrations?.running));
+      const stopping = data.content?.stopping || data.illustrations?.stopping;
+      toast(stopping
+        ? { title: "Stopping everything", description: "Active provider requests are being cancelled." }
+        : { title: "Everything stopped", description: "No writing, dialogue, or illustration requests are running." });
     } catch {
       toast({ title: "Error", description: "Failed to stop all jobs", variant: "destructive" });
     }
@@ -1982,12 +2001,16 @@ function ContentStudioMain() {
       >
         <div className="container mx-auto flex flex-wrap items-center justify-between gap-2">
           <p className={`text-sm ${anyGenRunning ? "text-red-100" : "text-muted-foreground"}`}>
-            {contentGenRunning && illustrationLiveProgress.running
+            {contentGenProgress.stopping || illustrationLiveProgress.stopping
+              ? "Stop requested — cancelling active AI requests…"
+              : contentGenRunning && illustrationLiveProgress.running
               ? "Writing/dialogue and illustrations are running — stop either one, or stop everything."
               : contentGenRunning
                 ? "Writing / dialogue work is running."
                 : illustrationLiveProgress.running || illustrationGenRunning
                   ? "Illustration generation is running."
+                  : contentGenProgress.stopped || illustrationLiveProgress.stopped
+                    ? "Generation stopped — no active AI requests remain."
                   : "Stop controls (enabled when a job is running)"}
           </p>
           <div className="flex flex-wrap gap-2">
@@ -1996,27 +2019,27 @@ function ContentStudioMain() {
               variant="outline"
               className="border-amber-400/70 text-amber-200 h-8"
               onClick={stopContentGen}
-              disabled={!contentGenRunning}
+              disabled={!contentGenRunning || Boolean(contentGenProgress.stopping)}
               data-testid="button-stop-writing-banner"
             >
-              Stop writing/dialogue
+              {contentGenProgress.stopping ? "Stopping writing…" : "Stop writing/dialogue"}
             </Button>
             <Button
               size="sm"
               variant="outline"
               className="border-purple-300/70 text-purple-100 h-8"
               onClick={stopIllustrationGen}
-              disabled={!illustrationLiveProgress.running && !illustrationGenRunning}
+              disabled={(!illustrationLiveProgress.running && !illustrationGenRunning) || Boolean(illustrationLiveProgress.stopping)}
               data-testid="button-stop-art-banner"
             >
-              Stop art
+              {illustrationLiveProgress.stopping ? "Stopping art…" : "Stop art"}
             </Button>
             <Button
               size="sm"
               variant="destructive"
               className="h-8"
               onClick={stopAllGen}
-              disabled={!anyGenRunning}
+              disabled={!anyGenRunning || Boolean(contentGenProgress.stopping && illustrationLiveProgress.stopping)}
               data-testid="button-stop-all-gen"
             >
               <X className="h-4 w-4 mr-1" />
