@@ -659,7 +659,7 @@ export default function BookReader() {
     const match = draft.topic.match(/by\s+(.+?)\.\s/);
     return match ? match[1] : "";
   }, [isClassicBook, draft?.topic]);
-  const publisherLabel = isClassicBook && classicAuthor ? classicAuthor : "EbookGamez";
+  const publisherLabel = isClassicBook && classicAuthor ? classicAuthor : "EbookGamez.com";
   const chapters = useMemo(() => {
     if (!draft?.content) return [];
     const content = isActivityOrWorkbookGenre(draft.genre)
