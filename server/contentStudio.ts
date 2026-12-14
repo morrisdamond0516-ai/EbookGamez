@@ -6516,7 +6516,10 @@ export async function autoRepairAndPromoteAfterPipeline(draftId: number): Promis
   }
 
   const [fresh] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
-  const gate = await runPublishPipelineGate(fresh!, { strict: true });
+  const gate = await runPublishPipelineGate(fresh!, {
+    strict: true,
+    allowDeterministicRepairs: true,
+  });
   if (!gate.pass) {
     console.log(
       `[AutoRepair] "${title}" — still FAIL after repair: ${gate.issues.join("; ")} — keeping draft`,
@@ -6860,7 +6863,10 @@ export async function bulkPublishReady(options?: {
         continue;
       }
       // Always re-run the strict gate before publish — including drafts already marked ready.
-      let gate = await runPublishPipelineGate(draft, { strict: true });
+      let gate = await runPublishPipelineGate(draft, {
+        strict: true,
+        allowDeterministicRepairs: true,
+      });
       if (!gate.pass) {
         console.log(`[Bulk Publish] GATE FAIL #${draft.id} "${title}": ${gate.issues.join("; ")} — auto-repairing`);
         const repair = await autoRepairAndPromoteAfterPipeline(draft.id);
@@ -7117,6 +7123,8 @@ export async function bulkPublishReady(options?: {
 export type PublishPipelineGateOptions = {
   verifyGenre?: boolean;
   dialogueCheck?: boolean;
+  /** Allow safe manuscript repairs only from a mutation-capable publish/repair path. */
+  allowDeterministicRepairs?: boolean;
   /** Fiction only — requires hasClimax and score ≥ 6. Never for educational books. */
   climaxCheck?: boolean;
   /** Full reader-quality path: genre + dialogue/instructional + climax (fiction); outline required for fiction & educational. */
@@ -7157,7 +7165,7 @@ export async function runPublishPipelineGate(
   const title = draft.title || draft.topic || "Untitled";
   const issues: string[] = [];
 
-  if (educational && content.trim().length >= 200) {
+  if (options?.allowDeterministicRepairs && educational && content.trim().length >= 200) {
     const shellFix = repairEmptyInstructionalSections(content);
     if (shellFix.removed > 0) {
       content = shellFix.content;
