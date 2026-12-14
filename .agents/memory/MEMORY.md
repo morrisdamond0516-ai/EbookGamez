@@ -8,3 +8,4 @@
 - [Extended titles are distinct books](extended-titles.md) — books sharing a base title with different extended titles and different content are separate books, not duplicates.
 - [Cover style batch selection](cover-style-batch-selection.md) — the user accepts separate batches, each using one style for its assigned books.
 - [Children's fiction safety guidance](children-audience-author-guidance.md) — keep child-specific writing safeguards; assess actual output before changing author guidance.
+- [Illustration placement audit scope](illustration-placement-audit-scope.md) — existing-book audits only fix wrong-place images; leave back-to-back spacing for future books.
