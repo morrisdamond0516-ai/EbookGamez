@@ -10,3 +10,4 @@
 - [Children's fiction safety guidance](children-audience-author-guidance.md) — keep child-specific writing safeguards; assess actual output before changing author guidance.
 - [Illustration placement audit scope](illustration-placement-audit-scope.md) — existing-book audits only fix wrong-place images; leave back-to-back spacing for future books.
 - [Fixed-size flipbook reader scaling](reader-fixed-flipbook-scaling.md) — keep HTMLFlipBook locked to 500x680 fixed geometry with CSS transform scaling, never stretch mode.
+- [AI quality reviews fail closed](ai-quality-reviews-fail-closed.md) — an unavailable, malformed, or incomplete AI review must block approval, never receive a default passing score.

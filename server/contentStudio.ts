@@ -87,6 +87,14 @@ import {
   detectHolidayProfile,
   type BookContextHint,
 } from "@shared/multiAuthorCatalog";
+import {
+  aggregateAIQualityReviewResults,
+  parseAIQualityChunkResult,
+} from "./qualityReviewResult";
+import {
+  ChapterWritingReviewBlockedError,
+  requirePassingChapterReview,
+} from "./chapterWritingGate";
 
 export { BatchOperationGuardError, assessDraftCompleteness, preflightActivityLineRepair } from "./batchOperationGuards";
 export {
@@ -3855,6 +3863,40 @@ Format: Start with "## Chapter ${chapterNum}: [Chapter Title]" then write the fu
           console.warn(`[Content Gen] Chapter ${chapterNum} attempt ${attempt}: still truncated (${reason}) on final attempt — accepting with flag`);
         }
         
+        updateContentGenProgress({
+          stage: "quality_check",
+          stageDetail: `Reviewing chapter ${chapterNum} before continuing`,
+          chapterCurrent: chapterNum,
+          chapterTotal: totalChapters,
+        });
+        const writingReview = await requirePassingChapterReview(
+          async () => {
+            const response = await getContentClient().chat.completions.create({
+              model: contentAIProvider === "replit" ? "gpt-6-luna" : "gpt-6.1-sol",
+              messages: [
+                {
+                  role: "system",
+                  content:
+                    "You are a strict but fair professional book editor and content-suitability reviewer. Read the entire chapter provided. Return only valid JSON.",
+                },
+                {
+                  role: "user",
+                  content: `Review Chapter ${chapterNum} of "${bookTitle}" (${genre || "General"}).\n\nCHAPTER OUTLINE:\n${chapterOutline}\n\nPREVIOUS CHAPTER CONTEXT:\n${previousChapterSummary || "This is the opening chapter."}\n\nCHAPTER TEXT:\n${chapterContent}\n\nEvaluate whether the chapter is coherent and makes sense, whether its dialogue (when present) sounds natural and fits the scene, whether its prose or instruction is clear and readable, whether it follows the outline and genre, and whether it contains placeholder, AI-meta, or obviously nonsensical text. Identify explicit adult content or other material that appears inappropriate for the stated genre or audience; do not treat mature themes as automatically inappropriate when they fit the book.\n\nReturn JSON with this exact shape: {"pass": boolean, "score": integer from 1 to 10, "issues": string[], "summary": non-empty string}.\nPass only if the chapter is coherent, readable, appropriate for its stated genre/audience, and scores at least 6/10. If the content is unreadable, incoherent, or clearly inappropriate for its intended audience, fail it and name the specific issue.`,
+                },
+              ],
+              max_completion_tokens: 1400,
+              temperature: 0.2,
+            });
+            const raw = response.choices[0]?.message?.content?.trim() || "";
+            return parseAIQualityChunkResult(raw);
+          },
+          chapterNum,
+          6,
+        );
+        console.log(
+          `[Chapter Quality] Chapter ${chapterNum} passed before continuing (${writingReview.score}/10): ${writingReview.summary}`,
+        );
+
         allChapterContent.push(chapterContent);
         previousChapterSummary = chapterContent.substring(0, 300);
         chapterWritten = true;
@@ -3881,6 +3923,9 @@ Format: Start with "## Chapter ${chapterNum}: [Chapter Title]" then write the fu
       } catch (error: any) {
         throwIfGenerationCancelled();
         console.error(`[Content Gen] Chapter ${chapterNum} attempt ${attempt} failed:`, formatOpenAIError(error));
+        if (error instanceof ChapterWritingReviewBlockedError) {
+          throw error;
+        }
         if (isTransportFailure(error)) {
           consecutiveTransportFailures++;
           if (consecutiveTransportFailures >= 2) {
@@ -4701,7 +4746,11 @@ export async function checkDialogueQuality(content: string, title: string, genre
 
   const chapterMatches = [...content.matchAll(/##\s*Chapter\s+(\d+)/gi)];
   if (chapterMatches.length === 0) {
-    return { pass: true, issues: [], summary: "No chapters found to check" };
+    return {
+      pass: false,
+      issues: ["AI quality review was not performed because no chapter headings were found."],
+      summary: "Review incomplete. The book was not fully reviewed, so it cannot pass.",
+    };
   }
 
   const MAX_CHARS_PER_CHUNK = 380000;
@@ -4726,9 +4775,8 @@ export async function checkDialogueQuality(content: string, title: string, genre
 
   console.log(`[Dialogue Check] "${title}" — analyzing entire book (${fullText.length} chars, ${chunks.length} chunk(s), ${chapterMatches.length} chapters)`);
 
-  const allIssues: string[] = [];
-  const allScores: number[] = [];
-  const allSummaries: string[] = [];
+  const completedReviews = [];
+  const failedSections: string[] = [];
 
   for (let ci = 0; ci < chunks.length; ci++) {
     const chunkLabel = chunks.length > 1 ? ` (part ${ci + 1}/${chunks.length})` : "";
@@ -4802,33 +4850,28 @@ SCORING: Set "pass" to true if score >= 6. Be fair — minor stylistic preferenc
       });
 
       const raw = response.choices[0]?.message?.content?.trim() || "";
-      const cleaned = raw.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
-      const result = JSON.parse(cleaned);
-
-      allScores.push(result.score || 5);
-      allSummaries.push(result.summary || "No summary");
-      if (Array.isArray(result.issues)) {
-        allIssues.push(...result.issues);
-      }
+      const result = parseAIQualityChunkResult(raw);
+      completedReviews.push(result);
 
       console.log(`[Dialogue Check] "${title}"${chunkLabel} — score: ${result.score}/10, pass: ${result.pass}, issues: ${(result.issues || []).length}`);
     } catch (err: any) {
       console.error(`[Dialogue Check] Failed for "${title}"${chunkLabel}:`, err.message || err);
-      allScores.push(7);
-      allSummaries.push("Check failed for this section — not blocking");
+      failedSections.push(chunkLabel.trim() || "whole book");
     }
   }
 
-  const avgScore = allScores.length > 0 ? Math.round((allScores.reduce((a, b) => a + b, 0) / allScores.length) * 10) / 10 : 7;
-  const pass = avgScore >= 6;
-  const summary = allSummaries.length === 1 ? allSummaries[0] : `Average score ${avgScore}/10 across ${chunks.length} sections. ${allSummaries[allSummaries.length - 1]}`;
-
-  console.log(`[Dialogue Check] "${title}" FINAL — score: ${avgScore}/10, pass: ${pass}, total issues: ${allIssues.length}, summary: ${summary}`);
-  if (allIssues.length > 0) {
-    console.log(`[Dialogue Check] All issues: ${allIssues.join('; ')}`);
+  const finalResult = aggregateAIQualityReviewResults(
+    completedReviews,
+    failedSections,
+    6,
+    fiction ? "Dialogue quality" : "Writing quality",
+  );
+  console.log(`[Dialogue Check] "${title}" FINAL — pass: ${finalResult.pass}, total issues: ${finalResult.issues.length}, summary: ${finalResult.summary}`);
+  if (finalResult.issues.length > 0) {
+    console.log(`[Dialogue Check] All issues: ${finalResult.issues.join('; ')}`);
   }
 
-  return { pass, issues: allIssues, summary };
+  return finalResult;
 }
 
 /**
@@ -4845,7 +4888,11 @@ export async function checkInstructionalMaterialsQuality(
 ): Promise<{ pass: boolean; issues: string[]; summary: string }> {
   const chapterMatches = [...content.matchAll(/##\s*Chapter\s+(\d+)/gi)];
   if (chapterMatches.length === 0) {
-    return { pass: true, issues: [], summary: "No chapters found to check" };
+    return {
+      pass: false,
+      issues: ["Instructional materials review was not performed because no chapter headings were found."],
+      summary: "Review incomplete. The book was not fully reviewed, so it cannot pass.",
+    };
   }
 
   const MAX_CHARS_PER_CHUNK = 380000;
@@ -4876,9 +4923,8 @@ export async function checkInstructionalMaterialsQuality(
     (p) => `${p.id}: ${p.name} — ${p.ourCheck}`,
   ).join("\n");
 
-  const allIssues: string[] = [];
-  const allScores: number[] = [];
-  const allSummaries: string[] = [];
+  const completedReviews = [];
+  const failedSections: string[] = [];
 
   for (let ci = 0; ci < chunks.length; ci++) {
     const chunkLabel = chunks.length > 1 ? ` (part ${ci + 1}/${chunks.length})` : "";
@@ -4927,40 +4973,29 @@ SCORING: pass=true if score >= ${EDUCATIONAL_INSTRUCTIONAL_MIN_SCORE}.
       });
 
       const raw = response.choices[0]?.message?.content?.trim() || "";
-      const cleaned = raw.replace(/```json\s*/gi, "").replace(/```\s*/g, "").trim();
-      const result = JSON.parse(cleaned);
-
-      allScores.push(result.score || 5);
-      allSummaries.push(result.summary || "No summary");
-      if (Array.isArray(result.issues)) {
-        allIssues.push(...result.issues);
-      }
+      const result = parseAIQualityChunkResult(raw);
+      completedReviews.push(result);
 
       console.log(
         `[Instructional Check] "${title}"${chunkLabel} — score: ${result.score}/10, pass: ${result.pass}, issues: ${(result.issues || []).length}`,
       );
     } catch (err: any) {
       console.error(`[Instructional Check] Failed for "${title}"${chunkLabel}:`, err.message || err);
-      allScores.push(7);
-      allSummaries.push("Check failed for this section — not blocking");
+      failedSections.push(chunkLabel.trim() || "whole book");
     }
   }
 
-  const avgScore =
-    allScores.length > 0
-      ? Math.round((allScores.reduce((a, b) => a + b, 0) / allScores.length) * 10) / 10
-      : 7;
-  const pass = avgScore >= EDUCATIONAL_INSTRUCTIONAL_MIN_SCORE;
-  const summary =
-    allSummaries.length === 1
-      ? allSummaries[0]
-      : `Average score ${avgScore}/10 across ${chunks.length} sections. ${allSummaries[allSummaries.length - 1]}`;
-
+  const finalResult = aggregateAIQualityReviewResults(
+    completedReviews,
+    failedSections,
+    EDUCATIONAL_INSTRUCTIONAL_MIN_SCORE,
+    "Instructional quality",
+  );
   console.log(
-    `[Instructional Check] "${title}" FINAL — score: ${avgScore}/10, pass: ${pass}, total issues: ${allIssues.length}, summary: ${summary}`,
+    `[Instructional Check] "${title}" FINAL — pass: ${finalResult.pass}, total issues: ${finalResult.issues.length}, summary: ${finalResult.summary}`,
   );
 
-  return { pass, issues: allIssues, summary };
+  return finalResult;
 }
 
 export async function checkClimaxPresence(content: string, title: string, genre: string): Promise<{ hasClimax: boolean; score: number; analysis: string }> {
@@ -5865,7 +5900,10 @@ async function generateContentForDraftInternal(draftId: number): Promise<string>
           }
         : {}),
     });
-    if (!cancelled) await db.update(draftEbooks).set({ status: "failed" }).where(eq(draftEbooks.id, draftId));
+    if (!cancelled) {
+      const status = error instanceof ChapterWritingReviewBlockedError ? "draft" : "failed";
+      await db.update(draftEbooks).set({ status }).where(eq(draftEbooks.id, draftId));
+    }
     throw error;
   }
 }

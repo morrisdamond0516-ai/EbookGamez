@@ -153,7 +153,11 @@ This checklist documents every problem discovered during ebook generation and co
 - The repair system's `isComplete` check enforces ALL critical checks (structural + dialogue) before setting status to "ready"
 - Books that fail ANY critical check remain in "draft" status
 - The scan-completeness endpoint checks all structural items
-- AI Dialogue Quality Check (`checkDialogueQuality()`) reads the ENTIRE book and evaluates dialogue/prose quality using GPT-4o-mini — books scoring below 6/10 stay in draft
+- AI Dialogue Quality Check (`checkDialogueQuality()`) reads the ENTIRE book and evaluates dialogue/prose quality using GPT-4o-mini — books scoring below 6/10 stay in draft; every chunk must return a valid score and explicit pass result, or the review fails closed
+- AI review errors, malformed responses, missing/invalid scores, and books without chapter headings are unreviewed and MUST NOT receive a fabricated passing score
+- During writing, review each completed chapter before generating the next chapter; stop generation and keep the book in draft if the chapter review fails or is unavailable
+- The during-writing chapter gate supplements, but does not replace, the final full-book quality review before publication
+- Instructional Materials Quality Check also fails closed if any reviewed section cannot be evaluated
 - Final Sweep (`POST /api/content-studio/sweep-ready`) runs structural + dialogue checks on ALL "ready" books before bulk publish
 - Bulk Publish (`POST /api/content-studio/bulk-publish-ready`) publishes all "ready" books that passed the sweep
 
