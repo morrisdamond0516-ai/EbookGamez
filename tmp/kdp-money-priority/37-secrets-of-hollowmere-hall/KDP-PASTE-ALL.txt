@@ -5,7 +5,7 @@ Batch date: 2026-12-14
 Bucket: fiction
 Why this rank: Gothic / haunted-hall searches — mystery-horror crossover
 Quality: passed_structural (64818 words)
-Draft ID: 712
+Draft ID: 997
 Catalog ID: n/a
 Existing pack folder: tmp/kdp-upload-now/22-secrets-of-hollowmere-hall
 

@@ -5,7 +5,7 @@ Batch date: 2026-12-14
 Bucket: fiction
 Why this rank: Contemporary romance with strong place/title searchability
 Quality: passed_structural (77646 words)
-Draft ID: 718
+Draft ID: 1003
 Catalog ID: n/a
 Existing pack folder: tmp/kdp-upload-now/12-the-house-on-briar-lane
 

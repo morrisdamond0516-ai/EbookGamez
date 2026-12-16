@@ -1,5 +1,5 @@
-START HERE — WHAT TO UPLOAD TO KDP
-==================================
+START HERE — KDP AND DRAFT2DIGITAL UPLOADS
+==========================================
 
 For EACH numbered book folder:
 
@@ -13,6 +13,11 @@ For EACH numbered book folder:
     KEYWORDS-ONLY.txt         → the 7 keywords
     CATEGORIES-ONLY.txt       → category paths
     kdp-listing.txt           → full original listing
+
+  DRAFT2DIGITAL
+    D2D-PASTE-ALL.txt         → fields, BISACs, and channel choices
+    Use the same EPUB and front-cover JPG listed above.
+    Do not enroll in KDP Select if you also distribute through D2D.
 
 If you only opened DESCRIPTION-ONLY.txt, you will NOT see keywords.
 Keywords are in KEYWORDS-ONLY.txt and KDP-PASTE-ALL.txt.

@@ -5,7 +5,7 @@ Batch date: 2026-12-14
 Bucket: fiction
 Why this rank: Near-future tech thriller — sci-fi + suspense crossover sales
 Quality: passed_structural (66291 words)
-Draft ID: 709
+Draft ID: 828
 Catalog ID: 713
 Existing pack folder: tmp/kdp-upload-now/06-the-last-upload
 

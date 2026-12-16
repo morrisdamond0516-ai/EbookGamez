@@ -5,7 +5,7 @@ Batch date: 2026-12-14
 Bucket: fiction
 Why this rank: Bookish fantasy — BookTok-friendly, library/magic searches
 Quality: passed_structural (87656 words)
-Draft ID: 714
+Draft ID: 995
 Catalog ID: n/a
 Existing pack folder: tmp/kdp-upload-now/31-the-midnight-librarian
 

@@ -22,12 +22,18 @@ artwork remain intact. A dark matte fills the unused portrait area where
 needed. This avoids cutting text off, but the square artwork may look smaller
 than a purpose-built portrait cover.
 
-This refresh covers digital ebook covers only. Paperback and hardcover front
-images and full-wrap PDFs were not changed. KDP print covers require
-book-specific wrap dimensions based on trim size, page count, and paper.
-This guide supersedes older `COVER-DIMENSIONS.txt` crop notes for the three
-digital cover files listed above.
+The 20 money-priority folders ranked 21–40 now include EPUBs exported from
+their verified published drafts. Five old draft IDs in the upload notes pointed
+to unrelated schoolbooks; those notes now reference the matching story drafts.
+The four children's-book folders now include D2D paste sheets based on their
+existing descriptions, keywords, prices, reading ages, and current BISAC
+headings.
 
-The cover refresh does not complete every book-upload packet: the 20
-money-priority folders ranked 21–40 currently lack `UPLOAD-1-MANUSCRIPT`
-files, and the four children's-book folders do not have D2D paste sheets.
+This covers ebook uploads only. Paperback and hardcover front images and
+full-wrap PDFs were not changed. KDP print covers require book-specific wrap
+dimensions based on trim size, page count, and paper. This guide supersedes
+older `COVER-DIMENSIONS.txt` crop notes for the three digital cover files
+listed above.
+
+The children's D2D category codes were checked against the 2026 BISAC
+Juvenile Fiction list: https://www.bisg.org/juvenile-fiction
