@@ -37,3 +37,8 @@ listed above.
 
 The children's D2D category codes were checked against the 2026 BISAC
 Juvenile Fiction list: https://www.bisg.org/juvenile-fiction
+
+All 47 EPUB archives passed ZIP, title, chapter, and embedded-cover checks.
+Twenty previously present EPUBs had a compressed `mimetype` entry; only those
+archive containers were normalized. The SHA-256 hash of every internal file
+was unchanged during normalization.
