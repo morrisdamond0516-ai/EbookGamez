@@ -1,0 +1,18 @@
+KDP PRINT-READY SPECS — The Lighthouse Keeper's Promise
+======================================================
+Trim size:           6" x 9" (No Bleed)
+Ink & Paper:         Black & White interior with White paper
+Final page count:    302 pages (even, exact PDF page count)
+Chapters / Images:   17 sections, 0 embedded illustrations
+Margins:             Top 0.75", Bottom 0.75", Inside (gutter) 0.875", Outside 0.625"
+
+FILES IN THIS FOLDER (print-ready/):
+  1. KDP-INTERIOR-6x9.pdf      → Upload as Manuscript for BOTH Paperback & Hardcover
+  2. KDP-PAPERBACK-WRAP.pdf    → Upload as Paperback Cover (12.93" x 9.25", spine 0.68")
+  3. KDP-HARDCOVER-WRAP.pdf    → Upload as Hardcover Cover (14.445" x 10.417", spine 0.869")
+
+KDP UPLOAD SETTINGS:
+  - Trim Size: 6" x 9"  |  Bleed Settings: No Bleed (PDF only)
+  - Paper: White paper, Black & white interior
+  - Cover: "Upload a cover you already have (print-ready PDF only)"
+  - Barcode checkbox: LEAVE UNCHECKED (Amazon places the ISBN barcode in the clear bottom-right zone)
