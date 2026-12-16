@@ -1,0 +1,69 @@
+KDP / STORE PASTE SHEET — #10 A Carpenter's Quiet Promise
+==============================
+Money rank: 10 / 40
+Batch date: 2026-12-12
+Bucket: fiction
+Why this rank: Small-town / bookish romance searches are evergreen organic traffic
+Quality: passed_structural (85358 words)
+Draft ID: 630
+Catalog ID: 620
+Existing pack folder: tmp/kdp-upload-now/01-a-carpenter-s-quiet-promise
+
+FILES TO UPLOAD (KDP Kindle):
+  Manuscript → EPUB (separate from cover)
+  Cover      → front-only JPG 1600×2560+
+Paperback: interior PDF + Cover Creator or wrap PDF (never ebook JPG as wrap)
+
+--- CORE METADATA (all platforms) ---
+Title: A Carpenter's Quiet Promise
+Subtitle: A Heartfelt Small-Town Love Story
+Author / imprint: EbookGamez
+Language: English
+Audience: Adult
+Reading age: 18 to 100
+Sexually explicit: No
+Formats: both
+AI-generated text: YES — disclose
+AI-generated images: YES — disclose
+DRM (KDP suggest): Yes
+Royalty plan (KDP ebook): 70%
+
+--- PRICING ---
+EBOOK list price:      $4.99
+PAPERBACK list price:  $14.99
+(Adjust if KDP print minimum is higher; keep ebook in $2.99–$9.99 for 70% royalty.)
+
+--- DESCRIPTION (paste) ---
+A big-city editor relocates to a small Vermont town to save her grandmother's failing bookshop. The stubborn local carpenter hired for renovations challenges every assumption she has about success, happiness, and where she truly belongs.
+
+--- 7 KEYWORDS (one per KDP slot) ---
+1. small town romance
+2. bookshop romance novel
+3. carpenter romance story
+4. contemporary romance ebook
+5. second chance love story
+6. heartfelt romance fiction
+7. kindle romance novel
+
+--- CATEGORIES (pick 2–3 in each store UI) ---
+1. Books > Romance > Contemporary
+2. Kindle Store > Kindle eBooks > Romance > Contemporary
+3. Books > Literature & Fiction > Genre Fiction
+
+BISAC / other-store category hints:
+1. Romance > Contemporary
+2. Kindle eBooks > Romance > Contemporary
+3. Literature & Fiction > Genre Fiction
+
+--- OTHER PLATFORMS ---
+• Draft2Digital: open D2D-PASTE-ALL.txt in this folder (BISAC + channels)
+• Apple Books / Google Play / Kobo: EPUB + front cover; adult fiction age band 18+
+• Enroll KDP Select (KU) only if you want Amazon exclusivity for 90 days
+• Wide (D2D): skip KDP Select; use same description + BISAC + keywords
+• Do not enroll in KDP Select if distributing wide on D2D
+
+--- PRE-UPLOAD REQUIREMENTS ---
+• None beyond standard KDP file separation
+
+
+--- END ---

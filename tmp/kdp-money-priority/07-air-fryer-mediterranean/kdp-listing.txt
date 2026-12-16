@@ -1,0 +1,59 @@
+KDP PASTE SHEET — #7 Air Fryer Mediterranean
+==============================
+
+FILES TO UPLOAD:
+  Manuscript → UPLOAD-1-MANUSCRIPT.epub
+  Cover      → UPLOAD-2-COVER.jpg
+
+Title: Air Fryer Mediterranean
+Subtitle: Fast Mediterranean Meals for Busy Cooks
+Author: EbookGamez
+Sexually explicit: No
+Primary audience: Adult
+Reading age: 18 to 100
+Price ebook: $7.99
+Price paperback: $18.99
+DRM: Yes
+Royalty: 70%
+AI-generated text: YES — disclose
+AI-generated images: YES — disclose
+Draft ID: 353
+Catalog ID: 536
+Money rank: 7 — Air fryer + Mediterranean is a high-volume cookbook search pair
+
+--- DESCRIPTION ---
+Sixty Mediterranean-inspired air fryer recipes designed for busy cooks who want flavorful meals in about 20 minutes or less.
+
+Expect weeknight-friendly ingredients, clear steps, and meal ideas that lean on vegetables, herbs, olive oil, fish, and legumes. Kitchen-test recipes before relying on cook times for your specific air fryer model.
+
+--- 7 KEYWORDS ---
+1. air fryer mediterranean
+2. anti inflammatory recipes
+3. heart healthy cookbook
+4. 20 minute air fryer
+5. mediterranean meal ideas
+6. quick healthy dinners
+7. olive oil vegetable recipes
+
+--- CATEGORIES ---
+1. Books > Cookbooks, Food & Wine > Quick & Easy
+2. Books > Cookbooks, Food & Wine > Regional & International > European > Mediterranean
+3. Kindle Store > Kindle eBooks > Cookbooks, Food & Wine > Special Appliances
+
+--- OTHER PLATFORMS ---
+• Apple Books: title, subtitle, description, category, price, cover JPG, EPUB; disclose AI if asked
+• Google Play Books: same core metadata + book samples; set list price in USD
+• Kobo / Draft2Digital: BISAC categories (map from Amazon browse paths), 7–10 keywords, EPUB + cover
+• ISBN: optional on KDP ebook; recommended if you use D2D/Ingram for wide distribution
+
+--- PRE-UPLOAD ---
+• Remove or qualify disease claims (“heart-healthy,” “anti-inflammatory”) unless substantiated; Amazon health/food claims are scrutinized.
+• Kitchen-test recipes and cook times; note air fryer model variance.
+• Include allergen notes; do not invent nutrition facts.
+• Warning: Consider softening subtitle health claims to lifestyle language if you cannot cite sources.
+• Soften disease claims (heart-healthy / anti-inflammatory) unless sourced
+• Kitchen-test cook times; note air-fryer variance
+
+--- DISCLAIMER (front matter) ---
+DISCLAIMER: Recipes are for general culinary inspiration. They are not medical nutrition therapy and do not diagnose, treat, or prevent disease. Consult a qualified clinician or registered dietitian for personal dietary needs.
+

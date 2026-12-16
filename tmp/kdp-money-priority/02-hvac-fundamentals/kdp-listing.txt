@@ -1,0 +1,66 @@
+KDP PASTE SHEET — #2 HVAC Fundamentals
+==============================
+
+FILES TO UPLOAD:
+  Manuscript → UPLOAD-1-MANUSCRIPT.epub
+  Cover      → UPLOAD-2-COVER.jpg
+
+Title: HVAC Fundamentals
+Subtitle: Safety, Systems, and Career-Ready Basics
+Author: EbookGamez
+Sexually explicit: No
+Primary audience: Adult
+Reading age: 18 to 100
+Price ebook: $9.99
+Price paperback: $17.99
+DRM: Yes
+Royalty: 70%
+AI-generated text: YES — disclose
+AI-generated images: YES — disclose
+Draft ID: 823
+Catalog ID: 735
+Money rank: 2 — Seasonal HVAC spikes + trade training buyers; strong willingness to pay
+
+--- DESCRIPTION ---
+Understand heating, ventilation, and air conditioning from the ground up—with safety first and career-ready clarity.
+
+HVAC Fundamentals covers the core ideas every beginner needs:
+
+• Jobsite safety habits and PPE
+• How heating and cooling systems work together
+• Airflow, comfort, and basic troubleshooting mindset
+• Professional habits that protect customers and careers
+• Clear boundaries: what trainees learn vs. what licensed techs must do
+
+Ideal for students, helpers, and homeowners who want to speak the language of HVAC without cutting corners on safety.
+
+--- 7 KEYWORDS ---
+1. HVAC fundamentals book
+2. heating cooling basics
+3. air conditioning guide
+4. HVAC safety training
+5. home HVAC systems
+6. HVAC career beginner
+7. ventilation basics explained
+
+--- CATEGORIES ---
+1. Books > Engineering & Transportation > Engineering > Mechanical
+2. Books > Crafts, Hobbies & Home > How-to & Home Improvements > Heating, Ventilation & Air Conditioning
+3. Kindle Store > Kindle eBooks > Engineering & Transportation
+
+--- OTHER PLATFORMS ---
+• Apple Books: title, subtitle, description, category, price, cover JPG, EPUB; disclose AI if asked
+• Google Play Books: same core metadata + book samples; set list price in USD
+• Kobo / Draft2Digital: BISAC categories (map from Amazon browse paths), 7–10 keywords, EPUB + cover
+• ISBN: optional on KDP ebook; recommended if you use D2D/Ingram for wide distribution
+
+--- PRE-UPLOAD ---
+• Add EPA/refrigerant and licensed-tech disclaimer (especially any refrigerant-related content).
+• Do not imply the reader can perform licensed refrigerant work without certification.
+• Warning: Refrigerant handling is heavily regulated—keep language educational.
+• Paste requiredDisclaimer into manuscript front matter before EPUB export
+• Keep refrigerant language educational / licensed-tech only
+
+--- DISCLAIMER (front matter) ---
+DISCLAIMER: Educational information only. HVAC and refrigerant work may require certification, licensing, and permits. Improper work can cause injury, property damage, or legal violations. Hire qualified professionals.
+

@@ -1,0 +1,90 @@
+D2D CREATE NEW EBOOK — PASTE SHEET — Money #2
+================================================
+Batch: 2026-12-12  |  Seasonal HVAC spikes + trade training buyers; strong willingness to pay
+
+Do NOT enroll this title in KDP Select if you also distribute via D2D.
+
+======== CREATE NEW EBOOK (Shared Metadata) ========
+
+--- Front Cover Art ---
+I have front cover art: YES
+Upload file: UPLOAD-2-COVER.jpg
+Size: 1600×2560 JPG (meets D2D 1600×2400+ guidance)
+Must include Book Title on the art: YES (baked into cover)
+Do NOT upload a print wraparound here: FRONT ONLY
+
+--- Book Title* ---
+HVAC Fundamentals
+(Subtitle — if D2D asks later / description: Safety, Systems, and Career-Ready Basics)
+
+--- Series ---
+(leave blank — standalone)
+
+--- Publisher ---
+EbookGamez
+
+--- Author Name* ---
+EbookGamez
+(Prioritized Author Names: just this one unless you add co-authors)
+
+--- Language* ---
+English
+
+--- Volume Number ---
+(leave blank)
+
+--- Search Terms (Prioritized Search Terms) ---
+Add in this order (D2D search terms / tags):
+1. HVAC fundamentals book
+2. heating cooling basics
+3. air conditioning guide
+4. HVAC safety training
+5. home HVAC systems
+6. HVAC career beginner
+7. ventilation basics explained
+
+--- Target Audience Age* ---
+SELECT: My book does NOT contain content inappropriate for minors. It is intended for a general audience.
+(Internal note: listing audience Adult, ages 18–100)
+
+--- Filter BISACS* / Prioritized BISAC ---
+Start under: NONFICTION
+Add these in order (#1 = most important; drag to prioritize):
+1. HOM016000 — HOUSE & HOME / Do-It-Yourself / General
+2. TEC005050 — TECHNOLOGY & ENGINEERING / Construction / Heating, Ventilation & Air Conditioning
+3. REF015000 — REFERENCE / Handbooks & Manuals
+
+======== AFTER “Start eBook” (next screens) ========
+
+--- Manuscript ---
+UPLOAD-1-MANUSCRIPT.epub
+
+--- Description / blurb ---
+Understand heating, ventilation, and air conditioning from the ground up—with safety first and career-ready clarity.
+
+HVAC Fundamentals covers the core ideas every beginner needs:
+
+• Jobsite safety habits and PPE
+• How heating and cooling systems work together
+• Airflow, comfort, and basic troubleshooting mindset
+• Professional habits that protect customers and careers
+• Clear boundaries: what trainees learn vs. what licensed techs must do
+
+Ideal for students, helpers, and homeowners who want to speak the language of HVAC without cutting corners on safety.
+
+--- Price (when asked) ---
+Ebook list price: $9.99 USD
+Paperback (if you add print later): $17.99 USD
+
+--- ISBN ---
+Leave blank for free D2D ISBN (or use your own)
+
+--- AI disclosure (if asked) ---
+YES — AI-generated text + images (cover/illustrations)
+
+--- Channels (recommended) ---
+ON: Apple Books, Barnes & Noble, Kobo, Google Play Books, libraries if offered
+OFF: Amazon / Kindle on D2D if this title is already on KDP
+
+--- NOTE ---
+Front-matter disclaimer required in manuscript (see KDP-PASTE-ALL.txt).

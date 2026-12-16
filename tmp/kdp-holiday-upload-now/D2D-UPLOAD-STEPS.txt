@@ -1,0 +1,71 @@
+DRAFT2DIGITAL — WHAT YOU NEED (Christmas holiday books)
+=======================================================
+
+You already have everything in each book folder. Use this as the click-through checklist.
+
+FILES (required)
+----------------
+1. Manuscript: UPLOAD-1-MANUSCRIPT.epub   (user-provided EPUB — D2D will NOT rewrite it)
+2. Cover:      UPLOAD-2-COVER.jpg        (storefront-polished 1600×2560 — also required separately for store thumbnails)
+
+IMPORTANT for user-provided EPUB:
+• Cover image must be inside the EPUB (ours has OPF cover-image + images/cover.jpg)
+• AND upload the same cover again in D2D’s Cover field (stores use that for the thumbnail)
+
+METADATA (required) — paste from D2D-PASTE-ALL.txt
+-------------------------------------------------
+• Title (+ subtitle if listed)
+• Author: EbookGamez
+• Description / blurb
+• Language: English
+• At least 1 BISAC subject (we give 3 — put the FIRST / most relevant first)
+• Release date: today, or a past EbookGamez pub date if republishing
+• Ebook list price (USD)
+• Audience / age band (Children or Young Adult — use the ages in the paste sheet)
+• Self-certification: confirm age audience + BISAC honestly
+
+OPTIONAL BUT USEFUL
+-------------------
+• Keywords / tags (7 listed in each folder)
+• Free D2D ISBN (or your own ISBN)
+• Series name (only if these are in a series — these three are standalone)
+
+CHANNELS (recommended Christmas push)
+-------------------------------------
+ON:
+• Apple Books
+• Barnes & Noble
+• Kobo
+• Google Play Books
+• Library options (OverDrive/Libby, Baker & Taylor) if offered
+
+OFF (if you also upload on Amazon KDP):
+• Amazon / Kindle channel on D2D
+  (avoid double-listing; also do NOT put the title in KDP Select if going wide)
+
+AI DISCLOSURE
+-------------
+• Disclose AI-generated text (all three books)
+• Disclose AI-generated images for the kids books (#883, #884) and for any AI cover
+
+COVER QUALITY
+-------------
+UPLOAD-2-COVER.jpg is already prepared for online storefronts:
+• 1600×2560 fill crop (no letterbox bars)
+• Mild sharpen/contrast so it reads in Amazon/Apple/Kobo/D2D thumbnails
+• FRONT ONLY — title + author already on the art
+
+ORDER OF WORK
+-------------
+1. Open book folder → read D2D-PASTE-ALL.txt
+2. Create new ebook on Draft2Digital
+3. Upload EPUB + cover
+4. Paste title, description, price, ages
+5. Pick BISACs in the order listed (most important first)
+6. Choose stores (skip Amazon if using KDP)
+7. Publish / schedule
+
+Per-book paste sheets:
+  01-a-snowy-christmas-wish/D2D-PASTE-ALL.txt
+  02-the-night-santa-lost-his-glasses/D2D-PASTE-ALL.txt
+  03-the-christmas-chronicles-of-starry-pines/D2D-PASTE-ALL.txt

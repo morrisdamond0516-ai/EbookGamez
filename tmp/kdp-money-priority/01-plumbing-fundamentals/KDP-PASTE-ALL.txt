@@ -1,0 +1,88 @@
+KDP / STORE PASTE SHEET — #1 Plumbing Fundamentals
+==============================
+Money rank: 1 / 40
+Batch date: 2026-12-12
+Bucket: high_intent
+Why this rank: High-intent DIY/trade search; buyers pay $15–$30 for problem solvers
+Quality: passed_structural (50992 words)
+Draft ID: 825
+Catalog ID: 730
+Pack folder: export manuscript/cover via script/export-kdp-pack.ts --ids=730
+
+FILES TO UPLOAD (KDP Kindle):
+  Manuscript → EPUB (separate from cover)
+  Cover      → front-only JPG 1600×2560+
+Paperback: interior PDF + Cover Creator or wrap PDF (never ebook JPG as wrap)
+
+--- CORE METADATA (all platforms) ---
+Title: Plumbing Fundamentals
+Subtitle: Jobsite Safety, Tools, and Core Residential Skills
+Author / imprint: EbookGamez
+Language: English
+Audience: Adult
+Reading age: 18 to 100
+Sexually explicit: No
+Formats: both
+AI-generated text: YES — disclose
+AI-generated images: YES — disclose
+DRM (KDP suggest): Yes
+Royalty plan (KDP ebook): 70%
+
+--- PRICING ---
+EBOOK list price:      $9.99
+PAPERBACK list price:  $17.99
+(Adjust if KDP print minimum is higher; keep ebook in $2.99–$9.99 for 70% royalty.)
+
+--- DESCRIPTION (paste) ---
+Build a solid foundation in residential plumbing—from safety and tools to the systems that keep water moving safely through a home.
+
+Plumbing Fundamentals is written for students, apprentices, and serious DIYers who want clear explanations without fluff. You’ll learn:
+
+• Jobsite safety, PPE, and hazard awareness
+• Core tools and how professionals use them
+• Water supply and drain concepts in plain language
+• Practical habits that prevent costly mistakes
+• When DIY stops and a licensed plumber must take over
+
+Use this as a study companion or a careful homeowner reference—not as a license to ignore local codes.
+
+IMPORTANT: Plumbing mistakes can cause flooding, mold, and contamination. Follow local codes and hire licensed professionals when required.
+
+--- 7 KEYWORDS (one per KDP slot) ---
+1. residential plumbing basics
+2. home plumbing guide
+3. DIY plumbing safety
+4. drain supply systems
+5. plumbing apprenticeship book
+6. fixture installation basics
+7. homeowner plumbing manual
+
+--- CATEGORIES (pick 2–3 in each store UI) ---
+1. Books > Crafts, Hobbies & Home > How-to & Home Improvements > Plumbing & Household Fixtures
+2. Books > Engineering & Transportation > Engineering > Civil & Environmental
+3. Kindle Store > Kindle eBooks > Crafts, Hobbies & Home > How-to & Home Improvements
+
+BISAC / other-store category hints:
+1. Crafts, Hobbies & Home > How-to & Home Improvements > Plumbing & Household Fixtures
+2. Engineering & Transportation > Engineering > Civil & Environmental
+3. Kindle eBooks > Crafts, Hobbies & Home > How-to & Home Improvements
+
+--- OTHER PLATFORMS ---
+• Draft2Digital: open D2D-PASTE-ALL.txt in this folder (BISAC + channels)
+• Apple Books: title, subtitle, description, category, price, cover JPG, EPUB; disclose AI if asked
+• Google Play Books: same core metadata + book samples; set list price in USD
+• Kobo / Draft2Digital: BISAC categories (map from Amazon browse paths), 7–10 keywords, EPUB + cover
+• ISBN: optional on KDP ebook; recommended if you use D2D/Ingram for wide distribution
+• Do not enroll in KDP Select if distributing wide on D2D
+
+--- PRE-UPLOAD REQUIREMENTS ---
+• Add licensed-plumber / code disclaimer in front matter.
+• Verify local-code language is general (not claiming universal compliance).
+• Warning: Trade how-to titles get extra scrutiny if they encourage unsafe work.
+• Paste requiredDisclaimer into manuscript front matter before EPUB export
+• Licensed plumber skim recommended (liability)
+
+--- REQUIRED DISCLAIMER (paste into manuscript FRONT MATTER) ---
+DISCLAIMER: Educational use only. Plumbing work may require permits and a licensed plumber. Improper work can cause water damage, contamination, or injury. Follow local codes and manufacturer instructions.
+
+--- END ---

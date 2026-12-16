@@ -1,0 +1,6 @@
+Open each book folder → COVERS\
+  1-DIGITAL-KDP-and-D2D.jpg
+  2-PAPERBACK-FRONT.jpg
+  3-HARDCOVER-FRONT.jpg
+
+Built from original cover art only (no new AI images, no blur pads).

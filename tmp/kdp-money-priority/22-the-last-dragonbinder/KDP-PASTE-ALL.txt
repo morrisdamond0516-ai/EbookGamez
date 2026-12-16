@@ -1,0 +1,69 @@
+KDP / STORE PASTE SHEET — #22 The Last Dragonbinder
+==============================
+Money rank: 22 / 40
+Batch date: 2026-12-14
+Bucket: fiction
+Why this rank: Dragon fantasy / romantasy-adjacent — high search + series potential
+Quality: passed_structural (90064 words)
+Draft ID: 613
+Catalog ID: n/a
+Existing pack folder: tmp/kdp-upload-now/29-the-last-dragonbinder-chronicles-of-the-ember-throne
+
+FILES TO UPLOAD (KDP Kindle):
+  Manuscript → EPUB (separate from cover)
+  Cover      → front-only JPG 1600×2560+
+Paperback: interior PDF + Cover Creator or wrap PDF (never ebook JPG as wrap)
+
+--- CORE METADATA (all platforms) ---
+Title: The Last Dragonbinder
+Subtitle: Chronicles of the Ember Throne
+Author / imprint: EbookGamez
+Language: English
+Audience: Adult
+Reading age: 18 to 100
+Sexually explicit: No
+Formats: both
+AI-generated text: YES — disclose
+AI-generated images: YES — disclose
+DRM (KDP suggest): Yes
+Royalty plan (KDP ebook): 70%
+
+--- PRICING ---
+EBOOK list price:      $4.99
+PAPERBACK list price:  $14.99
+(Adjust if KDP print minimum is higher; keep ebook in $2.99–$9.99 for 70% royalty.)
+
+--- DESCRIPTION (paste) ---
+The last dragonbinder inherits a dying bond and a throne that burns anyone who kneels too easily. Epic fantasy for readers of dragon contracts, found family, and fire that remembers.
+
+--- 7 KEYWORDS (one per KDP slot) ---
+1. dragon binder fantasy
+2. dragon rider epic fantasy
+3. ember throne fantasy novel
+4. mythical creatures kindle
+5. romantasy adjacent fantasy
+6. complete dragon fantasy
+7. epic fantasy ebook
+
+--- CATEGORIES (pick 2–3 in each store UI) ---
+1. Books > Science Fiction & Fantasy > Fantasy > Dragons & Mythical Creatures
+2. Books > Science Fiction & Fantasy > Fantasy > Epic
+3. Kindle Store > Kindle eBooks > Science Fiction & Fantasy > Fantasy
+
+BISAC / other-store category hints:
+1. Science Fiction & Fantasy > Fantasy > Dragons & Mythical Creatures
+2. Science Fiction & Fantasy > Fantasy > Epic
+3. Kindle eBooks > Science Fiction & Fantasy > Fantasy
+
+--- OTHER PLATFORMS ---
+• Draft2Digital: open D2D-PASTE-ALL.txt in this folder (BISAC + channels)
+• Apple Books / Google Play / Kobo: EPUB + front cover; adult fiction age band 18+
+• Enroll KDP Select (KU) only if you want Amazon exclusivity for 90 days
+• Wide (D2D): skip KDP Select; use same description + BISAC + keywords
+• Do not enroll in KDP Select if distributing wide on D2D
+
+--- PRE-UPLOAD REQUIREMENTS ---
+• None beyond standard KDP file separation
+
+
+--- END ---

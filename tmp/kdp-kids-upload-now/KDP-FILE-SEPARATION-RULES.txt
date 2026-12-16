@@ -1,0 +1,9 @@
+KDP KIDS — FILE SEPARATION (Amazon G6GTK3T3NUHKLEFX)
+====================================================
+
+1) Manuscript slot → ebook/*.epub  (NO HTML cover page)
+2) Cover image slot → ebook/cover-front-kdp.jpg  (FRONT ONLY, filled 1600×2560)
+3) Audience = Children  |  Sexually explicit = No
+4) Use EACH book's reading age (not 18–100)
+5) Disclose AI text + images = YES
+6) Author field: EbookGamez (never put a website URL)

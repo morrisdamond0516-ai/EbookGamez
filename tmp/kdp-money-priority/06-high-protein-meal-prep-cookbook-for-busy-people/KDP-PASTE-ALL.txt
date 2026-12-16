@@ -1,0 +1,85 @@
+KDP / STORE PASTE SHEET — #6 High-Protein Meal Prep Cookbook for Busy People
+==============================
+Money rank: 6 / 40
+Batch date: 2026-12-12
+Bucket: high_intent
+Why this rank: High-protein meal prep is a durable Amazon cookbook niche
+Quality: passed_structural (43603 words)
+Draft ID: 301
+Catalog ID: 501
+Pack folder: export manuscript/cover via script/export-kdp-pack.ts --ids=501
+
+FILES TO UPLOAD (KDP Kindle):
+  Manuscript → EPUB (separate from cover)
+  Cover      → front-only JPG 1600×2560+
+Paperback: interior PDF + Cover Creator or wrap PDF (never ebook JPG as wrap)
+
+--- CORE METADATA (all platforms) ---
+Title: High-Protein Meal Prep Cookbook for Busy People
+Subtitle: 30–40g Protein Meals, Budget-Friendly
+Author / imprint: EbookGamez
+Language: English
+Audience: Adult
+Reading age: 18 to 100
+Sexually explicit: No
+Formats: both
+AI-generated text: YES — disclose
+AI-generated images: YES — disclose
+DRM (KDP suggest): Yes
+Royalty plan (KDP ebook): 70%
+
+--- PRICING ---
+EBOOK list price:      $7.99
+PAPERBACK list price:  $16.99
+(Adjust if KDP print minimum is higher; keep ebook in $2.99–$9.99 for 70% royalty.)
+
+--- DESCRIPTION (paste) ---
+Meal prep that hits 30–40g protein without complicated chef routines—built for busy schedules and real grocery budgets.
+
+Includes:
+
+• Clear protein targets without overwhelm
+• Batch-friendly meals for weeknights
+• Budget-conscious shopping mindset
+• Practical prep systems you can repeat
+
+Recipes should be kitchen-tested before you rely on exact nutrition claims in marketing.
+
+--- 7 KEYWORDS (one per KDP slot) ---
+1. high protein meal prep
+2. 30 gram protein meals
+3. busy weeknight meal prep
+4. budget high protein recipes
+5. batch cooking protein
+6. meal prep cookbook adults
+7. high protein dinners easy
+
+--- CATEGORIES (pick 2–3 in each store UI) ---
+1. Books > Cookbooks, Food & Wine > Special Diet > High Protein
+2. Books > Cookbooks, Food & Wine > Quick & Easy
+3. Kindle Store > Kindle eBooks > Cookbooks, Food & Wine
+
+BISAC / other-store category hints:
+1. Cookbooks, Food & Wine > Special Diet > High Protein
+2. Cookbooks, Food & Wine > Quick & Easy
+3. Kindle eBooks > Cookbooks, Food & Wine
+
+--- OTHER PLATFORMS ---
+• Draft2Digital: open D2D-PASTE-ALL.txt in this folder (BISAC + channels)
+• Apple Books: title, subtitle, description, category, price, cover JPG, EPUB; disclose AI if asked
+• Google Play Books: same core metadata + book samples; set list price in USD
+• Kobo / Draft2Digital: BISAC categories (map from Amazon browse paths), 7–10 keywords, EPUB + cover
+• ISBN: optional on KDP ebook; recommended if you use D2D/Ingram for wide distribution
+• Do not enroll in KDP Select if distributing wide on D2D
+
+--- PRE-UPLOAD REQUIREMENTS ---
+• Kitchen-test recipes and nutrition numbers before claiming exact macros.
+• Food photos must match the actual recipes (misleading images = rejection risk).
+• Warning: AI recipe books are frequently suppressed if they feel generic/untested.
+• Kitchen-test recipes before claiming exact macros
+• Food images must match recipes
+
+--- REQUIRED DISCLAIMER (paste into manuscript FRONT MATTER) ---
+Nutrition estimates are approximate. Adjust for allergies and medical needs. Consult a professional for specialized diets.
+
+--- END ---

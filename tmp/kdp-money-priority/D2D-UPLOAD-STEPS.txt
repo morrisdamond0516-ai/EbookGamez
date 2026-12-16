@@ -1,0 +1,56 @@
+DRAFT2DIGITAL — CREATE NEW EBOOK (money priority)
+================================================
+
+Open each book folder’s D2D-PASTE-ALL.txt and fill the D2D form in this order.
+
+CREATE NEW EBOOK — Shared Metadata
+----------------------------------
+1. Front Cover Art
+   • “I have front cover art”
+   • Upload: UPLOAD-2-COVER.jpg
+   • Title must be on the cover art (ours are)
+   • FRONT ONLY — not a print wrap
+
+2. Book Title*
+   • Paste from D2D-PASTE-ALL.txt
+
+3. Series
+   • Leave blank (unless the paste sheet says otherwise)
+
+4. Publisher
+   • EbookGamez
+
+5. Author Name*
+   • EbookGamez (or name on the paste sheet)
+
+6. Language*
+   • English
+
+7. Volume Number
+   • Leave blank
+
+8. Search Terms (Prioritized)
+   • Paste the numbered search terms in order
+
+9. Target Audience Age*
+   • How-to / instructional (ranks 1–8):
+     → “does NOT contain content inappropriate for minors” / general audience
+   • Adult fiction (ranks 9–40):
+     → “contains content that is inappropriate for minors”
+
+10. Filter BISACS* / Prioritized BISAC
+    • Open NONFICTION or FICTION as listed
+    • Add the 1–3 codes in order (#1 first)
+    • Drag to prioritize if needed
+
+11. Click Start eBook
+
+AFTER START EBOOK
+-----------------
+• Upload manuscript: UPLOAD-1-MANUSCRIPT.epub
+• Paste description from the paste sheet
+• Set ebook price
+• ISBN: free D2D ISBN OK
+• Channels: Apple, B&N, Kobo, Google Play (+ libraries)
+  Skip Amazon on D2D if the title is already on KDP
+• Do NOT put the title in KDP Select if going wide on D2D

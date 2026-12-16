@@ -1,0 +1,45 @@
+Money priority cover refresh — fill-crop (no blur / no letterbox)
+2026-12-15T05:42:02.178Z
+
+OK #1 Plumbing Fundamentals
+OK #2 HVAC Fundamentals
+OK #3 The 30-Day Home EV Charging Guide
+OK #4 Product Photography for Etsy & Amazon Sellers
+OK #5 Sell Digital Products with Canva & Etsy
+OK #6 High-Protein Meal Prep Cookbook for Busy People
+OK #7 Air Fryer Mediterranean
+OK #8 Watercolor Painting for Absolute Beginners: Your First 30 Paintings
+OK #9 The Neighbor's Lie
+OK #10 A Carpenter's Quiet Promise
+OK #11 Love in Extra Innings
+OK #12 Readathon Rivals on Paper Street
+OK #13 Dancing in the Rain at Midnight
+OK #14 The Beekeeper's Secret
+OK #15 The Cipher in the Clocktower
+OK #16 The Women Codebreakers of WWII
+OK #17 The Lighthouse Keeper's Promise
+OK #18 Letters Across the Lavender Fields
+OK #19 The Ember Bond
+OK #20 Thornwood Academy
+OK #21 Fated Threads
+OK #22 The Last Dragonbinder
+OK #23 The Midnight Librarian
+OK #24 The Echo of Us
+OK #25 Time Traveler's Heart
+OK #26 The House on Briar Lane
+OK #27 Forbidden Chemistry
+OK #28 Love Beyond Algorithms
+OK #29 Influencer Cult Wellness Retreat Mystery
+OK #30 The House That Remembers
+OK #31 The Memory Merchant
+OK #32 The Last Upload
+OK #33 The Last Transmission from Colony Seven
+OK #34 Afterlight
+OK #35 Harvest Moon Rising
+OK #36 The Dollmaker's Workshop
+OK #37 Secrets of Hollowmere Hall
+OK #38 The Cartographer of Forgotten Realms
+OK #39 The Weaver of Storms
+OK #40 The Clockmaker's Heir
+
+Done: ok=40 fail=0

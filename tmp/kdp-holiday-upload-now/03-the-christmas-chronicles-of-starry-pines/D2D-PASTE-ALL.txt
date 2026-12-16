@@ -1,0 +1,67 @@
+D2D CREATE NEW EBOOK — PASTE SHEET — Holiday #3
+================================================
+
+Do NOT enroll this title in KDP Select if you also distribute via D2D.
+
+======== CREATE NEW EBOOK (Shared Metadata) ========
+
+--- Front Cover Art ---
+I have front cover art: YES
+Upload file: UPLOAD-2-COVER.jpg
+Size: 1600×2560 JPG (meets D2D 1600×2400+ guidance)
+Must include Book Title on the art: YES
+Do NOT upload a print wraparound here: FRONT ONLY
+
+--- Book Title* ---
+The Christmas Chronicles of Starry Pines
+(Subtitle if asked later: A Magical Wish-Well Adventure)
+
+--- Series ---
+(leave blank — standalone)
+
+--- Publisher ---
+EbookGamez
+
+--- Author Name* ---
+EbookGamez
+
+--- Language* ---
+English
+
+--- Volume Number ---
+(leave blank)
+
+--- Search Terms (Prioritized Search Terms) ---
+1. christmas magic kids book
+2. starry pines holiday adventure
+3. wish well christmas story
+4. chapter book ages 6-12
+5. friendship christmas novel
+6. magical town holiday ebook
+7. christmas chronicle kids
+
+--- Target Audience Age* ---
+SELECT: My book does NOT contain content inappropriate for minors. It is intended for a general audience.
+(Ages 6–12, Children)
+
+--- Filter BISACS* / Prioritized BISAC ---
+Start under: JUVENILE FICTION
+1. JUV017010 — JUVENILE FICTION / Holidays & Celebrations / Christmas & Advent
+2. JUV045000 — JUVENILE FICTION / Readers / Chapter Books
+3. JUV039060 — JUVENILE FICTION / Social Themes / Friendship
+
+======== AFTER “Start eBook” ========
+Manuscript: UPLOAD-1-MANUSCRIPT.epub
+
+--- Description ---
+In Starry Pines, snow sparkles like spilled sugar and every wish is whispered into an old stone well—until the well's magic starts to flicker.
+
+Cocoa tastes flatter, carols grow quieter, and even the stars seem to blink more slowly. Hopeful newcomer Elara and a handful of unexpected friends must follow the shimmer of clues through lantern-lit streets before Christmas arrives and Starry Pines forgets how to believe.
+
+A whimsical holiday chapter book about friendship, kindness, and the true magic of giving.
+
+Ebook list price: $3.99 USD
+ISBN: leave blank for free D2D ISBN
+AI: YES — disclose text + images
+Channels ON: Apple, B&N, Kobo, Google Play (+ libraries)
+Channels OFF: Amazon if using KDP

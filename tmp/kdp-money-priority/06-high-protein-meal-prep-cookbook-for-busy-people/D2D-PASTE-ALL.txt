@@ -1,0 +1,89 @@
+D2D CREATE NEW EBOOK — PASTE SHEET — Money #6
+================================================
+Batch: 2026-12-12  |  High-protein meal prep is a durable Amazon cookbook niche
+
+Do NOT enroll this title in KDP Select if you also distribute via D2D.
+
+======== CREATE NEW EBOOK (Shared Metadata) ========
+
+--- Front Cover Art ---
+I have front cover art: YES
+Upload file: UPLOAD-2-COVER.jpg
+Size: 1600×2560 JPG (meets D2D 1600×2400+ guidance)
+Must include Book Title on the art: YES (baked into cover)
+Do NOT upload a print wraparound here: FRONT ONLY
+
+--- Book Title* ---
+High-Protein Meal Prep Cookbook for Busy People
+(Subtitle — if D2D asks later / description: 30–40g Protein Meals, Budget-Friendly)
+
+--- Series ---
+(leave blank — standalone)
+
+--- Publisher ---
+EbookGamez
+
+--- Author Name* ---
+EbookGamez
+(Prioritized Author Names: just this one unless you add co-authors)
+
+--- Language* ---
+English
+
+--- Volume Number ---
+(leave blank)
+
+--- Search Terms (Prioritized Search Terms) ---
+Add in this order (D2D search terms / tags):
+1. high protein meal prep
+2. 30 gram protein meals
+3. busy weeknight meal prep
+4. budget high protein recipes
+5. batch cooking protein
+6. meal prep cookbook adults
+7. high protein dinners easy
+
+--- Target Audience Age* ---
+SELECT: My book does NOT contain content inappropriate for minors. It is intended for a general audience.
+(Internal note: listing audience Adult, ages 18–100)
+
+--- Filter BISACS* / Prioritized BISAC ---
+Start under: NONFICTION
+Add these in order (#1 = most important; drag to prioritize):
+1. CKB000000 — COOKING / General
+2. CKB010000 — COOKING / Methods / Quick & Easy
+3. CKB039000 — COOKING / Health & Healing / General
+
+======== AFTER “Start eBook” (next screens) ========
+
+--- Manuscript ---
+UPLOAD-1-MANUSCRIPT.epub
+
+--- Description / blurb ---
+Meal prep that hits 30–40g protein without complicated chef routines—built for busy schedules and real grocery budgets.
+
+Includes:
+
+• Clear protein targets without overwhelm
+• Batch-friendly meals for weeknights
+• Budget-conscious shopping mindset
+• Practical prep systems you can repeat
+
+Recipes should be kitchen-tested before you rely on exact nutrition claims in marketing.
+
+--- Price (when asked) ---
+Ebook list price: $7.99 USD
+Paperback (if you add print later): $16.99 USD
+
+--- ISBN ---
+Leave blank for free D2D ISBN (or use your own)
+
+--- AI disclosure (if asked) ---
+YES — AI-generated text + images (cover/illustrations)
+
+--- Channels (recommended) ---
+ON: Apple Books, Barnes & Noble, Kobo, Google Play Books, libraries if offered
+OFF: Amazon / Kindle on D2D if this title is already on KDP
+
+--- NOTE ---
+Front-matter disclaimer required in manuscript (see KDP-PASTE-ALL.txt).

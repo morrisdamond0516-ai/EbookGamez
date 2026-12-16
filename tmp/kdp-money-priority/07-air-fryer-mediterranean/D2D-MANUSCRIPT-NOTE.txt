@@ -1,0 +1,8 @@
+D2D MANUSCRIPT — Air Fryer Mediterranean
+==============================
+
+Prefer Word for how-to books on D2D:
+  UPLOAD-1-MANUSCRIPT.docx
+
+Cover: UPLOAD-2-COVER.jpg
+If EPUB fails with malformed/corrupt, use the .docx.

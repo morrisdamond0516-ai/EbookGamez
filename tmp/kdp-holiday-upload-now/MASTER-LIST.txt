@@ -1,0 +1,20 @@
+KDP HOLIDAY MASTER LIST (Christmas)
+==================================
+Count: 3
+AI disclose: Yes | DRM: Yes | Royalty: 70%
+Pack quality gate: ON (illustration / cover blockers refuse UPLOAD files)
+
+1. A Snowy Christmas Wish
+   draft=882 audience=Young Adult ages=14-18
+   ebook=$4.99 ~70159w 1869KB OK quality=PASS
+   folder=01-a-snowy-christmas-wish
+
+2. The Night Santa Lost His Glasses
+   draft=883 audience=Children ages=5-9
+   ebook=$3.99 ~63140w 1964KB OK quality=PASS
+   folder=02-the-night-santa-lost-his-glasses
+
+3. The Christmas Chronicles of Starry Pines
+   draft=884 audience=Children ages=6-12
+   ebook=$3.99 ~74174w 1975KB OK quality=PASS
+   folder=03-the-christmas-chronicles-of-starry-pines

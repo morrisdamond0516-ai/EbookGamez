@@ -1,0 +1,16 @@
+WHY YOUR EBOOK COVER FILE WAS REJECTED FOR PAPERBACK
+===================================================
+Ebook cover = FRONT ONLY image (JPG).
+Paperback cover = FULL WRAP (back + spine + front) as one PDF,
+OR use Amazon's Cover Creator tool.
+
+EASIEST PATH (recommended):
+1. In KDP paperback setup, choose Cover Creator (or Upload a cover you already have → Cover Creator).
+2. Use this front image: cover-front-300dpi.jpg (6x9 @ 300 DPI front panel).
+3. Add title/author to match the form exactly.
+4. Let KDP build spine/back.
+
+DO NOT upload ebook/cover-front-kdp.jpg as the paperback cover PDF.
+
+Interior manuscript for paperback is a separate PDF (generate later if needed).
+You can publish ebook first, then add paperback linked to the same title.

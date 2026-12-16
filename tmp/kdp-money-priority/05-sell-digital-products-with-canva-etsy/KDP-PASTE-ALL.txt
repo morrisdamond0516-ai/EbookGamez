@@ -1,0 +1,85 @@
+KDP / STORE PASTE SHEET — #5 Sell Digital Products with Canva & Etsy
+==============================
+Money rank: 5 / 40
+Batch date: 2026-12-12
+Bucket: high_intent
+Why this rank: Side-hustle / digital products niche; high search + Facebook/Amazon ad fit
+Quality: passed_structural (42576 words)
+Draft ID: 512
+Catalog ID: 452
+Pack folder: export manuscript/cover via script/export-kdp-pack.ts --ids=452
+
+FILES TO UPLOAD (KDP Kindle):
+  Manuscript → EPUB (separate from cover)
+  Cover      → front-only JPG 1600×2560+
+Paperback: interior PDF + Cover Creator or wrap PDF (never ebook JPG as wrap)
+
+--- CORE METADATA (all platforms) ---
+Title: Sell Digital Products with Canva & Etsy
+Subtitle: A Complete Tutorial: Design, SEO, Mockups, and Listings
+Author / imprint: EbookGamez
+Language: English
+Audience: Adult
+Reading age: 18 to 100
+Sexually explicit: No
+Formats: both
+AI-generated text: YES — disclose
+AI-generated images: YES — disclose
+DRM (KDP suggest): Yes
+Royalty plan (KDP ebook): 70%
+
+--- PRICING ---
+EBOOK list price:      $8.99
+PAPERBACK list price:  $15.99
+(Adjust if KDP print minimum is higher; keep ebook in $2.99–$9.99 for 70% royalty.)
+
+--- DESCRIPTION (paste) ---
+Turn Canva designs into Etsy digital products that sell—demand research, design, SEO, mockups, and listing workflow.
+
+You’ll learn how to:
+
+• Choose digital products with real demand
+• Design faster in Canva without looking generic
+• Write SEO titles and tags that shoppers actually search
+• Create mockups that increase clicks
+• List and organize files for smooth delivery
+
+A practical side-hustle tutorial for creators who want a complete path from idea to listing.
+
+--- 7 KEYWORDS (one per KDP slot) ---
+1. sell digital products Etsy
+2. Canva Etsy tutorial
+3. Etsy SEO printables
+4. digital download business
+5. Canva mockups sellers
+6. passive income printables
+7. Etsy listing optimization
+
+--- CATEGORIES (pick 2–3 in each store UI) ---
+1. Books > Business & Money > Small Business & Entrepreneurship > E-Commerce
+2. Books > Computers & Technology > Graphic Design
+3. Kindle Store > Kindle eBooks > Business & Money > Small Business
+
+BISAC / other-store category hints:
+1. Business & Money > Small Business & Entrepreneurship > E-Commerce
+2. Computers & Technology > Graphic Design
+3. Kindle eBooks > Business & Money > Small Business
+
+--- OTHER PLATFORMS ---
+• Draft2Digital: open D2D-PASTE-ALL.txt in this folder (BISAC + channels)
+• Apple Books: title, subtitle, description, category, price, cover JPG, EPUB; disclose AI if asked
+• Google Play Books: same core metadata + book samples; set list price in USD
+• Kobo / Draft2Digital: BISAC categories (map from Amazon browse paths), 7–10 keywords, EPUB + cover
+• ISBN: optional on KDP ebook; recommended if you use D2D/Ingram for wide distribution
+• Do not enroll in KDP Select if distributing wide on D2D
+
+--- PRE-UPLOAD REQUIREMENTS ---
+• Warning: Do not include trademarked Canva/Etsy brand assets as if endorsed.
+• Warning: Avoid guaranteeing income results (“make $X/month”).
+• No earnings guarantees in description or manuscript
+• Confirm illustration markers export into EPUB
+
+--- REQUIRED DISCLAIMER (paste into manuscript FRONT MATTER) ---
+Results vary. This book provides education and examples only—not income guarantees.
+
+--- END ---

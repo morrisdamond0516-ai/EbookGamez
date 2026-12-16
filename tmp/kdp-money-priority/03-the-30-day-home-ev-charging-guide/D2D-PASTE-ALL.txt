@@ -1,0 +1,92 @@
+D2D CREATE NEW EBOOK — PASTE SHEET — Money #3
+================================================
+Batch: 2026-12-12  |  EV owners actively researching chargers/permits; evergreen 2025–2027 demand
+
+Do NOT enroll this title in KDP Select if you also distribute via D2D.
+
+======== CREATE NEW EBOOK (Shared Metadata) ========
+
+--- Front Cover Art ---
+I have front cover art: YES
+Upload file: UPLOAD-2-COVER.jpg
+Size: 1600×2560 JPG (meets D2D 1600×2400+ guidance)
+Must include Book Title on the art: YES (baked into cover)
+Do NOT upload a print wraparound here: FRONT ONLY
+
+--- Book Title* ---
+The 30-Day Home EV Charging Guide
+(Subtitle — if D2D asks later / description: Choosing a Charger, Costs, Permits, Rebates, and Safe Installation Checklists)
+
+--- Series ---
+(leave blank — standalone)
+
+--- Publisher ---
+EbookGamez
+
+--- Author Name* ---
+EbookGamez
+(Prioritized Author Names: just this one unless you add co-authors)
+
+--- Language* ---
+English
+
+--- Volume Number ---
+(leave blank)
+
+--- Search Terms (Prioritized Search Terms) ---
+Add in this order (D2D search terms / tags):
+1. home EV charger guide
+2. Level 2 charging install
+3. EV charger permits rebates
+4. electric vehicle home charging
+5. EVSE installation checklist
+6. utility rebate EV charger
+7. safe home EV charging
+
+--- Target Audience Age* ---
+SELECT: My book does NOT contain content inappropriate for minors. It is intended for a general audience.
+(Internal note: listing audience Adult, ages 18–100)
+
+--- Filter BISACS* / Prioritized BISAC ---
+Start under: NONFICTION
+Add these in order (#1 = most important; drag to prioritize):
+1. TRA001050 — TRANSPORTATION / Automotive / Repair & Maintenance
+2. HOM016000 — HOUSE & HOME / Do-It-Yourself / General
+3. TEC009000 — TECHNOLOGY & ENGINEERING / Engineering (General)
+
+======== AFTER “Start eBook” (next screens) ========
+
+--- Manuscript ---
+UPLOAD-1-MANUSCRIPT.epub
+
+--- Description / blurb ---
+Plan a reliable home EV charging setup in 30 days—without guessing on chargers, costs, permits, or safety.
+
+This guide helps homeowners:
+
+• Choose the right charger level for your driving habits
+• Estimate costs and understand utility rebates
+• Navigate permits and electrical considerations
+• Use checklists for a safer, more reliable install
+• Focus on the whole charging system—not just the box on the wall
+
+Perfect for new EV owners and anyone preparing a home upgrade in 2025–2026.
+
+DISCLAIMER: Electrical and permitting requirements vary. Hire licensed professionals for installation when required.
+
+--- Price (when asked) ---
+Ebook list price: $8.99 USD
+Paperback (if you add print later): $16.99 USD
+
+--- ISBN ---
+Leave blank for free D2D ISBN (or use your own)
+
+--- AI disclosure (if asked) ---
+YES — AI-generated text + images (cover/illustrations)
+
+--- Channels (recommended) ---
+ON: Apple Books, Barnes & Noble, Kobo, Google Play Books, libraries if offered
+OFF: Amazon / Kindle on D2D if this title is already on KDP
+
+--- NOTE ---
+Front-matter disclaimer required in manuscript (see KDP-PASTE-ALL.txt).

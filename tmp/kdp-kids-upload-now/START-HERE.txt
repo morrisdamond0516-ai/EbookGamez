@@ -1,0 +1,18 @@
+START HERE — WHAT TO UPLOAD TO KDP
+==================================
+
+For EACH numbered book folder:
+
+  UPLOAD FILES
+    UPLOAD-1-MANUSCRIPT.epub  → Manuscript slot
+    UPLOAD-2-COVER.jpg        → Cover image slot
+
+  FORM FIELDS (open these text files)
+    KDP-PASTE-ALL.txt         → everything on one page
+    DESCRIPTION-ONLY.txt      → book description
+    KEYWORDS-ONLY.txt         → the 7 keywords
+    CATEGORIES-ONLY.txt       → category paths
+    kdp-listing.txt           → full original listing
+
+If you only opened DESCRIPTION-ONLY.txt, you will NOT see keywords.
+Keywords are in KEYWORDS-ONLY.txt and KDP-PASTE-ALL.txt.

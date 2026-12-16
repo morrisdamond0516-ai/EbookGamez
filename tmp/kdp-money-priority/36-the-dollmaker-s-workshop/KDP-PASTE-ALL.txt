@@ -1,0 +1,69 @@
+KDP / STORE PASTE SHEET — #36 The Dollmaker's Workshop
+==============================
+Money rank: 36 / 40
+Batch date: 2026-12-14
+Bucket: fiction
+Why this rank: Psychological horror — strong KU/page-turner niche
+Quality: passed_structural (65493 words)
+Draft ID: 638
+Catalog ID: n/a
+Existing pack folder: tmp/kdp-upload-now/21-the-dollmaker-s-workshop-a-psychological-horror-stor
+
+FILES TO UPLOAD (KDP Kindle):
+  Manuscript → EPUB (separate from cover)
+  Cover      → front-only JPG 1600×2560+
+Paperback: interior PDF + Cover Creator or wrap PDF (never ebook JPG as wrap)
+
+--- CORE METADATA (all platforms) ---
+Title: The Dollmaker's Workshop
+Subtitle: A Psychological Horror Story
+Author / imprint: EbookGamez
+Language: English
+Audience: Adult
+Reading age: 18 to 100
+Sexually explicit: No
+Formats: both
+AI-generated text: YES — disclose
+AI-generated images: YES — disclose
+DRM (KDP suggest): Yes
+Royalty plan (KDP ebook): 70%
+
+--- PRICING ---
+EBOOK list price:      $4.99
+PAPERBACK list price:  $14.99
+(Adjust if KDP print minimum is higher; keep ebook in $2.99–$9.99 for 70% royalty.)
+
+--- DESCRIPTION (paste) ---
+In the dollmaker's workshop, every face is almost human—and almost listening. Psychological horror for readers who fear craftsmanship with a smile.
+
+--- 7 KEYWORDS (one per KDP slot) ---
+1. psychological horror novel
+2. dollmaker horror ebook
+3. creepy doll thriller
+4. kindle psychological horror
+5. workshop horror fiction
+6. uncanny horror story
+7. complete horror novel
+
+--- CATEGORIES (pick 2–3 in each store UI) ---
+1. Books > Literature & Fiction > Horror > Psychological
+2. Books > Mystery, Thriller & Suspense > Thrillers > Psychological
+3. Kindle Store > Kindle eBooks > Literature & Fiction > Horror
+
+BISAC / other-store category hints:
+1. Literature & Fiction > Horror > Psychological
+2. Mystery, Thriller & Suspense > Thrillers > Psychological
+3. Kindle eBooks > Literature & Fiction > Horror
+
+--- OTHER PLATFORMS ---
+• Draft2Digital: open D2D-PASTE-ALL.txt in this folder (BISAC + channels)
+• Apple Books / Google Play / Kobo: EPUB + front cover; adult fiction age band 18+
+• Enroll KDP Select (KU) only if you want Amazon exclusivity for 90 days
+• Wide (D2D): skip KDP Select; use same description + BISAC + keywords
+• Do not enroll in KDP Select if distributing wide on D2D
+
+--- PRE-UPLOAD REQUIREMENTS ---
+• None beyond standard KDP file separation
+
+
+--- END ---

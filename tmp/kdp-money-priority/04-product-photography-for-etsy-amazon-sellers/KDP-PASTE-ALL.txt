@@ -1,0 +1,82 @@
+KDP / STORE PASTE SHEET — #4 Product Photography for Etsy & Amazon Sellers
+==============================
+Money rank: 4 / 40
+Batch date: 2026-12-12
+Bucket: high_intent
+Why this rank: Seller how-to converts on Amazon ads; clear ROI story for buyers
+Quality: passed_structural (40682 words)
+Draft ID: 468
+Catalog ID: 566
+Pack folder: export manuscript/cover via script/export-kdp-pack.ts --ids=566
+
+FILES TO UPLOAD (KDP Kindle):
+  Manuscript → EPUB (separate from cover)
+  Cover      → front-only JPG 1600×2560+
+Paperback: interior PDF + Cover Creator or wrap PDF (never ebook JPG as wrap)
+
+--- CORE METADATA (all platforms) ---
+Title: Product Photography for Etsy & Amazon Sellers
+Subtitle: Lighting Setups, Flatlays, Background Removal, and Conversion Images
+Author / imprint: EbookGamez
+Language: English
+Audience: Adult
+Reading age: 18 to 100
+Sexually explicit: No
+Formats: both
+AI-generated text: YES — disclose
+AI-generated images: YES — disclose
+DRM (KDP suggest): Yes
+Royalty plan (KDP ebook): 70%
+
+--- PRICING ---
+EBOOK list price:      $8.99
+PAPERBACK list price:  $16.99
+(Adjust if KDP print minimum is higher; keep ebook in $2.99–$9.99 for 70% royalty.)
+
+--- DESCRIPTION (paste) ---
+Shoot product photos that sell—lighting, flatlays, backgrounds, and marketplace-ready image stacks for Etsy and Amazon.
+
+Learn practical setups for:
+
+• Lighting that makes products look trustworthy
+• Flatlay and lifestyle compositions that convert
+• Background cleanup and consistent brand look
+• What Amazon and Etsy image stacks actually need
+• Workflow tips for busy sellers (not studio perfectionists)
+
+Built for makers and resellers who need better photos without a full studio budget.
+
+--- 7 KEYWORDS (one per KDP slot) ---
+1. product photography sellers
+2. Etsy product photos
+3. Amazon listing images
+4. flatlay lighting setup
+5. ecommerce photography guide
+6. background removal products
+7. marketplace photo tips
+
+--- CATEGORIES (pick 2–3 in each store UI) ---
+1. Books > Arts & Photography > Photography & Video > Techniques > Digital
+2. Books > Business & Money > Small Business & Entrepreneurship > E-Commerce
+3. Kindle Store > Kindle eBooks > Arts & Photography > Photography
+
+BISAC / other-store category hints:
+1. Arts & Photography > Photography & Video > Techniques > Digital
+2. Business & Money > Small Business & Entrepreneurship > E-Commerce
+3. Kindle eBooks > Arts & Photography > Photography
+
+--- OTHER PLATFORMS ---
+• Draft2Digital: open D2D-PASTE-ALL.txt in this folder (BISAC + channels)
+• Apple Books: title, subtitle, description, category, price, cover JPG, EPUB; disclose AI if asked
+• Google Play Books: same core metadata + book samples; set list price in USD
+• Kobo / Draft2Digital: BISAC categories (map from Amazon browse paths), 7–10 keywords, EPUB + cover
+• ISBN: optional on KDP ebook; recommended if you use D2D/Ingram for wide distribution
+• Do not enroll in KDP Select if distributing wide on D2D
+
+--- PRE-UPLOAD REQUIREMENTS ---
+• Warning: Interior example photos must be original or properly licensed—not scraped stock with unclear rights.
+• Warning: Do not show Amazon/Etsy logos in ways that imply official partnership.
+• Confirm illustration markers export into EPUB as real images
+
+
+--- END ---

@@ -1,0 +1,4 @@
+index,draftId,title,audience,ageFrom,ageTo,ebookPrice,folder,epubKB,words,validated,quality
+1,882,"A Snowy Christmas Wish",Young Adult,14,18,4.99,01-a-snowy-christmas-wish,1869,70159,"OK","PASS"
+2,883,"The Night Santa Lost His Glasses",Children,5,9,3.99,02-the-night-santa-lost-his-glasses,1964,63140,"OK","PASS"
+3,884,"The Christmas Chronicles of Starry Pines",Children,6,12,3.99,03-the-christmas-chronicles-of-starry-pines,1975,74174,"OK","PASS"

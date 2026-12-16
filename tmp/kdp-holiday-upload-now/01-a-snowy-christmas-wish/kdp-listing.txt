@@ -1,0 +1,49 @@
+KDP / STORE PASTE SHEET — Holiday #1 A Snowy Christmas Wish
+==============================
+
+FILES TO UPLOAD:
+  Manuscript → UPLOAD-1-MANUSCRIPT.epub
+  Cover      → UPLOAD-2-COVER.jpg
+
+Title: A Snowy Christmas Wish
+Subtitle: A Holiday Second-Chance Romance
+Author: EbookGamez
+Sexually explicit: No
+Primary audience: Young Adult
+Reading age: 14 to 18
+Holiday: Christmas
+Genre: Young Adult Fiction
+Price ebook: $4.99
+Price paperback: $14.99
+DRM: Yes
+Royalty: 70%
+AI-generated text: YES — disclose
+AI-generated images: YES — disclose
+Draft ID: 882
+
+--- DESCRIPTION ---
+Mia never intended to return to Briar Glen—until a record-breaking blizzard shuts the roads and traps her in a postcard-perfect Christmas she can't outrun.
+
+Twinkle lights, carols, and cinnamon fill the air… and so does Jake, the boy she never really stopped missing. As the storm closes in, Mia must face family expectations, old heartache, and the hope that this Christmas could finally be different.
+
+A warm young-adult holiday romance about second chances, forgiveness, and the magic that can bloom even in the coldest season.
+
+--- 7 KEYWORDS ---
+1. christmas ya romance
+2. holiday second chance love
+3. snowstorm small town romance
+4. teen christmas love story
+5. winter wish romance ebook
+6. young adult holiday novel
+7. christmas coming home romance
+
+--- CATEGORIES ---
+1. Books > Teen & Young Adult > Literature & Fiction > Romance > Holidays
+2. Books > Teen & Young Adult > Literature & Fiction > Romance > Contemporary
+3. Kindle Store > Kindle eBooks > Teen & Young Adult > Romance
+
+--- OTHER PLATFORMS ---
+• Draft2Digital: open D2D-PASTE-ALL.txt in this folder (BISAC + channels)
+• Apple / Google / Kobo via D2D: same EPUB + cover; skip Amazon channel on D2D if using KDP
+• Disclose AI text/images where the store asks
+• Do not enroll in KDP Select if distributing wide on D2D

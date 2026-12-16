@@ -1,0 +1,28 @@
+START HERE — CHRISTMAS KDP + DRAFT2DIGITAL
+==========================================
+
+READ THIS FIRST:
+  00-ALL-THREE-BOOKS-COPY-PASTE.txt
+    ← FULL descriptions, categories, keywords, ages, prices for all 3 books
+      (Amazon KDP + Draft2Digital in one place)
+
+EACH BOOK FOLDER — MANUSCRIPT
+  UPLOAD-1-MANUSCRIPT.epub
+
+EACH BOOK FOLDER — COVERS (THREE TYPES)
+  UPLOAD-2-COVER.jpg                    ← EBOOK / D2D digital (1600×2560)
+  UPLOAD-3-PAPERBACK-FRONT-ONLY.jpg     ← PAPERBACK front @ 300 DPI (6×9)
+  UPLOAD-4-HARDCOVER-FRONT-ONLY.jpg     ← HARDCOVER board front @ 300 DPI
+  UPLOAD-5-PAPERBACK-WRAP.pdf            ← optional full paperback wrap
+  Open COVERS-README.txt in the book folder for details
+
+Each book folder also has:
+  00-COPY-PASTE-EVERYTHING.txt
+  KDP-PASTE-ALL.txt / D2D-PASTE-ALL.txt
+
+Folders:
+  01-a-snowy-christmas-wish              (YA 14–18, $4.99)
+  02-the-night-santa-lost-his-glasses    (Kids 5–9, $3.99)
+  03-the-christmas-chronicles-of-starry-pines (Kids 6–12, $3.99)
+
+If using D2D wide: do NOT enroll in KDP Select; skip Amazon on D2D.

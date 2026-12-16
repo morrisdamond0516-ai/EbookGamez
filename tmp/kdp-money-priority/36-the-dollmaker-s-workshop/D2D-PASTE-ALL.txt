@@ -1,0 +1,78 @@
+D2D CREATE NEW EBOOK — PASTE SHEET — Money #36
+================================================
+Batch: 2026-12-14  |  Psychological horror — strong KU/page-turner niche
+
+Do NOT enroll this title in KDP Select if you also distribute via D2D.
+
+======== CREATE NEW EBOOK (Shared Metadata) ========
+
+--- Front Cover Art ---
+I have front cover art: YES
+Upload file: UPLOAD-2-COVER.jpg
+Size: 1600×2560 JPG (meets D2D 1600×2400+ guidance)
+Must include Book Title on the art: YES (baked into cover)
+Do NOT upload a print wraparound here: FRONT ONLY
+
+--- Book Title* ---
+The Dollmaker's Workshop
+(Subtitle — if D2D asks later / description: A Psychological Horror Story)
+
+--- Series ---
+(leave blank — standalone)
+
+--- Publisher ---
+EbookGamez
+
+--- Author Name* ---
+EbookGamez
+(Prioritized Author Names: just this one unless you add co-authors)
+
+--- Language* ---
+English
+
+--- Volume Number ---
+(leave blank)
+
+--- Search Terms (Prioritized Search Terms) ---
+Add in this order (D2D search terms / tags):
+1. psychological horror novel
+2. dollmaker horror ebook
+3. creepy doll thriller
+4. kindle psychological horror
+5. workshop horror fiction
+6. uncanny horror story
+7. complete horror novel
+
+--- Target Audience Age* ---
+SELECT: My book contains content that is inappropriate for minors. Contains mature language or themes, situations, or images inappropriate for those under 18.
+(Internal note: listing audience Adult, ages 18–100)
+
+--- Filter BISACS* / Prioritized BISAC ---
+Start under: FICTION
+Add these in order (#1 = most important; drag to prioritize):
+1. FIC015000 — FICTION / Horror / General
+2. FIC015020 — FICTION / Horror / Gothic
+3. FIC031070 — FICTION / Thrillers / Supernatural
+
+======== AFTER “Start eBook” (next screens) ========
+
+--- Manuscript ---
+UPLOAD-1-MANUSCRIPT.epub
+
+--- Description / blurb ---
+In the dollmaker's workshop, every face is almost human—and almost listening. Psychological horror for readers who fear craftsmanship with a smile.
+
+--- Price (when asked) ---
+Ebook list price: $4.99 USD
+Paperback (if you add print later): $14.99 USD
+
+--- ISBN ---
+Leave blank for free D2D ISBN (or use your own)
+
+--- AI disclosure (if asked) ---
+YES — AI-generated text + images (cover/illustrations)
+
+--- Channels (recommended) ---
+ON: Apple Books, Barnes & Noble, Kobo, Google Play Books, libraries if offered
+OFF: Amazon / Kindle on D2D if this title is already on KDP
+

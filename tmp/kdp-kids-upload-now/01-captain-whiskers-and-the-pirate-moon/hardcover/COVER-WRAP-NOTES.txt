@@ -1,0 +1,10 @@
+HARDCOVER COVER (case laminate, 6x9) — rebuilt from true art, no frame
+====================================================================
+Cover file size: 14.961 x 10.418 inches  (wrap 0.591" on every edge)
+Board: 6.197" x 9.236"   Hinge: 0.394" (no text)   Spine: 1.385"
+Spine = pages x 0.002252 + 0.189" ; estimate uses 531 KDP-scaled pages (local 531)
+Hardcover needs 75-550 pages. Interior: reuse ../paperback/interior.pdf (same 6x9).
+
+KDP: Hardcover -> "Upload a cover you already have (print-ready PDF only)"
+Upload: cover-wrap-hardcover-print-ready.pdf   |   Barcode: leave UNCHECKED
+Always confirm the exact size in KDP's cover calculator after the interior is uploaded.

@@ -1,0 +1,67 @@
+KDP PASTE SHEET — #3 The 30-Day Home EV Charging Guide
+==============================
+
+FILES TO UPLOAD:
+  Manuscript → UPLOAD-1-MANUSCRIPT.epub
+  Cover      → UPLOAD-2-COVER.jpg
+
+Title: The 30-Day Home EV Charging Guide
+Subtitle: Choosing a Charger, Costs, Permits, Rebates, and Safe Installation Checklists
+Author: EbookGamez
+Sexually explicit: No
+Primary audience: Adult
+Reading age: 18 to 100
+Price ebook: $8.99
+Price paperback: $16.99
+DRM: Yes
+Royalty: 70%
+AI-generated text: YES — disclose
+AI-generated images: YES — disclose
+Draft ID: 470
+Catalog ID: 370
+Money rank: 3 — EV owners actively researching chargers/permits; evergreen 2025–2027 demand
+
+--- DESCRIPTION ---
+Plan a reliable home EV charging setup in 30 days—without guessing on chargers, costs, permits, or safety.
+
+This guide helps homeowners:
+
+• Choose the right charger level for your driving habits
+• Estimate costs and understand utility rebates
+• Navigate permits and electrical considerations
+• Use checklists for a safer, more reliable install
+• Focus on the whole charging system—not just the box on the wall
+
+Perfect for new EV owners and anyone preparing a home upgrade in 2025–2026.
+
+DISCLAIMER: Electrical and permitting requirements vary. Hire licensed professionals for installation when required.
+
+--- 7 KEYWORDS ---
+1. home EV charger guide
+2. Level 2 charging install
+3. EV charger permits rebates
+4. electric vehicle home charging
+5. EVSE installation checklist
+6. utility rebate EV charger
+7. safe home EV charging
+
+--- CATEGORIES ---
+1. Books > Engineering & Transportation > Automotive > Electric & Hybrid
+2. Books > Crafts, Hobbies & Home > How-to & Home Improvements > Do-It-Yourself
+3. Kindle Store > Kindle eBooks > Engineering & Transportation > Automotive
+
+--- OTHER PLATFORMS ---
+• Apple Books: title, subtitle, description, category, price, cover JPG, EPUB; disclose AI if asked
+• Google Play Books: same core metadata + book samples; set list price in USD
+• Kobo / Draft2Digital: BISAC categories (map from Amazon browse paths), 7–10 keywords, EPUB + cover
+• ISBN: optional on KDP ebook; recommended if you use D2D/Ingram for wide distribution
+
+--- PRE-UPLOAD ---
+• Keep electrical install steps advisory; push licensed electrician for panel work.
+• Warning: Utility rebate details go stale—add “verify with your utility” language if missing.
+• Verify rebate language says 'check your utility' (programs go stale)
+• Paste requiredDisclaimer into front matter
+
+--- DISCLAIMER (front matter) ---
+DISCLAIMER: Electrical codes, permits, and rebate programs vary by location and change over time. Verify requirements locally. Hire a licensed electrician for panel or hardwired installations.
+

@@ -1,0 +1,114 @@
+BOOK: The Christmas Chronicles of Starry Pines
+
+1) Upload UPLOAD-1-MANUSCRIPT.epub
+2) Upload UPLOAD-2-COVER.jpg
+3) Open 00-COPY-PASTE-EVERYTHING.txt in this folder
+   — it has the FULL description, categories/BISAC, keywords, ages, prices
+   for BOTH Amazon KDP and Draft2Digital.
+
+========== BOOK 3: The Christmas Chronicles of Starry Pines ==========
+Folder: 03-the-christmas-chronicles-of-starry-pines
+
+--- AMAZON KDP (paste into KDP) ---
+Title: The Christmas Chronicles of Starry Pines
+Subtitle: A Magical Wish-Well Adventure
+Author: EbookGamez
+Sexually explicit: No
+Primary audience: Children
+Reading age FROM: 6
+Reading age TO: 12
+Ebook price: $3.99
+Paperback price: $13.99
+DRM: Yes
+Royalty: 70%
+KDP Select: NO (if also distributing on Draft2Digital)
+
+AI-Generated Content (Amazon KDP questionnaire)
+Did you use AI tools in creating texts, images, and/or translations in your book?
+  Yes
+
+Texts
+  Some sections, with minimal or no editing
+  Which tool(s) did you use to create the AI-generated texts in your work?
+    • Replit.AI
+    • image-2.6 sunburst
+
+Images
+  One or a few AI-generated images, with minimal or no editing
+  Which tool(s) did you use to create the AI-generated images in your work?
+    • image-2.5 sunburst
+    • Replit.AI
+
+Translations
+  None
+
+Accessibility Features (Amazon KDP — eBook Content)
+Are your images accessible?
+  → SELECT: All informative images include alternative text and/or extended description.
+
+Notes:
+  • This is about informative INTERIOR images (illustrations, diagrams) — not the cover.
+  • Our EPUB puts illustration captions into image alt text when markers use: [ILLUSTRATION: /path | caption]
+  • Text-only books (no interior art): use the “I don’t know…” option.
+
+DESCRIPTION (copy all of this):
+In Starry Pines, snow sparkles like spilled sugar and every wish is whispered into an old stone well—until the well's magic starts to flicker.
+
+Cocoa tastes flatter, carols grow quieter, and even the stars seem to blink more slowly. Hopeful newcomer Elara and a handful of unexpected friends must follow the shimmer of clues through lantern-lit streets before Christmas arrives and Starry Pines forgets how to believe.
+
+A whimsical holiday chapter book about friendship, kindness, and the true magic of giving.
+
+KEYWORDS (exactly 7 — one per KDP keyword box):
+1. christmas magic kids book
+2. starry pines holiday adventure
+3. wish well christmas story
+4. chapter book ages 6-12
+5. friendship christmas novel
+6. magical town holiday ebook
+7. christmas chronicle kids
+
+CATEGORIES (pick these Amazon browse paths in KDP):
+1. Books > Children's Books > Holidays & Celebrations > Christmas
+2. Books > Children's Books > Growing Up & Facts of Life > Friendship
+3. Kindle Store > Kindle eBooks > Children's eBooks > Holidays & Celebrations
+
+--- DRAFT2DIGITAL (paste into D2D) ---
+Title: The Christmas Chronicles of Starry Pines
+Subtitle: A Magical Wish-Well Adventure
+Author: EbookGamez
+Language: English
+Audience: Children
+Age range: 6–12
+Ebook list price: $3.99 USD
+ISBN: leave blank for free D2D ISBN (or use your own)
+AI-generated content: YES — disclose text + images
+
+DESCRIPTION (same as KDP — copy all):
+In Starry Pines, snow sparkles like spilled sugar and every wish is whispered into an old stone well—until the well's magic starts to flicker.
+
+Cocoa tastes flatter, carols grow quieter, and even the stars seem to blink more slowly. Hopeful newcomer Elara and a handful of unexpected friends must follow the shimmer of clues through lantern-lit streets before Christmas arrives and Starry Pines forgets how to believe.
+
+A whimsical holiday chapter book about friendship, kindness, and the true magic of giving.
+
+BISAC (pick in this order — most important first):
+1. JUV017010 — JUVENILE FICTION / Holidays & Celebrations / Christmas & Advent
+2. JUV045000 — JUVENILE FICTION / Readers / Chapter Books
+3. JUV039060 — JUVENILE FICTION / Social Themes / Friendship
+
+KEYWORDS / TAGS:
+1. christmas magic kids book
+2. starry pines holiday adventure
+3. wish well christmas story
+4. chapter book ages 6-12
+5. friendship christmas novel
+6. magical town holiday ebook
+7. christmas chronicle kids
+
+D2D CHANNELS:
+  ON: Apple Books, Barnes & Noble, Kobo, Google Play Books (+ libraries if offered)
+  OFF: Amazon (if uploading Amazon on KDP)
+
+FILES:
+  03-the-christmas-chronicles-of-starry-pines/UPLOAD-1-MANUSCRIPT.epub
+  03-the-christmas-chronicles-of-starry-pines/UPLOAD-2-COVER.jpg
+

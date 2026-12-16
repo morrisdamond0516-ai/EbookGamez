@@ -1,0 +1,24 @@
+START HERE — MONEY PRIORITY KDP + D2D PACK
+=========================================
+
+Upload books in rank order (01 first).
+
+BATCHES
+  2026-12-12  → ranks 01–20
+  2026-12-14  → ranks 21–40
+
+EACH BOOK FOLDER — MANUSCRIPT
+  UPLOAD-1-MANUSCRIPT.epub   ← KDP + D2D manuscript (fiction + how-tos)
+
+EACH BOOK FOLDER — COVERS (THREE TYPES)
+  UPLOAD-2-COVER.jpg                    ← EBOOK / D2D digital (1600×2560)
+  UPLOAD-3-PAPERBACK-FRONT-ONLY.jpg     ← PAPERBACK front @ 300 DPI (6×9)
+  UPLOAD-4-HARDCOVER-FRONT-ONLY.jpg     ← HARDCOVER board front @ 300 DPI
+  Open COVERS-README.txt in the book folder for details
+
+  KDP-PASTE-ALL.txt          ← Amazon KDP fields
+  D2D-PASTE-ALL.txt          ← Draft2Digital Create New Ebook fields
+
+D2D: open D2D-UPLOAD-STEPS.txt, then each book’s D2D-PASTE-ALL.txt
+
+Guide: docs/kdp-money-priority.md

@@ -1,0 +1,69 @@
+KDP / STORE PASTE SHEET — #16 The Women Codebreakers of WWII
+==============================
+Money rank: 16 / 40
+Batch date: 2026-12-12
+Bucket: fiction
+Why this rank: WWII women's historical fiction sells consistently across Amazon + KU
+Quality: passed_structural (75044 words)
+Draft ID: 282
+Catalog ID: n/a
+Existing pack folder: tmp/kdp-upload-now/26-the-women-codebreakers-of-wwii-a-historical-fiction-
+
+FILES TO UPLOAD (KDP Kindle):
+  Manuscript → EPUB (separate from cover)
+  Cover      → front-only JPG 1600×2560+
+Paperback: interior PDF + Cover Creator or wrap PDF (never ebook JPG as wrap)
+
+--- CORE METADATA (all platforms) ---
+Title: The Women Codebreakers of WWII
+Subtitle: A Historical Fiction Thriller
+Author / imprint: EbookGamez
+Language: English
+Audience: Adult
+Reading age: 18 to 100
+Sexually explicit: No
+Formats: both
+AI-generated text: YES — disclose
+AI-generated images: YES — disclose
+DRM (KDP suggest): Yes
+Royalty plan (KDP ebook): 70%
+
+--- PRICING ---
+EBOOK list price:      $4.99
+PAPERBACK list price:  $14.99
+(Adjust if KDP print minimum is higher; keep ebook in $2.99–$9.99 for 70% royalty.)
+
+--- DESCRIPTION (paste) ---
+Inside the secret war of codes and consequence, a team of women risk everything to break what must be broken—and keep what must stay hidden. Historical fiction for readers of WWII intrigue and unsung heroines.
+
+--- 7 KEYWORDS (one per KDP slot) ---
+1. WWII women historical fiction
+2. codebreakers novel WWII
+3. Bletchley Park fiction
+4. historical thriller women
+5. world war 2 fiction
+6. women spies historical
+7. complete historical novel
+
+--- CATEGORIES (pick 2–3 in each store UI) ---
+1. Books > Literature & Fiction > Historical Fiction > World War II
+2. Books > Mystery, Thriller & Suspense > Thrillers > Historical
+3. Kindle Store > Kindle eBooks > Literature & Fiction > Historical Fiction
+
+BISAC / other-store category hints:
+1. Literature & Fiction > Historical Fiction > World War II
+2. Mystery, Thriller & Suspense > Thrillers > Historical
+3. Kindle eBooks > Literature & Fiction > Historical Fiction
+
+--- OTHER PLATFORMS ---
+• Draft2Digital: open D2D-PASTE-ALL.txt in this folder (BISAC + channels)
+• Apple Books / Google Play / Kobo: EPUB + front cover; adult fiction age band 18+
+• Enroll KDP Select (KU) only if you want Amazon exclusivity for 90 days
+• Wide (D2D): skip KDP Select; use same description + BISAC + keywords
+• Do not enroll in KDP Select if distributing wide on D2D
+
+--- PRE-UPLOAD REQUIREMENTS ---
+• SHORTEN TITLE on KDP form: use listingTitle + subtitle (stuffed draft title risks rejection)
+
+
+--- END ---

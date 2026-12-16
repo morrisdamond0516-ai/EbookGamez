@@ -1,0 +1,69 @@
+KDP / STORE PASTE SHEET — #21 Fated Threads
+==============================
+Money rank: 21 / 40
+Batch date: 2026-12-14
+Bucket: fiction
+Why this rank: Romantasy / fantasy-romance — top 2026 ebook demand + BookTok discovery
+Quality: passed_structural (84172 words)
+Draft ID: 212
+Catalog ID: 316
+Existing pack folder: tmp/kdp-upload-now/10-fated-threads
+
+FILES TO UPLOAD (KDP Kindle):
+  Manuscript → EPUB (separate from cover)
+  Cover      → front-only JPG 1600×2560+
+Paperback: interior PDF + Cover Creator or wrap PDF (never ebook JPG as wrap)
+
+--- CORE METADATA (all platforms) ---
+Title: Fated Threads
+Subtitle: (none)
+Author / imprint: EbookGamez
+Language: English
+Audience: Adult
+Reading age: 18 to 100
+Sexually explicit: No
+Formats: both
+AI-generated text: YES — disclose
+AI-generated images: YES — disclose
+DRM (KDP suggest): Yes
+Royalty plan (KDP ebook): 70%
+
+--- PRICING ---
+EBOOK list price:      $4.99
+PAPERBACK list price:  $14.99
+(Adjust if KDP print minimum is higher; keep ebook in $2.99–$9.99 for 70% royalty.)
+
+--- DESCRIPTION (paste) ---
+A romantasy of woven destinies, dangerous bargains, and a love that refuses the pattern fate assigned. For readers who want magic, longing, and a bond that rewrites the loom.
+
+--- 7 KEYWORDS (one per KDP slot) ---
+1. romantasy fantasy romance
+2. fated mates romance ebook
+3. fantasy romance kindle
+4. magical destiny love story
+5. booktok romantasy novel
+6. complete fantasy romance
+7. enemies to lovers fantasy
+
+--- CATEGORIES (pick 2–3 in each store UI) ---
+1. Books > Romance > Fantasy
+2. Books > Science Fiction & Fantasy > Fantasy > Romantic
+3. Kindle Store > Kindle eBooks > Romance > Fantasy
+
+BISAC / other-store category hints:
+1. Romance > Fantasy
+2. Science Fiction & Fantasy > Fantasy > Romantic
+3. Kindle eBooks > Romance > Fantasy
+
+--- OTHER PLATFORMS ---
+• Draft2Digital: open D2D-PASTE-ALL.txt in this folder (BISAC + channels)
+• Apple Books / Google Play / Kobo: EPUB + front cover; adult fiction age band 18+
+• Enroll KDP Select (KU) only if you want Amazon exclusivity for 90 days
+• Wide (D2D): skip KDP Select; use same description + BISAC + keywords
+• Do not enroll in KDP Select if distributing wide on D2D
+
+--- PRE-UPLOAD REQUIREMENTS ---
+• None beyond standard KDP file separation
+
+
+--- END ---

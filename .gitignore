@@ -12,3 +12,12 @@ backups/
 *.sql
 *.dump
 /generated-artifacts/
+
+# tmp is huge (~17GB with exports/backups). Only track KDP/D2D upload packs for Replit sync.
+tmp/**
+!tmp/kdp-holiday-upload-now/
+!tmp/kdp-holiday-upload-now/**
+!tmp/kdp-money-priority/
+!tmp/kdp-money-priority/**
+!tmp/kdp-kids-upload-now/
+!tmp/kdp-kids-upload-now/**

@@ -1,0 +1,6 @@
+Upload these TWO files to KDP Kindle:
+  1) UPLOAD-1-MANUSCRIPT.epub  → Manuscript
+  2) UPLOAD-2-COVER.jpg        → Book cover image
+
+Paste form fields from: KDP-PASTE-ALL.txt
+Paperback helpers (if any): paperback/

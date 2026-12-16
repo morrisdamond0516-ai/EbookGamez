@@ -1,0 +1,5 @@
+index,book,pages_basis,pages_used,ebook,paperback,paperback_min,paperback_royalty,hardcover,hardcover_min,hardcover_royalty,notes
+1,captain-whiskers-and-the-pirate-moon,exact,531,3.99,16.99,12.29,2.82,26.99,20.04,4.17,
+2,the-secret-library-under-the-stairs,estimate,583,3.99,17.99,13.33,2.80,27.99,20.42,4.54,hardcover only if KDP counts <=550 pages
+3,luna-ortiz-and-the-unbuttoning-stars,estimate,605,3.99,17.99,13.77,2.53,27.99,20.42,4.54,hardcover only if KDP counts <=550 pages
+4,the-clockwork-forest,estimate,603,3.99,17.99,13.73,2.56,27.99,20.42,4.54,hardcover only if KDP counts <=550 pages

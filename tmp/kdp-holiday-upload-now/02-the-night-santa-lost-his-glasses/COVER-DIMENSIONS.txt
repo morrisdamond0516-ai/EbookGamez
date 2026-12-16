@@ -1,0 +1,30 @@
+COVER DIMENSION REPORT (auto-prepared for KDP + wide storefronts)
+================================================================
+
+Source: 1024×1024 (2423026 bytes)
+Matte/frame trim: none needed
+Source ebook-ready: YES
+Source ideal: NO
+  WARN: Cover 1024×1024 is below recommended 1600×2560. KDP may show a quality warning — pack export resizes to ideal.
+  WARN: Aspect ratio 1.00 (height/width) is outside ideal ~1.6:1. Export fills 1600×2560 with cover-fit (crops edges — no letterbox bars).
+
+Storefront polish applied:
+  • Exact fill crop (no letterbox bars)
+  • Mild contrast / saturation / sharpen for Amazon·Apple·Kobo·D2D thumbnails
+  • sRGB JPEG quality 94 (4:4:4)
+
+Ebook upload file: cover-front-kdp.jpg  (= UPLOAD-2-COVER.jpg)
+  Size: 1600×2560 (KDP ideal 1600×2560)
+  Fit: COVER (fill) — no letterbox bars; slight crop if aspect differs
+  Bytes: 1195461
+  Use for: KDP Kindle cover slot + Draft2Digital / Apple / Kobo / Google cover upload.
+  FRONT ONLY — no spine/back.
+
+Paperback front file: cover-front-300dpi.jpg
+  Trim: 6" × 9" (novels / guides)
+  Size: 1800×2700 @ 300 DPI front panel
+  Bytes: 1362554
+  Use with KDP Cover Creator, OR build a full wrap PDF (back+spine+front+0.125" bleed).
+  Do NOT upload this alone as a paperback wrap — it is FRONT ONLY.
+
+Original also saved as cover-front-original.* for reference.

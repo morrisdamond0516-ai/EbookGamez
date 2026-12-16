@@ -1,0 +1,54 @@
+KDP PASTE SHEET — Luna Ortiz and the Unbuttoning Stars
+==============================
+
+FILES TO UPLOAD:
+  Manuscript → UPLOAD-1-MANUSCRIPT.epub
+  Cover      → UPLOAD-2-COVER.jpg
+
+Title: Luna Ortiz and the Unbuttoning Stars
+Author: EbookGamez
+Sexually explicit: No
+Primary audience: Children
+Reading age: 6 to 10
+Price: $3.99 (ebook — paperback/hardcover prices in PRICING section below)
+DRM: Yes
+Royalty: 70%
+AI-generated text: YES — disclose
+AI-generated images: YES — disclose
+
+--- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
+EBOOK list price:      $3.99   (70% royalty range is $2.99-$9.99)
+PAPERBACK list price:  $17.99   (6x9 black ink; printing $8.26; KDP minimum $13.77; you earn ≈ $2.53/copy at 60%)
+HARDCOVER list price:  $27.99   (printing $12.25; KDP minimum $20.42; you earn ≈ $4.54/copy at 60%)
+  NOTE: hardcover max is 550 pages; if KDP counts more, skip hardcover for this book.
+Page basis: ~605 pages — estimate from 69282 words (+10% safety) — no interior.pdf yet; KDP page count shows after you upload the interior.
+If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
+--- END PRICING ---
+
+--- ACCESSIBILITY (KDP > Kindle eBook Content > Accessibility Features > "Are your images accessible?") ---
+SELECT: Some informative images include alternative text and/or extended description.
+Why: 15 of 25 images have real descriptions; 10 still need better alt text.
+--- END ACCESSIBILITY ---
+
+--- DESCRIPTION (paste into KDP description box) ---
+Luna Ortiz is afraid of the dark—until a starwhale named Auralume invites her to sail the night sky and mend constellations that have come unbuttoned.
+
+Guided by Tía Sera's star-button and her mother's lullaby, Luna learns that courage isn't the absence of fear. It's looking while you're still scared—and stitching wonder back into the dark.
+
+A gentle, lyrical adventure perfect for bedtime read-alouds and young dreamers.
+
+--- 7 KEYWORDS (one per KDP keyword field) ---
+1. bedtime fantasy kids
+2. stars constellation adventure
+3. courage fear feelings kids
+4. chapter book ages 6-10
+5. latinx girl fantasy children
+6. gentle magical adventure
+7. read aloud night sky
+
+--- CATEGORIES (choose in KDP browser) ---
+1. Books > Children's Books > Literature & Fiction > Chapter Books & Readers > Chapter Books
+2. Books > Children's Books > Growing Up & Facts of Life > Emotions & Feelings
+3. Kindle Store > Kindle eBooks > Children's eBooks > Science Fiction & Fantasy
+
+Also see: DESCRIPTION-ONLY.txt | KEYWORDS-ONLY.txt | CATEGORIES-ONLY.txt

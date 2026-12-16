@@ -1,0 +1,90 @@
+D2D CREATE NEW EBOOK — PASTE SHEET — Money #5
+================================================
+Batch: 2026-12-12  |  Side-hustle / digital products niche; high search + Facebook/Amazon ad fit
+
+Do NOT enroll this title in KDP Select if you also distribute via D2D.
+
+======== CREATE NEW EBOOK (Shared Metadata) ========
+
+--- Front Cover Art ---
+I have front cover art: YES
+Upload file: UPLOAD-2-COVER.jpg
+Size: 1600×2560 JPG (meets D2D 1600×2400+ guidance)
+Must include Book Title on the art: YES (baked into cover)
+Do NOT upload a print wraparound here: FRONT ONLY
+
+--- Book Title* ---
+Sell Digital Products with Canva & Etsy
+(Subtitle — if D2D asks later / description: A Complete Tutorial: Design, SEO, Mockups, and Listings)
+
+--- Series ---
+(leave blank — standalone)
+
+--- Publisher ---
+EbookGamez
+
+--- Author Name* ---
+EbookGamez
+(Prioritized Author Names: just this one unless you add co-authors)
+
+--- Language* ---
+English
+
+--- Volume Number ---
+(leave blank)
+
+--- Search Terms (Prioritized Search Terms) ---
+Add in this order (D2D search terms / tags):
+1. sell digital products Etsy
+2. Canva Etsy tutorial
+3. Etsy SEO printables
+4. digital download business
+5. Canva mockups sellers
+6. passive income printables
+7. Etsy listing optimization
+
+--- Target Audience Age* ---
+SELECT: My book does NOT contain content inappropriate for minors. It is intended for a general audience.
+(Internal note: listing audience Adult, ages 18–100)
+
+--- Filter BISACS* / Prioritized BISAC ---
+Start under: NONFICTION
+Add these in order (#1 = most important; drag to prioritize):
+1. BUS090000 — BUSINESS & ECONOMICS / E-Commerce / General
+2. BUS025000 — BUSINESS & ECONOMICS / Entrepreneurship
+3. COM087000 — COMPUTERS / Desktop Applications / Design & Graphics
+
+======== AFTER “Start eBook” (next screens) ========
+
+--- Manuscript ---
+UPLOAD-1-MANUSCRIPT.epub
+
+--- Description / blurb ---
+Turn Canva designs into Etsy digital products that sell—demand research, design, SEO, mockups, and listing workflow.
+
+You’ll learn how to:
+
+• Choose digital products with real demand
+• Design faster in Canva without looking generic
+• Write SEO titles and tags that shoppers actually search
+• Create mockups that increase clicks
+• List and organize files for smooth delivery
+
+A practical side-hustle tutorial for creators who want a complete path from idea to listing.
+
+--- Price (when asked) ---
+Ebook list price: $8.99 USD
+Paperback (if you add print later): $15.99 USD
+
+--- ISBN ---
+Leave blank for free D2D ISBN (or use your own)
+
+--- AI disclosure (if asked) ---
+YES — AI-generated text + images (cover/illustrations)
+
+--- Channels (recommended) ---
+ON: Apple Books, Barnes & Noble, Kobo, Google Play Books, libraries if offered
+OFF: Amazon / Kindle on D2D if this title is already on KDP
+
+--- NOTE ---
+Front-matter disclaimer required in manuscript (see KDP-PASTE-ALL.txt).

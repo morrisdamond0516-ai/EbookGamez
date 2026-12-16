@@ -1,0 +1,88 @@
+D2D CREATE NEW EBOOK — PASTE SHEET — Money #4
+================================================
+Batch: 2026-12-12  |  Seller how-to converts on Amazon ads; clear ROI story for buyers
+
+Do NOT enroll this title in KDP Select if you also distribute via D2D.
+
+======== CREATE NEW EBOOK (Shared Metadata) ========
+
+--- Front Cover Art ---
+I have front cover art: YES
+Upload file: UPLOAD-2-COVER.jpg
+Size: 1600×2560 JPG (meets D2D 1600×2400+ guidance)
+Must include Book Title on the art: YES (baked into cover)
+Do NOT upload a print wraparound here: FRONT ONLY
+
+--- Book Title* ---
+Product Photography for Etsy & Amazon Sellers
+(Subtitle — if D2D asks later / description: Lighting Setups, Flatlays, Background Removal, and Conversion Images)
+
+--- Series ---
+(leave blank — standalone)
+
+--- Publisher ---
+EbookGamez
+
+--- Author Name* ---
+EbookGamez
+(Prioritized Author Names: just this one unless you add co-authors)
+
+--- Language* ---
+English
+
+--- Volume Number ---
+(leave blank)
+
+--- Search Terms (Prioritized Search Terms) ---
+Add in this order (D2D search terms / tags):
+1. product photography sellers
+2. Etsy product photos
+3. Amazon listing images
+4. flatlay lighting setup
+5. ecommerce photography guide
+6. background removal products
+7. marketplace photo tips
+
+--- Target Audience Age* ---
+SELECT: My book does NOT contain content inappropriate for minors. It is intended for a general audience.
+(Internal note: listing audience Adult, ages 18–100)
+
+--- Filter BISACS* / Prioritized BISAC ---
+Start under: NONFICTION
+Add these in order (#1 = most important; drag to prioritize):
+1. PHO023000 — PHOTOGRAPHY / Subjects & Themes / Fashion
+2. BUS090010 — BUSINESS & ECONOMICS / E-Commerce / Internet Marketing
+3. PHO011000 — PHOTOGRAPHY / Techniques / Digital
+
+======== AFTER “Start eBook” (next screens) ========
+
+--- Manuscript ---
+UPLOAD-1-MANUSCRIPT.epub
+
+--- Description / blurb ---
+Shoot product photos that sell—lighting, flatlays, backgrounds, and marketplace-ready image stacks for Etsy and Amazon.
+
+Learn practical setups for:
+
+• Lighting that makes products look trustworthy
+• Flatlay and lifestyle compositions that convert
+• Background cleanup and consistent brand look
+• What Amazon and Etsy image stacks actually need
+• Workflow tips for busy sellers (not studio perfectionists)
+
+Built for makers and resellers who need better photos without a full studio budget.
+
+--- Price (when asked) ---
+Ebook list price: $8.99 USD
+Paperback (if you add print later): $16.99 USD
+
+--- ISBN ---
+Leave blank for free D2D ISBN (or use your own)
+
+--- AI disclosure (if asked) ---
+YES — AI-generated text + images (cover/illustrations)
+
+--- Channels (recommended) ---
+ON: Apple Books, Barnes & Noble, Kobo, Google Play Books, libraries if offered
+OFF: Amazon / Kindle on D2D if this title is already on KDP
+

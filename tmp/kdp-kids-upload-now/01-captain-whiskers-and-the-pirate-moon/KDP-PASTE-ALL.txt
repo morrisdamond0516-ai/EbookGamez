@@ -1,0 +1,53 @@
+KDP PASTE SHEET — Captain Whiskers and the Pirate Moon
+==============================
+
+FILES TO UPLOAD:
+  Manuscript → UPLOAD-1-MANUSCRIPT.epub
+  Cover      → UPLOAD-2-COVER.jpg
+
+Title: Captain Whiskers and the Pirate Moon
+Author: EbookGamez
+Sexually explicit: No
+Primary audience: Children
+Reading age: 6 to 9
+Price: $3.99 (ebook — paperback/hardcover prices in PRICING section below)
+DRM: Yes
+Royalty: 70%
+AI-generated text: YES — disclose
+AI-generated images: YES — disclose
+
+--- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
+EBOOK list price:      $3.99   (70% royalty range is $2.99-$9.99)
+PAPERBACK list price:  $16.99   (6x9 black ink; printing $7.37; KDP minimum $12.29; you earn ≈ $2.82/copy at 60%)
+HARDCOVER list price:  $26.99   (printing $12.02; KDP minimum $20.04; you earn ≈ $4.17/copy at 60%)
+Page basis: ~531 pages — KDP exact (cover 13.445" wide).
+If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
+--- END PRICING ---
+
+--- ACCESSIBILITY (KDP > Kindle eBook Content > Accessibility Features > "Are your images accessible?") ---
+SELECT: Some informative images include alternative text and/or extended description.
+Why: 30 of 36 images have real descriptions; 6 still need better alt text.
+--- END ACCESSIBILITY ---
+
+--- DESCRIPTION (paste into KDP description box) ---
+Captain Whiskers is a tuxedo cat with a dramatic pirate hat, a bathtub ship, and one big problem: the Pirate Moon has been testing hearts (and stealing selfishness) over Port Purrlore Harbor.
+
+With first mate Mittens and gadget-loving Pip, Whiskers sails into a cheese-crater trap, faces an admiral who asks hard questions, and learns that the best treasure is sharing—plus maybe one very small explosion for style.
+
+A warm, funny illustrated-leaning chapter book for kids who love animal adventures, gentle peril, and endings that feel like a hug from the whole harbor.
+
+--- 7 KEYWORDS (one per KDP keyword field) ---
+1. cat pirate adventure kids
+2. funny chapter book ages 6-9
+3. animal friends bedtime read
+4. harbor adventure children
+5. humorous kids fantasy
+6. illustrated chapter book cats
+7. sharing kindness kids story
+
+--- CATEGORIES (choose in KDP browser) ---
+1. Books > Children's Books > Animals
+2. Books > Children's Books > Literature & Fiction > Chapter Books & Readers > Chapter Books
+3. Kindle Store > Kindle eBooks > Children's eBooks > Animals
+
+Also see: DESCRIPTION-ONLY.txt | KEYWORDS-ONLY.txt | CATEGORIES-ONLY.txt

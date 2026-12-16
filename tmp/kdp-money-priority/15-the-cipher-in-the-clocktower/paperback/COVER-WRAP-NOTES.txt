@@ -1,0 +1,12 @@
+PAPERBACK COVER (rebuilt from true art — no frame)
+=================================================
+Trim: 6" x 9", white paper, 0.125" bleed, 300 DPI
+Cover file size: 13.092 x 9.25 inches
+Spine estimate: 0.842" (from 374 KDP-scaled pages; local interior 183 pp)
+
+KDP: choose "Upload a cover you already have (print-ready PDF only)"
+Upload: cover-wrap-print-ready.pdf   |   Barcode: leave UNCHECKED (Amazon adds it)
+
+If KDP shows a different cover size after you upload the interior, copy the exact
+inches it asks for and run:  fix-kdp-wrap-exact.ts --index=18 --width=<W> --height=<H>
+Alternative: KDP Cover Creator with cover-front-300dpi.jpg (front only).

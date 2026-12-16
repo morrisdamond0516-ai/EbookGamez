@@ -1,0 +1,49 @@
+KDP / STORE PASTE SHEET — Holiday #3 The Christmas Chronicles of Starry Pines
+==============================
+
+FILES TO UPLOAD:
+  Manuscript → UPLOAD-1-MANUSCRIPT.epub
+  Cover      → UPLOAD-2-COVER.jpg
+
+Title: The Christmas Chronicles of Starry Pines
+Subtitle: A Magical Wish-Well Adventure
+Author: EbookGamez
+Sexually explicit: No
+Primary audience: Children
+Reading age: 6 to 12
+Holiday: Christmas
+Genre: Children's Fiction
+Price ebook: $3.99
+Price paperback: $13.99
+DRM: Yes
+Royalty: 70%
+AI-generated text: YES — disclose
+AI-generated images: YES — disclose
+Draft ID: 884
+
+--- DESCRIPTION ---
+In Starry Pines, snow sparkles like spilled sugar and every wish is whispered into an old stone well—until the well's magic starts to flicker.
+
+Cocoa tastes flatter, carols grow quieter, and even the stars seem to blink more slowly. Hopeful newcomer Elara and a handful of unexpected friends must follow the shimmer of clues through lantern-lit streets before Christmas arrives and Starry Pines forgets how to believe.
+
+A whimsical holiday chapter book about friendship, kindness, and the true magic of giving.
+
+--- 7 KEYWORDS ---
+1. christmas magic kids book
+2. starry pines holiday adventure
+3. wish well christmas story
+4. chapter book ages 6-12
+5. friendship christmas novel
+6. magical town holiday ebook
+7. christmas chronicle kids
+
+--- CATEGORIES ---
+1. Books > Children's Books > Holidays & Celebrations > Christmas
+2. Books > Children's Books > Growing Up & Facts of Life > Friendship
+3. Kindle Store > Kindle eBooks > Children's eBooks > Holidays & Celebrations
+
+--- OTHER PLATFORMS ---
+• Draft2Digital: open D2D-PASTE-ALL.txt in this folder (BISAC + channels)
+• Apple / Google / Kobo via D2D: same EPUB + cover; skip Amazon channel on D2D if using KDP
+• Disclose AI text/images where the store asks
+• Do not enroll in KDP Select if distributing wide on D2D

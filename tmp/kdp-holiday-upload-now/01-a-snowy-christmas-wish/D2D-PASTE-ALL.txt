@@ -1,0 +1,67 @@
+D2D CREATE NEW EBOOK — PASTE SHEET — Holiday #1
+================================================
+
+Do NOT enroll this title in KDP Select if you also distribute via D2D.
+
+======== CREATE NEW EBOOK (Shared Metadata) ========
+
+--- Front Cover Art ---
+I have front cover art: YES
+Upload file: UPLOAD-2-COVER.jpg
+Size: 1600×2560 JPG (meets D2D 1600×2400+ guidance)
+Must include Book Title on the art: YES
+Do NOT upload a print wraparound here: FRONT ONLY
+
+--- Book Title* ---
+A Snowy Christmas Wish
+(Subtitle if asked later: A Holiday Second-Chance Romance)
+
+--- Series ---
+(leave blank — standalone)
+
+--- Publisher ---
+EbookGamez
+
+--- Author Name* ---
+EbookGamez
+
+--- Language* ---
+English
+
+--- Volume Number ---
+(leave blank)
+
+--- Search Terms (Prioritized Search Terms) ---
+1. christmas ya romance
+2. holiday second chance love
+3. snowstorm small town romance
+4. teen christmas love story
+5. winter wish romance ebook
+6. young adult holiday novel
+7. christmas coming home romance
+
+--- Target Audience Age* ---
+SELECT: My book does NOT contain content inappropriate for minors. It is intended for a general audience.
+(Ages 14–18, Young Adult)
+
+--- Filter BISACS* / Prioritized BISAC ---
+Start under: YOUNG ADULT FICTION
+1. YAF052020 — YOUNG ADULT FICTION / Romance / Contemporary
+2. YAF024050 — YOUNG ADULT FICTION / Holidays & Celebrations / Christmas & Advent
+3. YAF052000 — YOUNG ADULT FICTION / Romance / General
+
+======== AFTER “Start eBook” ========
+Manuscript: UPLOAD-1-MANUSCRIPT.epub
+
+--- Description ---
+Mia never intended to return to Briar Glen—until a record-breaking blizzard shuts the roads and traps her in a postcard-perfect Christmas she can't outrun.
+
+Twinkle lights, carols, and cinnamon fill the air… and so does Jake, the boy she never really stopped missing. As the storm closes in, Mia must face family expectations, old heartache, and the hope that this Christmas could finally be different.
+
+A warm young-adult holiday romance about second chances, forgiveness, and the magic that can bloom even in the coldest season.
+
+Ebook list price: $4.99 USD
+ISBN: leave blank for free D2D ISBN
+AI: YES — disclose text (disclose images if AI cover)
+Channels ON: Apple, B&N, Kobo, Google Play (+ libraries)
+Channels OFF: Amazon if using KDP

@@ -1,0 +1,7 @@
+EBOOK COVER (rebuilt from true art — no frame, no bars)
+=======================================================
+Frame/matte removed: art 599x834 found inside 1024x1024 source
+
+Upload: cover-front-kdp.jpg  — 1600 x 2560 px, JPEG, FRONT ONLY (KDP ideal 1.6:1)
+Same image is embedded inside the EPUB as OEBPS/images/cover.jpg (no HTML cover page).
+Original untouched source kept as cover-front-original.png.

@@ -1,0 +1,80 @@
+D2D CREATE NEW EBOOK — PASTE SHEET — Money #8
+================================================
+Batch: 2026-12-12  |  Beginner art instruction sells as paperback + ebook; project-based titles convert
+
+Do NOT enroll this title in KDP Select if you also distribute via D2D.
+
+======== CREATE NEW EBOOK (Shared Metadata) ========
+
+--- Front Cover Art ---
+I have front cover art: YES
+Upload file: UPLOAD-2-COVER.jpg
+Size: 1600×2560 JPG (meets D2D 1600×2400+ guidance)
+Must include Book Title on the art: YES (baked into cover)
+Do NOT upload a print wraparound here: FRONT ONLY
+
+--- Book Title* ---
+Watercolor Painting for Absolute Beginners: Your First 30 Paintings
+(Subtitle — if D2D asks later / description: Step-by-Step Projects from Blank Page to Finished Piece)
+
+--- Series ---
+(leave blank — standalone)
+
+--- Publisher ---
+EbookGamez
+
+--- Author Name* ---
+EbookGamez
+(Prioritized Author Names: just this one unless you add co-authors)
+
+--- Language* ---
+English
+
+--- Volume Number ---
+(leave blank)
+
+--- Search Terms (Prioritized Search Terms) ---
+Add in this order (D2D search terms / tags):
+1. watercolor for beginners
+2. first watercolor paintings
+3. step by step watercolor
+4. beginner art instruction
+5. learn watercolor projects
+6. watercolor workbook adults
+7. easy watercolor tutorials
+
+--- Target Audience Age* ---
+SELECT: My book does NOT contain content inappropriate for minors. It is intended for a general audience.
+(Internal note: listing audience Adult, ages 18–100)
+
+--- Filter BISACS* / Prioritized BISAC ---
+Start under: NONFICTION
+Add these in order (#1 = most important; drag to prioritize):
+1. ART028000 — ART / Techniques / Watercolor Painting
+2. ART000000 — ART / General
+3. CRA046000 — CRAFTS & HOBBIES / Painting
+
+======== AFTER “Start eBook” (next screens) ========
+
+--- Manuscript ---
+UPLOAD-1-MANUSCRIPT.epub
+
+--- Description / blurb ---
+Learn watercolor by completing thirty beginner projects—clear steps, supply lists, and practice that builds real skill from the first wash to the thirtieth painting.
+
+Ideal for absolute beginners who want guided projects instead of theory-only instruction.
+
+--- Price (when asked) ---
+Ebook list price: $8.99 USD
+Paperback (if you add print later): $19.99 USD
+
+--- ISBN ---
+Leave blank for free D2D ISBN (or use your own)
+
+--- AI disclosure (if asked) ---
+YES — AI-generated text + images (cover/illustrations)
+
+--- Channels (recommended) ---
+ON: Apple Books, Barnes & Noble, Kobo, Google Play Books, libraries if offered
+OFF: Amazon / Kindle on D2D if this title is already on KDP
+
