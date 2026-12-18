@@ -81,6 +81,11 @@ import {
   spreadIllegalAdjacentIllustrations,
 } from "@shared/pipelineGateRepair";
 import { extractFirstH1, isAcceptableTitleH1Variance, replaceFirstH1, replaceOutlineTitle } from "./titleMismatchUtils";
+import {
+  buildTitleCraftPromptGuide,
+  critiqueTitleCandidates,
+  evaluateTitleDeterministically,
+} from "./titleCraft";
 import { isUnattendedWritingAllowed } from "./startupFlags";
 import { cleanCatalogDescription } from "@shared/catalogDescription";
 import { generateCatalogCopy } from "./catalogCopyGenerator";
@@ -1269,7 +1274,7 @@ function getGenreStyle(genre: string) {
 }
 
 // Extract a clean, short title from topic or outline text
-function extractCleanTitle(text: string): string {
+export function extractCleanTitle(text: string): string {
   if (!text) return "Untitled";
   
   let title = text;
@@ -1319,9 +1324,15 @@ function extractCleanTitle(text: string): string {
     title = shortened || title.substring(0, 45);
   }
   
-  // Final cleanup - remove any remaining problematic characters
-  title = title.replace(/[^\w\s'-]/g, " ").replace(/\s+/g, " ").trim();
-  
+  // Final cleanup - preserve natural book-title punctuation (commas, colons, question/exclamation marks,
+  // apostrophes, ampersands, hyphens/dashes, periods) while stripping stray symbols or control chars.
+  title = title
+    .replace(/[^\p{L}\p{N}\s'’,\-:?!&.—–]/gu, " ")
+    .replace(/\s+([,?!:])/g, "$1")
+    .replace(/\s+/g, " ")
+    .replace(/^[,:;\s]+|[,;\s]+$/g, "")
+    .trim();
+
   return title || "Untitled";
 }
 
@@ -12373,12 +12384,15 @@ async function generateReplacementTitleIdeas(
   const pageRule = audienceProfile?.pageCount
     ? ` For page-based formats, create exactly ${audienceProfile.pageCount} story page outline sections and one illustration marker per page.`
     : "";
+  const titleCraftGuide = buildTitleCraftPromptGuide(audienceProfile?.genre || "Fiction", audienceProfile);
   const response = await getContentClient().chat.completions.create({
     model: getResearchChatModel(),
     messages: [
       {
         role: "system",
-        content: `Generate exactly ${count} replacement ebook ideas as valid JSON using the same ideas schema: {"ideas":[{"title":"...","genre":"...","topic":"...","description":"...","outline":"...","source":"trending","requestId":null,"rationale":"...","writingBrief":{"targetAudience":"...","marketRationale":"...","toneAndVoice":"...","dialogueGuidance":"...","characterVoices":[],"narrativeBeats":[],"themes":[],"outlineGuidance":"..."}}]}. Do not use any title that appears in the excluded list or a close variant. Titles must feel like finished cover copy: specific, evocative, emotionally resonant, and memorable—not plain summaries or basic seasonal labels. Avoid clichés and vary title structures across the batch. Each outline must be a useful fiction plot outline or nonfiction teaching progression. Use genres from: ${allowedGenres.join(", ")}. Make each idea distinct and suitable for a real ebook.${audienceProfile ? `\n\nBINDING AUDIENCE PROFILE:\n${formatChildAudienceRequirements(audienceProfile)}\n${genreRule}${pageRule}` : ""}`,
+        content: `Generate exactly ${count} replacement ebook ideas as valid JSON using the same ideas schema: {"ideas":[{"title":"...","genre":"...","topic":"...","description":"...","outline":"...","source":"trending","requestId":null,"rationale":"...","writingBrief":{"targetAudience":"...","marketRationale":"...","toneAndVoice":"...","dialogueGuidance":"...","characterVoices":[],"narrativeBeats":[],"themes":[],"outlineGuidance":"..."}}]}. Do not use any title that appears in the excluded list or a close variant. Vary title structures across the batch. Each outline must be a useful fiction plot outline or nonfiction teaching progression. Use genres from: ${allowedGenres.join(", ")}. Make each idea distinct and suitable for a real ebook.
+
+${titleCraftGuide}${audienceProfile ? `\n\nBINDING STORY/OUTLINE AUDIENCE PROFILE (applies to story pages and outline — keep the book TITLE lyrical, grammatical, and poetic per the Title Craft Standards above):\n${formatChildAudienceRequirements(audienceProfile)}\n${genreRule}${pageRule}` : ""}`,
       },
       {
         role: "user",
@@ -12489,6 +12503,7 @@ export async function researchAndCreateTitlePlacers(options: ResearchTitlesOptio
           .join("\n")}`
       : "";
 
+  const titleCraftGuide = buildTitleCraftPromptGuide(audienceProfile?.genre || "Fiction", audienceProfile);
   const response = await getContentClient().chat.completions.create({
     model: getResearchChatModel(),
     messages: [
@@ -12496,7 +12511,9 @@ export async function researchAndCreateTitlePlacers(options: ResearchTitlesOptio
         role: "system",
         content: `You are an expert ebook market researcher and acquisitions editor for EbookGamez (fiction, nonfiction, kids, YA). Today is ${today}.
 
-${audienceProfile ? `BINDING AUDIENCE PROFILE — follow this age target and format in every title, premise, outline, and writing brief:\n${audienceRequirements}\n${audienceProfile.genre ? `Use the genre "${audienceProfile.genre}" for every generated idea.` : "Choose adult fiction or nonfiction genres from the allowed list — never select Children's Fiction or Young Adult Fiction."}${audienceProfile.pageCount ? " Do not make a general children's chapter novel when a page-based picture-book or early-reader format is selected." : ""}` : "No specific age band was selected; do not invent a narrow age-specific picture-book format."}
+${titleCraftGuide}
+
+${audienceProfile ? `BINDING STORY & OUTLINE AUDIENCE PROFILE — follow this age target and format for the premise, outline, story pages, and writing brief (keep the BOOK TITLE warm, lyrical, grammatical, and poetic per the Publishing Title Craft Standards above — never use choppy page-level fragments as a book title):\n${audienceRequirements}\n${audienceProfile.genre ? `Use the genre "${audienceProfile.genre}" for every generated idea.` : "Choose adult fiction or nonfiction genres from the allowed list — never select Children's Fiction or Young Adult Fiction."}${audienceProfile.pageCount ? " Do not make a general children's chapter novel when a page-based picture-book or early-reader format is selected." : ""}` : "No specific age band was selected; do not invent a narrow age-specific picture-book format."}
 
 Use the supplied public-catalog presearch as evidence of titles already indexed by those catalogs. Public catalog results are incomplete; do not claim worldwide title uniqueness, live sales, bestseller rank, or social-media trend data. Develop reader-focused ideas using the date, editor focus, approved customer requests, and catalog evidence provided.
 
@@ -12528,7 +12545,7 @@ Return ONLY valid JSON:
 
 Rules:
 - Generate exactly ${count} unique ideas (${requestSlots} from approved customer requests if provided, ${trendingSlots} trending originals).
-- TITLE CRAFT: Every title must feel ready for a bookstore cover, not like a topic label or a basic plot summary. Use vivid, specific imagery or a compelling emotional phrase; avoid clichés, generic seasonal labels, and formulaic titles.
+- TITLE CRAFT: Follow every rule in PUBLISHING TITLE CRAFT STANDARDS above. Every title will be graded by an editorial title critic on natural English sense, poetic craft/sound, emotional pull, and cover fit; weak, literal, choppy, or cliché titles will be rejected.
 - ${audienceProfile ? `Every idea must target ages ${audienceProfile.ageRange} and satisfy the audience requirements above.` : "Choose an audience that fits each idea and describe it clearly in the writing brief."}
 - ${audienceProfile?.pageCount ? `Each idea's outline must define exactly ${audienceProfile.pageCount} numbered story pages; each page must have exactly one [ILLUSTRATION: ...] marker and follow the per-page word limit.` : ""}
 - Genres must be from: ${genres.join(", ")}
@@ -12590,6 +12607,47 @@ ${existingSample.length ? `\nAVOID titles similar to these existing EbookGamez t
         });
         continue;
       }
+
+      // Editorial title craft check: screen deterministically and with the fail-closed title critic
+      // before saving a new placer so weak/choppy/nonsensical titles never slip in on creation.
+      const deterministic = evaluateTitleDeterministically(idea.title, {
+        genre: idea.genre,
+        audienceProfile,
+      });
+      if (!deterministic.ok) {
+        const reason = `Title craft check rejected "${idea.title}": ${deterministic.reasons.join("; ")}`;
+        console.warn(`[Research Titles] ${reason}`);
+        skippedIdeas.push({ title: idea.title, reason });
+        continue;
+      }
+
+      try {
+        const critiqueMap = await critiqueTitleCandidates({
+          client: getContentClient(),
+          model: getResearchChatModel(),
+          candidates: [{ title: idea.title, why: idea.rationale || idea.topic }],
+          genre: idea.genre,
+          bookContext: `GENRE: ${idea.genre}\nDESCRIPTION: ${idea.description}\nOUTLINE:\n${idea.outline.slice(0, 2000)}`,
+          audienceProfile,
+        });
+        const critique = critiqueMap.get(idea.title.trim().toLowerCase());
+        if (!critique || critique.verdict !== "pass") {
+          const reason = critique
+            ? `Title craft review rejected "${idea.title}" (sense ${critique.senseAndGrammar}/10, poetic ${critique.poeticCraft}/10): ${critique.reason}`
+            : `Title craft review did not approve "${idea.title}".`;
+          console.warn(`[Research Titles] ${reason}`);
+          skippedIdeas.push({ title: idea.title, reason });
+          continue;
+        }
+      } catch (critiqueErr: any) {
+        console.warn(`[Research Titles] Editorial title critic failed for "${idea.title}": ${critiqueErr?.message || critiqueErr}`);
+        skippedIdeas.push({
+          title: idea.title,
+          reason: `Editorial title review could not approve this title: ${critiqueErr?.message || "review unavailable"}`,
+        });
+        continue;
+      }
+
       const key = idea.title.trim().toLowerCase();
       if (seenThisBatch.has(key)) continue;
       if (isDuplicateTitle(idea.title, existingTitles)) {
@@ -12776,7 +12834,8 @@ export async function regenerateDraftTitle(draftId: number): Promise<{
   title: string;
   why?: string;
   fitPercent?: number;
-  alternatives?: { title: string; fitPercent: number; why: string }[];
+  craftScore?: number;
+  alternatives?: { title: string; fitPercent: number; craftScore?: number; why: string }[];
 }> {
   const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
   if (!draft) throw new Error("Draft not found");
@@ -12785,87 +12844,167 @@ export async function regenerateDraftTitle(draftId: number): Promise<{
   // Read the actual book (outline + chapter openings + ending), not just the stored one-line description.
   const sourceText = buildTitleSourceDigest(draft);
   const { blockIfTitleNotOriginal } = await import("./titleCollisionRepair");
-  const audienceTitleRule = audienceProfile
-    ? `\n\nTARGET AGE AND FORMAT:\n${formatChildAudienceRequirements(audienceProfile)}\nKeep each title appropriate to this age band and genre.`
-    : "";
+  const titleCraftGuide = buildTitleCraftPromptGuide(draft.genre, audienceProfile);
 
-  // ONE cheap call returns 8 candidates; everything after that is free local code:
-  //  1) whole-book coverage score (do the title's anchor words recur across the chapters?)
-  //  2) originality check (Open Library + Google Books) on the best-scoring candidates only.
-  const rejected = new Set<string>([draft.title.toLowerCase()]);
-  const response = await getContentClient().chat.completions.create({
-    model: getResearchChatModel(),
-    messages: [
-      {
-        role: "system",
-        content: `You are an award-winning book titler naming a ${draft.genre} book after reading its concept, outline, and available manuscript. Propose 8 DIFFERENT, bookstore-ready title candidates.${audienceTitleRule}
-
-Craft rules (from how bestselling titles work):
-- Make the title feel like finished cover copy, not a plain description of the topic, season, character, or plot.
-- Signal the genre and emotional promise while staying distinctive, memorable, and natural to say aloud.
-- Build from vivid, specific imagery, an unusual but fitting phrase, or an emotional contrast from the book's central idea. Prefer evocative language over generic labels.
-- Vary the title structures across the eight candidates. Use 2–7 words where that fits; do not force a formula or add a subtitle just to sound dramatic.
-- AVOID crowded patterns that dozens of books already use: "The [Job]'s [Promise/Secret/Heart/Daughter]", "The [Noun] on [Street]", "The Last [Noun]", "Echoes of …", "[Noun] of the Heart", "Pages/Chapters of …".
-- Reject generic or basic titles such as "A Christmas Story", "The Magic of Christmas", or a direct restatement of the book's premise.
-- Do NOT reuse or lightly rephrase the current title "${draft.title}".
-- For each candidate list 2-3 "anchors": words or images grounded in the provided concept or outline. When manuscript text exists, prefer words that genuinely recur there.
-
-Return ONLY JSON: {"candidates":[{"title":"...","anchors":["..."],"why":"one short sentence tying it to the whole book"}]}`,
-      },
-      { role: "user", content: sourceText },
-    ],
-    max_completion_tokens: 1800,
-    response_format: { type: "json_object" },
-  });
-
-  let candidates: { title: string; anchors: string[]; why: string }[] = [];
-  try {
-    const parsed = JSON.parse(response.choices[0]?.message?.content || "{}");
-    candidates = (Array.isArray(parsed.candidates) ? parsed.candidates : [])
-      .map((c: any) => ({
-        title: extractCleanTitle(String(c?.title || "")),
-        anchors: Array.isArray(c?.anchors) ? c.anchors.map((a: any) => String(a).toLowerCase().trim()).filter(Boolean) : [],
-        why: String(c?.why || ""),
-      }))
-      .filter((c: { title: string }) => c.title && !rejected.has(c.title.toLowerCase()));
-  } catch {
-    throw new Error("Title generator returned an unreadable answer. Click again.");
-  }
-  if (candidates.length === 0) throw new Error("Title generator returned no usable candidates. Click again.");
-
-  // Free whole-book fit score: share of chapters containing each anchor word, averaged.
   const chapters = (draft.content || "")
     .split(/\n(?=#{1,3}\s)/)
     .filter((c) => c.trim().length > 200)
     .map((c) => c.toLowerCase());
-  const scored = candidates.map((c) => {
-    let coverage = 0;
-    if (chapters.length > 0 && c.anchors.length > 0) {
-      const shares = c.anchors.map((a) => chapters.filter((ch) => ch.includes(a)).length / chapters.length);
-      coverage = shares.reduce((s, x) => s + x, 0) / shares.length;
-    }
-    return { ...c, coverage: Number(coverage.toFixed(2)) };
-  });
-  scored.sort((a, b) => b.coverage - a.coverage);
-  console.log(
-    `[Regenerate Title] Draft ${draftId} candidates by whole-book fit:\n` +
-      scored.map((c) => `  ${String(Math.round(c.coverage * 100)).padStart(3)}%  ${c.title}  — ${c.why}`).join("\n"),
-  );
-
   const minFit = chapters.length > 0 ? 0.5 : 0;
-  let chosen: (typeof scored)[number] | null = null;
-  for (const c of scored) {
-    if (c.coverage < minFit) continue;
-    const blocked = await blockIfTitleNotOriginal(c.title, draft.genre);
-    if (!blocked) {
-      chosen = c;
-      break;
+
+  const rejected = new Set<string>([draft.title.toLowerCase()]);
+  const rejectionNotes: string[] = [];
+
+  type RankedCandidate = {
+    title: string;
+    anchors: string[];
+    why: string;
+    coverage: number;
+    craftAverage: number;
+    craftReason: string;
+    passedCraft: boolean;
+  };
+
+  let chosen: RankedCandidate | null = null;
+  let lastRanked: RankedCandidate[] = [];
+
+  for (let round = 1; round <= 2 && !chosen; round++) {
+    const revisionFeedback =
+      round === 2 && rejectionNotes.length > 0
+        ? `\n\nPREVIOUS CANDIDATES WERE REJECTED BY OUR EDITORIAL DIRECTOR — FIX THESE ISSUES AND DO NOT REPEAT THEM:\n${rejectionNotes.slice(-10).join("\n")}`
+        : "";
+
+    const response = await getContentClient().chat.completions.create({
+      model: getResearchChatModel(),
+      messages: [
+        {
+          role: "system",
+          content: `You are an award-winning book titler and literary acquisitions editor naming a ${draft.genre} book after reading its concept, outline, and available manuscript. Propose 8 DIFFERENT, genuinely poetic, bookstore-ready title candidates.
+
+${titleCraftGuide}
+
+Additional rules:
+- Vary the title structures and rhythms across all 8 candidates so the editor has genuinely distinct, lyrical options to compare.
+- Do NOT reuse or lightly rephrase the current title "${draft.title}" or any previously rejected title.
+- For each candidate list 2-3 "anchors": concrete words or images grounded in the provided concept, outline, or manuscript.
+
+Return ONLY valid JSON:
+{"candidates":[{"title":"...","anchors":["..."],"why":"one short sentence explaining the imagery, rhythm, and connection to the book"}]}`,
+        },
+        { role: "user", content: `${sourceText}${revisionFeedback}` },
+      ],
+      max_completion_tokens: 2200,
+      response_format: { type: "json_object" },
+    });
+
+    let candidates: { title: string; anchors: string[]; why: string }[] = [];
+    try {
+      const parsed = JSON.parse(response.choices[0]?.message?.content || "{}");
+      candidates = (Array.isArray(parsed.candidates) ? parsed.candidates : [])
+        .map((c: any) => ({
+          title: extractCleanTitle(String(c?.title || "")),
+          anchors: Array.isArray(c?.anchors)
+            ? c.anchors.map((a: any) => String(a).toLowerCase().trim()).filter(Boolean)
+            : [],
+          why: String(c?.why || ""),
+        }))
+        .filter((c: { title: string }) => c.title && !rejected.has(c.title.toLowerCase()));
+    } catch {
+      if (round === 2) throw new Error("Title generator returned an unreadable answer. Click again.");
+      continue;
     }
-    console.warn(`[Regenerate Title] "${c.title}" blocked: ${blocked.slice(0, 200)}`);
+
+    if (candidates.length === 0) {
+      if (round === 2) throw new Error("Title generator returned no usable candidates. Click again.");
+      continue;
+    }
+
+    // Step 1: Deterministic sanity filter (catches broken grammar, baby-talk mashups, clichés, spoilers)
+    const surviving: typeof candidates = [];
+    for (const c of candidates) {
+      const det = evaluateTitleDeterministically(c.title, { genre: draft.genre, audienceProfile });
+      if (!det.ok) {
+        rejected.add(c.title.toLowerCase());
+        rejectionNotes.push(`- "${c.title}": ${det.reasons.join("; ")}`);
+      } else {
+        surviving.push(c);
+      }
+    }
+
+    if (surviving.length === 0) {
+      console.warn(`[Regenerate Title] Draft ${draftId} round ${round}: all ${candidates.length} candidates failed deterministic title craft checks.`);
+      continue;
+    }
+
+    // Step 2: Fail-closed AI Editorial Title Critic (scores sense/grammar, poetic craft, emotional pull, cover fit)
+    const critiqueMap = await critiqueTitleCandidates({
+      client: getContentClient(),
+      model: getResearchChatModel(),
+      candidates: surviving.map((c) => ({ title: c.title, why: c.why })),
+      genre: draft.genre,
+      bookContext: sourceText,
+      audienceProfile,
+    });
+
+    const ranked: RankedCandidate[] = surviving.map((c) => {
+      let coverage = 0;
+      if (chapters.length > 0 && c.anchors.length > 0) {
+        const shares = c.anchors.map((a) => chapters.filter((ch) => ch.includes(a)).length / chapters.length);
+        coverage = shares.reduce((s, x) => s + x, 0) / shares.length;
+      }
+      const craft = critiqueMap.get(c.title.trim().toLowerCase());
+      const passedCraft = Boolean(craft && craft.verdict === "pass");
+      if (!passedCraft) {
+        rejected.add(c.title.toLowerCase());
+        rejectionNotes.push(
+          `- "${c.title}": ${craft ? `sense ${craft.senseAndGrammar}/10, poetic ${craft.poeticCraft}/10 — ${craft.reason}` : "not approved by editorial critic"}`,
+        );
+      }
+      return {
+        ...c,
+        coverage: Number(coverage.toFixed(2)),
+        craftAverage: craft?.average ?? 0,
+        craftReason: craft?.reason ?? "No editorial critique returned",
+        passedCraft,
+      };
+    });
+
+    // Rank passing titles first, then by editorial craft score + manuscript coverage bonus
+    ranked.sort((a, b) => {
+      if (a.passedCraft !== b.passedCraft) return a.passedCraft ? -1 : 1;
+      const scoreA = a.craftAverage + (chapters.length > 0 ? a.coverage * 1.5 : 0);
+      const scoreB = b.craftAverage + (chapters.length > 0 ? b.coverage * 1.5 : 0);
+      return scoreB - scoreA;
+    });
+    lastRanked = ranked;
+
+    console.log(
+      `[Regenerate Title] Draft ${draftId} round ${round} editorial ranking:\n` +
+        ranked
+          .map(
+            (c) =>
+              `  [${c.passedCraft ? "PASS" : "FAIL"}] craft ${c.craftAverage.toFixed(1)}/10 | fit ${String(Math.round(c.coverage * 100)).padStart(3)}% | ${c.title} — ${c.craftReason}`,
+          )
+          .join("\n"),
+    );
+
+    for (const c of ranked) {
+      if (!c.passedCraft) continue;
+      if (c.coverage < minFit) continue;
+      const blocked = await blockIfTitleNotOriginal(c.title, draft.genre);
+      if (!blocked) {
+        chosen = c;
+        break;
+      }
+      rejected.add(c.title.toLowerCase());
+      rejectionNotes.push(`- "${c.title}": collides with an existing published book (${blocked.slice(0, 120)})`);
+      console.warn(`[Regenerate Title] "${c.title}" blocked: ${blocked.slice(0, 200)}`);
+    }
   }
+
   if (!chosen) {
     throw new Error(
-      `None of the 8 candidates was both original and a good fit for the whole book (${scored.map((c) => `"${c.title}"`).join(", ")}). Click again for a fresh set.`,
+      `None of the generated candidates passed both our editorial poetic-craft review and public-catalog originality screening. Click again for a fresh set.`,
     );
   }
 
@@ -12890,12 +13029,23 @@ Return ONLY JSON: {"candidates":[{"title":"...","anchors":["..."],"why":"one sho
     if (nextOutline && nextOutline !== draft.outline) titleUpdate.outline = nextOutline;
   }
   await db.update(draftEbooks).set(titleUpdate).where(eq(draftEbooks.id, draftId));
-  console.log(`[Regenerate Title] Draft ${draftId}: "${draft.title}" → "${chosen.title}" (fit ${Math.round(chosen.coverage * 100)}%)`);
+  console.log(
+    `[Regenerate Title] Draft ${draftId}: "${draft.title}" → "${chosen.title}" (craft ${chosen.craftAverage.toFixed(1)}/10, fit ${Math.round(chosen.coverage * 100)}%)`,
+  );
   return {
     title: chosen.title,
-    why: chosen.why,
+    why: chosen.craftReason || chosen.why,
     fitPercent: Math.round(chosen.coverage * 100),
-    alternatives: scored.filter((c) => c.title !== chosen!.title).slice(0, 5).map((c) => ({ title: c.title, fitPercent: Math.round(c.coverage * 100), why: c.why })),
+    craftScore: chosen.craftAverage,
+    alternatives: lastRanked
+      .filter((c) => c.passedCraft && c.title !== chosen!.title)
+      .slice(0, 5)
+      .map((c) => ({
+        title: c.title,
+        fitPercent: Math.round(c.coverage * 100),
+        craftScore: c.craftAverage,
+        why: c.craftReason || c.why,
+      })),
   };
 }
 
