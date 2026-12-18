@@ -55,6 +55,55 @@ const GENERIC_CLICHE_PATTERNS: Array<{ re: RegExp; reason: string }> = [
   },
 ];
 
+const TITLE_STOP_WORDS = new Set([
+  "a", "an", "and", "as", "at", "by", "for", "from", "in", "into", "is", "it",
+  "my", "of", "on", "or", "our", "so", "the", "to", "up", "us", "we", "with",
+  "your", "you", "all", "are", "be", "but", "can", "do", "her", "his", "how",
+  "its", "little", "new", "no", "not", "one", "out", "over", "she", "he",
+  "that", "their", "them", "then", "there", "these", "they", "this", "through",
+  "under", "was", "what", "when", "where", "who", "why", "will", "would",
+  // Broad seasonal/subject anchors that are allowed to recur if the user asked for that subject
+  "christmas", "holiday", "winter", "summer", "spring", "autumn", "fall",
+  "halloween", "valentine", "easter", "thanksgiving", "love", "night", "day",
+  "story", "book", "guide",
+]);
+
+/**
+ * Extracts distinctive motif nouns and character names from previously tried
+ * titles (e.g. "jo", "star", "softest", "hands") so subsequent regenerations
+ * can explicitly avoid recycling the same character or central object.
+ */
+export function extractDistinctiveTitleWords(titles: string[]): string[] {
+  const seen = new Set<string>();
+  for (const raw of titles) {
+    const cleaned = (raw || "")
+      .toLowerCase()
+      .replace(/['’]s\b/g, "")
+      .replace(/[^a-z0-9\s]/g, " ");
+    for (const token of cleaned.split(/\s+/)) {
+      if (token.length >= 2 && !TITLE_STOP_WORDS.has(token)) {
+        seen.add(token);
+      }
+    }
+  }
+  return [...seen];
+}
+
+export function titleReusesForbiddenWord(title: string, forbiddenWords: string[]): string | null {
+  if (forbiddenWords.length === 0) return null;
+  const words = new Set(extractDistinctiveTitleWords([title]));
+  for (const bad of forbiddenWords) {
+    const normalized = bad.toLowerCase().trim();
+    if (!normalized) continue;
+    if (words.has(normalized)) return normalized;
+    // Also catch simple plural/singular variants (star vs stars)
+    if (words.has(`${normalized}s`) || (normalized.endsWith("s") && words.has(normalized.slice(0, -1)))) {
+      return normalized;
+    }
+  }
+  return null;
+}
+
 /**
  * Audience-specific title craft guidance.
  * Deliberately separated from story-page word limits so toddler/early-reader page

@@ -4,6 +4,8 @@ import {
   buildTitleCraftPromptGuide,
   critiqueTitleCandidates,
   evaluateTitleDeterministically,
+  extractDistinctiveTitleWords,
+  titleReusesForbiddenWord,
 } from "../server/titleCraft";
 import { CHILD_AUDIENCE_PROFILES } from "../shared/childrensBookProfiles";
 
@@ -136,5 +138,28 @@ describe("critiqueTitleCandidates fail-closed editorial gate", () => {
         bookContext: "Test concept",
       }),
     ).rejects.toThrow(/empty response/i);
+  });
+});
+
+describe("extractDistinctiveTitleWords & titleReusesForbiddenWord", () => {
+  it("extracts character names and central motif nouns while allowing broad seasonal anchors", () => {
+    const words = extractDistinctiveTitleWords([
+      "Jo's Christmas Star Goes Here",
+      "The Softest Star",
+      "A Star in Jo's Hands",
+    ]);
+    expect(words).toContain("jo");
+    expect(words).toContain("star");
+    expect(words).toContain("hands");
+    expect(words).not.toContain("christmas");
+    expect(words).not.toContain("the");
+  });
+
+  it("blocks new titles that reuse forbidden motif words or plural variants, while allowing fresh Christmas angles", () => {
+    const forbidden = extractDistinctiveTitleWords(["A Star in Jo's Hands", "The Softest Star"]);
+    expect(titleReusesForbiddenWord("Where the Christmas Stars Shine", forbidden)).toBe("star");
+    expect(titleReusesForbiddenWord("Jo's Snowy Sleigh Ride", forbidden)).toBe("jo");
+    expect(titleReusesForbiddenWord("When the Gingerbread Kitchen Wakes", forbidden)).toBeNull();
+    expect(titleReusesForbiddenWord("Bells in the Snowy Pines", forbidden)).toBeNull();
   });
 });

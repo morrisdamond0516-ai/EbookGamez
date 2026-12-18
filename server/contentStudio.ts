@@ -85,6 +85,8 @@ import {
   buildTitleCraftPromptGuide,
   critiqueTitleCandidates,
   evaluateTitleDeterministically,
+  extractDistinctiveTitleWords,
+  titleReusesForbiddenWord,
 } from "./titleCraft";
 import { isUnattendedWritingAllowed } from "./startupFlags";
 import { cleanCatalogDescription } from "@shared/catalogDescription";
@@ -12550,6 +12552,7 @@ Rules:
 - ${audienceProfile?.pageCount ? `Each idea's outline must define exactly ${audienceProfile.pageCount} numbered story pages; each page must have exactly one [ILLUSTRATION: ...] marker and follow the per-page word limit.` : ""}
 - Genres must be from: ${genres.join(", ")}
 - Titles must be distinctive and must not duplicate, closely resemble, or reuse a distinctive multi-word phrase from the existing EbookGamez list or PUBLIC CATALOG PRESEARCH below.
+- BATCH DIVERSITY (CRITICAL): Every idea in this batch must explore a completely different facet, setting, character cast, and central image of the subject. NEVER reuse the same character name or repeat the same signature motif noun (such as "star", "bell", "lantern", etc.) across two titles in the same batch.
 - Vary title structure across the batch. Avoid repetitive templates, generic phrases, and predictable "The [Noun] of [Noun]" constructions unless the wording is genuinely distinctive.
 - Treat catalog searches as a screening step, not proof of worldwide uniqueness. Never state that a title is guaranteed unused.
 - No trademarked IP (Marvel, Harry Potter, Forgotten Realms, etc.).
@@ -12830,16 +12833,287 @@ function buildTitleSourceDigest(draft: {
   return parts.join("\n\n");
 }
 
+// Track previously generated titles per draft ID so consecutive clicks on "New title"
+// explore genuinely fresh concepts, characters, and motifs instead of repeating words.
+const regeneratedTitleHistory = new Map<number, string[]>();
+
+function recordDraftTitleHistory(draftId: number, titles: string[]): string[] {
+  const existing = regeneratedTitleHistory.get(draftId) || [];
+  const merged = [...existing];
+  for (const t of titles) {
+    const cleaned = (t || "").trim();
+    if (cleaned && !merged.some((item) => item.toLowerCase() === cleaned.toLowerCase())) {
+      merged.push(cleaned);
+    }
+  }
+  const bounded = merged.slice(-12);
+  regeneratedTitleHistory.set(draftId, bounded);
+  return bounded;
+}
+
+/**
+ * When a draft is an unstarted AI Research placer (no written chapters and no cover yet),
+ * clicking "New title" replaces the whole book concept (title + outline + description + brief)
+ * on that SAME placer ID — preserving genre, age band, and broad subject/season while
+ * strictly forbidding the previous character names and central motif words so every click
+ * produces a genuinely different book idea.
+ */
+async function regenerateUnstartedPlacerConceptAndTitle(
+  draft: typeof draftEbooks.$inferSelect,
+  audienceProfile: ChildAudienceProfile | null,
+  previousTitles: string[],
+): Promise<{
+  title: string;
+  why?: string;
+  fitPercent?: number;
+  craftScore?: number;
+  replacedConcept: true;
+  alternatives?: { title: string; fitPercent: number; craftScore?: number; why: string }[];
+}> {
+  const { blockIfTitleNotOriginal } = await import("./titleCollisionRepair");
+  const titleCraftGuide = buildTitleCraftPromptGuide(draft.genre, audienceProfile);
+  const forbiddenWords = extractDistinctiveTitleWords(previousTitles);
+  const existingTitles = await getExistingTitleSet();
+  const rejected = new Set<string>(previousTitles.map((t) => t.toLowerCase()));
+  const rejectionNotes: string[] = [];
+
+  const parsedBrief = parseWritingBriefFromDescription(draft.description);
+  const subjectContext = [
+    `GENRE: ${draft.genre}`,
+    audienceProfile ? `AGE BAND: ${audienceProfile.label} (ages ${audienceProfile.ageRange}, ${audienceProfile.format})` : "",
+    parsedBrief?.marketRationale ? `BROAD SUBJECT / SEASONAL CONTEXT: ${parsedBrief.marketRationale}` : "",
+    parsedBrief?.targetAudience ? `TARGET AUDIENCE: ${parsedBrief.targetAudience}` : "",
+    `PREVIOUS PREMISE TO REPLACE (keep only the broad subject/season/genre, invent a COMPLETELY DIFFERENT story, setting, characters, and imagery): ${draft.topic || cleanCatalogDescription(draft.description || "") || draft.title}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const audienceStoryRule = audienceProfile
+    ? `\n\nBINDING STORY & OUTLINE AUDIENCE PROFILE (applies to the outline and story pages — keep the BOOK TITLE lyrical, poetic, and natural English per the Title Craft Standards above):\n${formatChildAudienceRequirements(audienceProfile)}${audienceProfile.pageCount ? `\nEach idea's outline must define exactly ${audienceProfile.pageCount} numbered story pages; each page must have exactly one [ILLUSTRATION: ...] marker and follow the per-page word limit.` : ""}`
+    : "";
+
+  let chosen: {
+    idea: ResearchedTitleIdea;
+    craftAverage: number;
+    craftReason: string;
+  } | null = null;
+  let lastRanked: Array<{ title: string; craftAverage: number; craftReason: string; passedCraft: boolean }> = [];
+
+  for (let round = 1; round <= 2 && !chosen; round++) {
+    const revisionFeedback =
+      round === 2 && rejectionNotes.length > 0
+        ? `\n\nPREVIOUS ATTEMPTS WERE REJECTED — FIX THESE ISSUES:\n${rejectionNotes.slice(-8).join("\n")}`
+        : "";
+
+    const response = await getContentClient().chat.completions.create({
+      model: getResearchChatModel(),
+      messages: [
+        {
+          role: "system",
+          content: `You are an award-winning acquisitions editor and book titler creating 3 COMPLETELY DIFFERENT, deeply imagined ${draft.genre} book concepts and bookstore-ready titles to replace an unstarted placer.
+
+${titleCraftGuide}${audienceStoryRule}
+
+FRESHNESS & SUBJECT DEPTH RULES (CRITICAL):
+- Keep the broad subject/season (for example, if the subject is Christmas, keep the book deeply rooted in the rich traditions, wonder, warmth, imagery, and emotion of Christmas — or whatever broad subject the placer targets).
+- Invent 3 COMPLETELY DIFFERENT stories with 3 completely different settings, character names, and central images (for example, for Christmas: a snowy woodland sleigh journey, a midnight gingerbread kitchen, a red wool mitten in fresh snow, carolers by lantern light, etc.).
+- STRICTLY FORBIDDEN PREVIOUS TITLES (do not reuse or echo): ${previousTitles.join("; ")}.
+- STRICTLY FORBIDDEN MOTIF WORDS & CHARACTER NAMES (MUST NOT appear in any new title or serve as the main character/central object): ${forbiddenWords.length > 0 ? forbiddenWords.join(", ") : "none"}.
+
+Return ONLY valid JSON:
+{
+  "ideas": [
+    {
+      "title": "Poetic, bookstore-ready title",
+      "genre": "${draft.genre}",
+      "topic": "One-line hook for cover/content",
+      "description": "2-3 sentence catalog blurb for the storefront",
+      "outline": "Complete, useful story/book outline matching the audience format",
+      "source": "trending",
+      "requestId": null,
+      "rationale": "Why this angle and title shine for this subject and audience",
+      "writingBrief": {
+        "targetAudience": "Who will buy/read this and why",
+        "marketRationale": "Keep the broad subject/seasonal hook clearly stated",
+        "toneAndVoice": "Narrative voice, POV, pacing feel",
+        "dialogueGuidance": "How characters speak",
+        "characterVoices": ["Fresh character name/role: voice hint"],
+        "narrativeBeats": ["Beat 1", "Beat 2", "Beat 3"],
+        "themes": ["Theme 1", "Theme 2"],
+        "outlineGuidance": "Key premise choices to preserve"
+      }
+    }
+  ]
+}`,
+        },
+        { role: "user", content: `${subjectContext}${revisionFeedback}` },
+      ],
+      max_completion_tokens: 9000,
+      response_format: { type: "json_object" },
+    });
+
+    let ideas: ResearchedTitleIdea[] = [];
+    try {
+      ideas = parseResearchedTitleIdeas(response.choices[0]?.message?.content?.trim() || "{}").map((idea) => ({
+        ...idea,
+        genre: audienceProfile?.genre ?? draft.genre ?? idea.genre,
+        writingBrief: audienceProfile
+          ? { ...idea.writingBrief!, audienceAgeBand: audienceProfile.id }
+          : idea.writingBrief,
+      }));
+    } catch {
+      if (round === 2) throw new Error("Title generator returned an unreadable answer. Click again.");
+      continue;
+    }
+
+    const surviving: ResearchedTitleIdea[] = [];
+    for (const idea of ideas) {
+      if (!idea.title || !idea.outline || idea.outline.trim().length < 40) continue;
+      if (rejected.has(idea.title.toLowerCase())) continue;
+
+      const reusedWord = titleReusesForbiddenWord(idea.title, forbiddenWords);
+      if (reusedWord) {
+        rejected.add(idea.title.toLowerCase());
+        rejectionNotes.push(`- "${idea.title}": reused forbidden word "${reusedWord}" from a previous title; choose a completely different subject angle and imagery.`);
+        continue;
+      }
+
+      const det = evaluateTitleDeterministically(idea.title, { genre: idea.genre, audienceProfile });
+      if (!det.ok) {
+        rejected.add(idea.title.toLowerCase());
+        rejectionNotes.push(`- "${idea.title}": ${det.reasons.join("; ")}`);
+        continue;
+      }
+
+      if (isDuplicateTitle(idea.title, existingTitles)) {
+        rejected.add(idea.title.toLowerCase());
+        rejectionNotes.push(`- "${idea.title}": matches an existing EbookGamez title.`);
+        continue;
+      }
+
+      surviving.push(idea);
+    }
+
+    if (surviving.length === 0) {
+      console.warn(`[Regenerate Title] Unstarted placer ${draft.id} round ${round}: no candidates survived freshness/craft filters.`);
+      continue;
+    }
+
+    const critiqueMap = await critiqueTitleCandidates({
+      client: getContentClient(),
+      model: getResearchChatModel(),
+      candidates: surviving.map((idea) => ({ title: idea.title, why: idea.rationale || idea.topic })),
+      genre: draft.genre,
+      bookContext: surviving
+        .map((idea) => `TITLE: ${idea.title}\nDESCRIPTION: ${idea.description}\nOUTLINE: ${idea.outline.slice(0, 700)}`)
+        .join("\n\n---\n\n"),
+      audienceProfile,
+    });
+
+    const ranked = surviving.map((idea) => {
+      const craft = critiqueMap.get(idea.title.trim().toLowerCase());
+      const passedCraft = Boolean(craft && craft.verdict === "pass");
+      if (!passedCraft) {
+        rejected.add(idea.title.toLowerCase());
+        rejectionNotes.push(
+          `- "${idea.title}": ${craft ? `sense ${craft.senseAndGrammar}/10, poetic ${craft.poeticCraft}/10 — ${craft.reason}` : "not approved by editorial critic"}`,
+        );
+      }
+      return {
+        idea,
+        title: idea.title,
+        craftAverage: craft?.average ?? 0,
+        craftReason: craft?.reason ?? "No editorial critique returned",
+        passedCraft,
+      };
+    });
+
+    ranked.sort((a, b) => {
+      if (a.passedCraft !== b.passedCraft) return a.passedCraft ? -1 : 1;
+      return b.craftAverage - a.craftAverage;
+    });
+    lastRanked = ranked;
+
+    console.log(
+      `[Regenerate Title] Unstarted placer ${draft.id} round ${round} fresh-concept ranking:\n` +
+        ranked
+          .map((r) => `  [${r.passedCraft ? "PASS" : "FAIL"}] craft ${r.craftAverage.toFixed(1)}/10 | ${r.title} — ${r.craftReason}`)
+          .join("\n"),
+    );
+
+    for (const entry of ranked) {
+      if (!entry.passedCraft) continue;
+      const blocked = await blockIfTitleNotOriginal(entry.idea.title, entry.idea.genre);
+      if (!blocked) {
+        chosen = { idea: entry.idea, craftAverage: entry.craftAverage, craftReason: entry.craftReason };
+        break;
+      }
+      rejected.add(entry.idea.title.toLowerCase());
+      rejectionNotes.push(`- "${entry.idea.title}": collides with an existing published book (${blocked.slice(0, 120)})`);
+    }
+  }
+
+  if (!chosen) {
+    throw new Error(
+      `Could not find a completely fresh, poetic, original concept for this placer on this attempt. Click New title again for another set.`,
+    );
+  }
+
+  const { idea } = chosen;
+  const topic = idea.topic.includes(idea.title) ? idea.topic : `${idea.title}: ${idea.topic}`;
+  const brief = {
+    ...idea.writingBrief!,
+    outlineGuidance: idea.outline,
+  };
+  const storedDescription = formatDescriptionWithWritingBrief(brief, idea.description || idea.topic);
+
+  await db
+    .update(draftEbooks)
+    .set({
+      title: idea.title,
+      genre: idea.genre,
+      topic,
+      description: storedDescription,
+      outline: idea.outline,
+    })
+    .where(eq(draftEbooks.id, draft.id));
+
+  recordDraftTitleHistory(draft.id, [draft.title, idea.title]);
+  console.log(
+    `[Regenerate Title] Unstarted placer ${draft.id}: "${draft.title}" → "${idea.title}" (fresh concept + outline, craft ${chosen.craftAverage.toFixed(1)}/10)`,
+  );
+
+  return {
+    title: idea.title,
+    why: chosen.craftReason || idea.rationale,
+    fitPercent: 100,
+    craftScore: chosen.craftAverage,
+    replacedConcept: true,
+    alternatives: lastRanked
+      .filter((r) => r.passedCraft && r.title !== idea.title)
+      .slice(0, 4)
+      .map((r) => ({ title: r.title, fitPercent: 100, craftScore: r.craftAverage, why: r.craftReason })),
+  };
+}
+
 export async function regenerateDraftTitle(draftId: number): Promise<{
   title: string;
   why?: string;
   fitPercent?: number;
   craftScore?: number;
+  replacedConcept?: boolean;
   alternatives?: { title: string; fitPercent: number; craftScore?: number; why: string }[];
 }> {
   const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
   if (!draft) throw new Error("Draft not found");
   const audienceProfile = getChildAudienceProfileFromDraft(draft.description, draft.outline);
+  const previousTitles = recordDraftTitleHistory(draftId, [draft.title]);
+
+  const hasWrittenContent = typeof draft.content === "string" && draft.content.trim().length >= 200;
+  const hasCover = Boolean(draft.coverUrl || draft.backgroundUrl);
+  if (!hasWrittenContent && !hasCover) {
+    return regenerateUnstartedPlacerConceptAndTitle(draft, audienceProfile, previousTitles);
+  }
 
   // Read the actual book (outline + chapter openings + ending), not just the stored one-line description.
   const sourceText = buildTitleSourceDigest(draft);
@@ -12852,7 +13126,7 @@ export async function regenerateDraftTitle(draftId: number): Promise<{
     .map((c) => c.toLowerCase());
   const minFit = chapters.length > 0 ? 0.5 : 0;
 
-  const rejected = new Set<string>([draft.title.toLowerCase()]);
+  const rejected = new Set<string>(previousTitles.map((t) => t.toLowerCase()));
   const rejectionNotes: string[] = [];
 
   type RankedCandidate = {
@@ -13029,6 +13303,7 @@ Return ONLY valid JSON:
     if (nextOutline && nextOutline !== draft.outline) titleUpdate.outline = nextOutline;
   }
   await db.update(draftEbooks).set(titleUpdate).where(eq(draftEbooks.id, draftId));
+  recordDraftTitleHistory(draftId, [draft.title, chosen.title]);
   console.log(
     `[Regenerate Title] Draft ${draftId}: "${draft.title}" → "${chosen.title}" (craft ${chosen.craftAverage.toFixed(1)}/10, fit ${Math.round(chosen.coverage * 100)}%)`,
   );
