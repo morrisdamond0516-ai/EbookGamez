@@ -5033,8 +5033,17 @@ Respond in JSON format only:
     try {
       const { runLibraryTitleAudit } = await import("./titleAudit");
       const includeExternalCatalog = req.body?.includeExternalCatalog === true;
-      const externalLimit = typeof req.body?.externalLimit === "number" ? Math.min(Math.max(10, req.body.externalLimit), 1000) : 1000;
-      const store = await runLibraryTitleAudit({ includeExternalCatalog, externalLimit });
+      if (includeExternalCatalog && process.env.TITLE_SEARCH_FULL_LIBRARY_ENABLED !== "true") {
+        return res.status(503).json({
+          error: "Online title search is paused until a funded full-library search is enabled.",
+        });
+      }
+      if (includeExternalCatalog && req.body?.confirmFullLibrarySearch !== true) {
+        return res.status(400).json({
+          error: "Online search is paused. A future online run must be explicitly confirmed for the entire eligible library.",
+        });
+      }
+      const store = await runLibraryTitleAudit({ includeExternalCatalog });
       const dismissedSet = new Set(store.dismissedDraftIds || []);
       const activeItems = store.items.filter((item) => !dismissedSet.has(item.draftId));
       res.json({

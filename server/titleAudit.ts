@@ -503,10 +503,8 @@ export async function clearTitleRemindersForDrafts(draftIds: number[]): Promise<
  */
 export async function runLibraryTitleAudit(options?: {
   includeExternalCatalog?: boolean;
-  externalLimit?: number;
 }): Promise<TitleAuditStore> {
   const includeExternalCatalog = options?.includeExternalCatalog === true;
-  const externalLimit = options?.externalLimit ?? 1000;
 
   const existing = await loadTitleAuditStore();
   const dismissedDraftIds = existing?.dismissedDraftIds || [];
@@ -585,8 +583,7 @@ export async function runLibraryTitleAudit(options?: {
   if (includeExternalCatalog) {
     const catalogCandidates = nonClassic
       .filter((d) => (d.title || "").trim().length >= 4)
-      .sort((a, b) => b.id - a.id)
-      .slice(0, externalLimit);
+      .sort((a, b) => b.id - a.id);
 
     const onlineCheckedDraftIds = new Set<number>();
     let checkedTitles = 0;

@@ -3,8 +3,8 @@ name: Title audit online research
 description: User requirement for researching title-adjustment reminders across the full eligible library.
 ---
 
-Scan every eligible non-classic library title against online book catalogs; do not present a rule-only scan as an online-researched audit. Report how many titles each source checked and disclose rate limits or incomplete source coverage. Keep the audit free of AI credits; AI retitling remains a separate explicit action.
+Do not run online title research until the user says the budget is available. When enabled, run one explicitly started search across every eligible non-classic library title; do not run subsets or present a rule-only scan as online research. Report how many titles each source checked and disclose rate limits or incomplete source coverage. Keep AI retitling as a separate explicit action.
 
-**Why:** The user explicitly requested online research after AI credits ran out and corrected a library-wide title count that had only used internal rules and curated matches.
+**Why:** The user requires a thorough whole-library search because they cannot use titles already online, and wants to wait until they have budget to run it.
 
-**How to apply:** Before presenting title-audit totals, confirm full eligible-title coverage, name the online sources that responded, and label partial results when a source did not respond.
+**How to apply:** Keep online search disabled until the user initiates it with budget available. Then query every eligible title in one run, name each source that responded, and mark incomplete source coverage as partial.
