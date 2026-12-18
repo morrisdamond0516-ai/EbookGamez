@@ -14,7 +14,10 @@ import fs from "fs";
 import { extractCoverFromFile } from "./pdfProcessor";
 import { desc, eq, inArray, sql, isNotNull, isNull, and } from "drizzle-orm";
 import * as contentStudio from "./contentStudio";
-import { getChildAudienceProfile } from "@shared/childrensBookProfiles";
+import {
+  getChildAudienceProfile,
+  isChildrensPictureBookContent,
+} from "@shared/childrensBookProfiles";
 import * as contentRefresh from "./contentRefresh";
 import * as subscriptionService from "./subscriptionService";
 import archiver from "archiver";
@@ -10211,16 +10214,18 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
 
       if (chapterStart === -1) chapterStart = 0;
       const chapterLines = lines.slice(chapterStart + 1, chapterEnd);
+      const isPictureBook = isChildrensPictureBookContent(draft.content, book.genre);
 
       res.json({
         title: book.title,
-        chapterTitle,
+        chapterTitle: isPictureBook ? "" : chapterTitle,
         content: chapterLines.join("\n"),
         totalWords: chapterLines.join(" ").split(/\s+/).length,
         coverUrl: book.coverUrl ?? null,
         genre: book.genre ?? "",
         price: book.price ?? null,
         previewPageLimit: null,
+        isPictureBook,
       });
     } catch (error) {
       res.status(500).json({ error: "Failed to load preview" });

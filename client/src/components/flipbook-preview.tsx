@@ -15,6 +15,7 @@ import {
 } from "@/lib/readerLineRender";
 import { usesSchoolbookPageLayout } from "@shared/educationalBookQuality";
 import { isActivityOrWorkbookGenre } from "@shared/activityBookContent";
+import { splitPictureBookPageContent } from "@shared/childrensBookProfiles";
 import {
   splitIntoPages as sharedSplitIntoPages,
   CONT_PREFIX,
@@ -394,6 +395,7 @@ interface PreviewData {
   genre: string;
   price: string | null;
   previewPageLimit: number | null;
+  isPictureBook?: boolean;
 }
 
 interface FlipbookPreviewProps {
@@ -452,11 +454,20 @@ export default function FlipbookPreview({ bookId, onClose, onBuy }: FlipbookPrev
     };
   }, []);
 
-  const christmasLayout = preview && isChristmasBook(preview.genre, preview.title)
+  const isPictureBook = !!preview?.isPictureBook;
+  const christmasLayout = preview && !isPictureBook && isChristmasBook(preview.genre, preview.title)
     ? getReaderLayoutPreset(preview.genre, preview.title)
     : null;
   const allPages = preview
-    ? splitIntoPages(preview.content, preview.genre, preview.title)
+    ? isPictureBook
+      ? (() => {
+          const { textLines, illustrationLines } = splitPictureBookPageContent(preview.content);
+          const built: string[][] = [];
+          if (textLines.length > 0) built.push(textLines);
+          for (const illustLine of illustrationLines) built.push([illustLine]);
+          return built;
+        })()
+      : splitIntoPages(preview.content, preview.genre, preview.title)
     : [];
   // Respect previewPageLimit for non-chapter books (e.g. coloring books = 5 pages)
   const pages = preview?.previewPageLimit != null
@@ -600,7 +611,72 @@ export default function FlipbookPreview({ bookId, onClose, onBuy }: FlipbookPrev
             </BookPage>
 
             {/* ── Content pages ── */}
-            {pages.map((pageLines, pi) => (
+            {pages.map((pageLines, pi) => {
+              if (isPictureBook) {
+                const nonEmpty = pageLines.filter((l) => l.trim() !== "");
+                const isIllustOnly = nonEmpty.length > 0 && nonEmpty.every((l) =>
+                  /^\[(?:ILLUSTRATION|IMAGE|COMIC PANEL):\s*.+?\]$/i.test(l.trim())
+                );
+                if (isIllustOnly) {
+                  return (
+                    <BookPage key={pi} pageNum={pi + 1} totalPages={pages.length}>
+                      <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", padding: "20px 16px", boxSizing: "border-box" }}>
+                        {nonEmpty.map((line, li) => {
+                          const m = line.trim().match(/\[(?:ILLUSTRATION|IMAGE|COMIC PANEL):\s*(.+?)\]/i);
+                          if (!m) return null;
+                          const fullSrc = m[1].trim();
+                          const pipeIdx = fullSrc.indexOf(" | ");
+                          const src = pipeIdx >= 0 ? fullSrc.substring(0, pipeIdx).trim() : fullSrc;
+                          if (!src.startsWith("/") && !src.startsWith("http")) return null;
+                          return (
+                            <IllustrationImage
+                              key={li}
+                              src={src}
+                              caption={null}
+                              inlineLayout={false}
+                            />
+                          );
+                        })}
+                      </div>
+                    </BookPage>
+                  );
+                }
+                const wordCount = nonEmpty.join(" ").split(/\s+/).filter(Boolean).length;
+                const pictureFontSize =
+                  wordCount <= 15 ? 32 : wordCount <= 30 ? 26 : wordCount <= 55 ? 22 : 19;
+                return (
+                  <BookPage key={pi} pageNum={pi + 1} totalPages={pages.length}>
+                    <div style={{
+                      padding: "36px 38px 44px",
+                      height: "100%",
+                      overflow: "hidden",
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      textAlign: "center",
+                      boxSizing: "border-box",
+                      gap: 18,
+                    }}>
+                      {nonEmpty.map((line, li) => (
+                        <p key={li} style={{
+                          fontSize: pictureFontSize,
+                          lineHeight: 1.5,
+                          color: PAGE_TEXT,
+                          fontFamily: "'Libre Baskerville', Georgia, serif",
+                          fontWeight: wordCount <= 30 ? 600 : 500,
+                          margin: 0,
+                          maxWidth: "100%",
+                          wordBreak: "break-word",
+                        }}>
+                          {line.trim()}
+                        </p>
+                      ))}
+                    </div>
+                  </BookPage>
+                );
+              }
+              return (
               <BookPage key={pi} pageNum={pi + 1} totalPages={pages.length}>
                 <div style={{
                   padding: `${CONTENT_PAD_TOP}px ${CONTENT_PAD_SIDE}px ${CONTENT_PAD_BOTTOM}px`,
@@ -630,7 +706,8 @@ export default function FlipbookPreview({ bookId, onClose, onBuy }: FlipbookPrev
                   </div>
                 </div>
               </BookPage>
-            ))}
+              );
+            })}
 
             {/* ── Locked CTA page ── */}
             <LockedCtaPage
