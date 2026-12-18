@@ -4,6 +4,7 @@ import {
   normalizeChildPictureBookOutline,
   validateChildPictureBookContent,
 } from "../shared/childrensBookProfiles";
+import { checkIllustrationQuality } from "../server/contentStudio";
 
 function createPages(pageCount: number, words = "Mia sees a star."): string {
   return Array.from({ length: pageCount }, (_, index) => {
@@ -57,10 +58,33 @@ describe("age-aware children's book profiles", () => {
       "Story page 1 has 0 illustration markers; it requires exactly 1.",
     );
 
-    const tooManyWords = createPages(8, "Mia sees a bright golden star above the little green house.");
+    const tooManyWords = createPages(
+      8,
+      "Mia walks down the snowy lane looking up at the bright golden star shining softly above every little green house on the quiet hill tonight.",
+    );
     expect(validateChildPictureBookContent(tooManyWords, profile).some((issue) => issue.includes("allows 3–18"))).toBe(true);
     expect(validateChildPictureBookContent(createPages(7), profile)).toContain(
       "Toddlers (ages 2–3) requires exactly 8 story pages; found 7.",
     );
+  });
+
+  it("enforces picture-book page and illustration rules inside checkIllustrationQuality when the outline carries an audience band marker", () => {
+    const outline = `${createPages(8)}\n\n<!-- CHILD_AUDIENCE_BAND:toddler-2-3 -->`;
+    const validContent = Array.from({ length: 8 }, (_, index) => {
+      const page = index + 1;
+      return `## Chapter ${page}: Page ${page} — Star\nMia sees a star.\n\n[ILLUSTRATION: /objstore/illustrations/page-${page}.png]`;
+    }).join("\n\n");
+    const validChapters = [...validContent.matchAll(/##\s*Chapter\s+(\d+)/gi)];
+    const passing = checkIllustrationQuality(validContent, validChapters, "Children's Fiction", outline);
+    expect(passing.hasBlockingIssues).toBe(false);
+
+    const shortContent = Array.from({ length: 6 }, (_, index) => {
+      const page = index + 1;
+      return `## Chapter ${page}: Page ${page} — Star\nMia sees a star.\n\n[ILLUSTRATION: /objstore/illustrations/page-${page}.png]`;
+    }).join("\n\n");
+    const shortChapters = [...shortContent.matchAll(/##\s*Chapter\s+(\d+)/gi)];
+    const failing = checkIllustrationQuality(shortContent, shortChapters, "Children's Fiction", outline);
+    expect(failing.hasBlockingIssues).toBe(true);
+    expect(failing.issues.some((issue) => issue.includes("requires exactly 8 story pages"))).toBe(true);
   });
 });
