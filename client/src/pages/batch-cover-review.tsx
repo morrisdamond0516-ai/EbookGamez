@@ -445,6 +445,15 @@ export default function BatchCoverReview() {
     matchedExternal?: string;
   }[]>([]);
   const [scanningTitleReminders, setScanningTitleReminders] = useState(false);
+  const [titleReminderOnlineResearch, setTitleReminderOnlineResearch] = useState<{
+    completedAt: string;
+    requestedTitles: number;
+    checkedTitles: number;
+    checkedBothCatalogs: number;
+    failedTitles: number;
+    partialTitles: number;
+    sourcesChecked: string[];
+  } | null>(null);
   const [groupRetitleConfirmOpen, setGroupRetitleConfirmOpen] = useState(false);
   const [groupRetitleRunning, setGroupRetitleRunning] = useState(false);
   const [groupRetitleResults, setGroupRetitleResults] = useState<Array<{
@@ -466,6 +475,7 @@ export default function BatchCoverReview() {
       if (Array.isArray(data.items)) {
         setTitleReminders(data.items);
       }
+      setTitleReminderOnlineResearch(data.onlineResearch || null);
     } catch {
       // Leave existing state unchanged
     }
@@ -488,14 +498,17 @@ export default function BatchCoverReview() {
       const r = await fetch("/api/content-studio/title-reminders/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
-        body: JSON.stringify({ includeExternalCatalog }),
+        body: JSON.stringify({ includeExternalCatalog, externalLimit: includeExternalCatalog ? 1000 : undefined }),
       });
       if (!r.ok) throw new Error("Scan failed");
       const data = await r.json();
       setTitleReminders(Array.isArray(data.items) ? data.items : []);
+      setTitleReminderOnlineResearch(data.onlineResearch || null);
       toast({
-        title: "Free title check complete ($0 AI cost)",
-        description: `Checked ${data.totalScanned || 0} books — ${data.items?.length || 0} titles flagged for review.`,
+        title: includeExternalCatalog ? "Online title research complete" : "Free title check complete ($0 AI cost)",
+        description: includeExternalCatalog
+          ? `Searched ${data.onlineResearch?.checkedTitles || 0}/${data.onlineResearch?.requestedTitles || 0} titles in public catalogs; ${data.items?.length || 0} books flagged.`
+          : `Checked ${data.totalScanned || 0} books — ${data.items?.length || 0} titles flagged for review.`,
       });
     } catch (e: any) {
       toast({ title: "Title scan failed", description: e?.message || "Try again", variant: "destructive" });
@@ -4034,7 +4047,7 @@ export default function BatchCoverReview() {
                             Title Adjustments Queue ({draftsForReview.length} book{draftsForReview.length !== 1 ? "s" : ""})
                           </p>
                           <p className="text-xs text-amber-900/80 mt-0.5">
-                            Saved reminders ($0 AI cost). When you have budget later, select books and run Group AI Retitle—the system reads each book&apos;s outline and manuscript to craft an original title verified against public book catalogs.
+                            The rule scan and online catalog search use no AI credits. Search All Books Online checks eligible titles in Open Library and Google Books. Group AI Retitle reads each book&apos;s outline and manuscript and uses AI credits.
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -4070,6 +4083,17 @@ export default function BatchCoverReview() {
                           </Button>
                           <Button
                             size="sm"
+                            variant="outline"
+                            className="border-blue-400 text-blue-900 hover:bg-blue-50 text-xs"
+                            disabled={scanningTitleReminders}
+                            onClick={() => runFreeTitleReminderScan(true)}
+                            data-testid="button-online-rescan-titles"
+                          >
+                            {scanningTitleReminders ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : null}
+                            Search All Books Online ($0)
+                          </Button>
+                          <Button
+                            size="sm"
                             className="bg-amber-600 hover:bg-amber-700 text-white text-xs"
                             disabled={groupRetitleRunning || draftsForReview.filter(d => selectedDraftIds.has(d.id)).length === 0}
                             onClick={() => setGroupRetitleConfirmOpen(prev => !prev)}
@@ -4080,6 +4104,14 @@ export default function BatchCoverReview() {
                           </Button>
                         </div>
                       </div>
+                      {titleReminderOnlineResearch && (
+                        <p className="text-[11px] text-blue-900/80">
+                          Last online lookup ({new Date(titleReminderOnlineResearch.completedAt).toLocaleString()}): {titleReminderOnlineResearch.checkedTitles}/{titleReminderOnlineResearch.requestedTitles} titles checked
+                          {titleReminderOnlineResearch.failedTitles > 0 ? ` · ${titleReminderOnlineResearch.failedTitles} unavailable` : ""}
+                          {titleReminderOnlineResearch.partialTitles > 0 ? ` · ${titleReminderOnlineResearch.partialTitles} partial` : ""}
+                          {titleReminderOnlineResearch.sourcesChecked.length > 0 ? ` · ${titleReminderOnlineResearch.sourcesChecked.join(" + ")}` : ""}
+                        </p>
+                      )}
 
                       {groupRetitleConfirmOpen && (
                         <div className="rounded-md border border-amber-400 bg-white p-3 space-y-2" data-testid="confirm-group-ai-retitle">

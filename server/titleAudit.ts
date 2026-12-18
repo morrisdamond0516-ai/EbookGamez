@@ -50,7 +50,16 @@ export interface TitleAuditStore {
   totalScanned: number;
   items: TitleReminderItem[];
   dismissedDraftIds: number[];
-  scanScope: "deterministic_and_verified" | "full_external_catalog";
+  scanScope: "deterministic_and_verified" | "partial_external_catalog" | "full_external_catalog";
+  onlineResearch?: {
+    completedAt: string;
+    requestedTitles: number;
+    checkedTitles: number;
+    checkedBothCatalogs: number;
+    failedTitles: number;
+    partialTitles: number;
+    sourcesChecked: string[];
+  };
 }
 
 const SETTINGS_KEY = "title_adjustment_reminders";
@@ -437,6 +446,7 @@ export async function loadTitleAuditStore(): Promise<TitleAuditStore | null> {
       items: parsed.items,
       dismissedDraftIds: Array.isArray(parsed.dismissedDraftIds) ? parsed.dismissedDraftIds : [],
       scanScope: parsed.scanScope || "deterministic_and_verified",
+      onlineResearch: parsed.onlineResearch,
     };
   } catch (err) {
     console.error("[TitleAudit] Failed to load saved reminders:", err);
@@ -488,15 +498,15 @@ export async function clearTitleRemindersForDrafts(draftIds: number[]): Promise<
 
 /**
  * Scan all non-classic books in draft_ebooks at $0 AI cost and save reminders in app_settings.
- * When includeExternalCatalog is true, also checks remaining unflagged titles against
- * free public Open Library + Google Books search APIs.
+ * When includeExternalCatalog is true, checks titles across the full non-classic
+ * library against free public Open Library + Google Books search APIs.
  */
 export async function runLibraryTitleAudit(options?: {
   includeExternalCatalog?: boolean;
   externalLimit?: number;
 }): Promise<TitleAuditStore> {
   const includeExternalCatalog = options?.includeExternalCatalog === true;
-  const externalLimit = options?.externalLimit ?? 150;
+  const externalLimit = options?.externalLimit ?? 1000;
 
   const existing = await loadTitleAuditStore();
   const dismissedDraftIds = existing?.dismissedDraftIds || [];
@@ -569,16 +579,24 @@ export async function runLibraryTitleAudit(options?: {
     }
   }
 
+  let onlineResearch: TitleAuditStore["onlineResearch"] = existing?.onlineResearch;
+
   // Pass 3 (optional, still $0 AI cost): Free public Open Library + Google Books lookup
   if (includeExternalCatalog) {
-    const unflagged = nonClassic
-      .filter((d) => !flaggedById.has(d.id) && (d.title || "").trim().length >= 4)
+    const catalogCandidates = nonClassic
+      .filter((d) => (d.title || "").trim().length >= 4)
       .sort((a, b) => b.id - a.id)
       .slice(0, externalLimit);
 
+    const onlineCheckedDraftIds = new Set<number>();
+    let checkedTitles = 0;
+    let checkedBothCatalogs = 0;
+    let failedTitles = 0;
+    let partialTitles = 0;
+    const sourcesChecked = new Set<string>();
     const CONCURRENCY = 4;
-    for (let i = 0; i < unflagged.length; i += CONCURRENCY) {
-      const batch = unflagged.slice(i, i + CONCURRENCY);
+    for (let i = 0; i < catalogCandidates.length; i += CONCURRENCY) {
+      const batch = catalogCandidates.slice(i, i + CONCURRENCY);
       await Promise.all(
         batch.map(async (draft) => {
           const title = (draft.title || "").trim();
@@ -590,10 +608,30 @@ export async function runLibraryTitleAudit(options?: {
               genre: draft.genre,
               failClosedOnNetworkError: false,
             });
+            const reachableSources = res.sourcesChecked || [];
+            for (const source of reachableSources) sourcesChecked.add(source);
+            if (reachableSources.length > 0) {
+              checkedTitles++;
+              onlineCheckedDraftIds.add(draft.id);
+            }
+            else failedTitles++;
+            if (reachableSources.length === 2) checkedBothCatalogs++;
+            if (reachableSources.length === 1) partialTitles++;
             if (!res.ok && res.collisions.length > 0) {
               const exact = res.collisions.find((c) => c.matchKind === "exact");
               const top = exact || res.collisions[0];
               const authorStr = top.authors?.length ? ` by ${top.authors[0]}` : "";
+              const catalogLabel = top.source === "openlibrary" ? "Open Library" : "Google Books";
+              const onlineReason = `Online catalog match found in ${catalogLabel}: "${top.title}"${authorStr}`;
+              const current = flaggedById.get(draft.id);
+              if (current) {
+                current.risk = exact ? "high" : current.risk;
+                current.reason = `${current.reason}; ${onlineReason}`;
+                current.matchedExternal = [current.matchedExternal, `${top.title}${authorStr}`]
+                  .filter(Boolean)
+                  .join(" | ");
+                return;
+              }
               flaggedById.set(draft.id, {
                 draftId: draft.id,
                 title,
@@ -601,18 +639,42 @@ export async function runLibraryTitleAudit(options?: {
                 status: draft.status || "draft",
                 risk: exact ? "high" : "review",
                 reasonCode: "external_catalog_match",
-                reason: exact
-                  ? `Exact title match found in ${top.source === "openlibrary" ? "Open Library" : "Google Books"}: "${top.title}"${authorStr}`
-                  : `Similar title found in ${top.source === "openlibrary" ? "Open Library" : "Google Books"}: "${top.title}"${authorStr}`,
+                reason: `${exact ? "Exact" : "Similar"} ${onlineReason}`,
                 matchedExternal: `${top.title}${authorStr}`,
                 flaggedAt: now,
               });
             }
-          } catch {
-            // Network timeout on free public API — skip silently
+          } catch (error) {
+            failedTitles++;
+            console.warn(`[TitleAudit] Public catalog check failed for draft #${draft.id}:`, error);
           }
         }),
       );
+    }
+    onlineResearch = {
+      completedAt: new Date().toISOString(),
+      requestedTitles: catalogCandidates.length,
+      checkedTitles,
+      checkedBothCatalogs,
+      failedTitles,
+      partialTitles,
+      sourcesChecked: [...sourcesChecked],
+    };
+
+    if (existing) {
+      const currentDraftById = new Map(nonClassic.map((draft) => [draft.id, draft]));
+      for (const previous of existing.items) {
+        if (previous.reasonCode !== "external_catalog_match" || flaggedById.has(previous.draftId)) continue;
+        if (onlineCheckedDraftIds.has(previous.draftId)) continue;
+        const current = currentDraftById.get(previous.draftId);
+        if (current && (current.title || "").trim() === previous.title) {
+          flaggedById.set(previous.draftId, {
+            ...previous,
+            status: current.status || previous.status,
+            genre: current.genre || previous.genre,
+          });
+        }
+      }
     }
   }
 
@@ -627,7 +689,14 @@ export async function runLibraryTitleAudit(options?: {
     totalScanned: nonClassic.length,
     items,
     dismissedDraftIds,
-    scanScope: includeExternalCatalog ? "full_external_catalog" : "deterministic_and_verified",
+    scanScope: includeExternalCatalog
+      ? onlineResearch?.requestedTitles === nonClassic.filter((d) => (d.title || "").trim().length >= 4).length &&
+        onlineResearch.checkedBothCatalogs === onlineResearch.requestedTitles &&
+        onlineResearch.failedTitles === 0
+        ? "full_external_catalog"
+        : "partial_external_catalog"
+      : "deterministic_and_verified",
+    onlineResearch,
   };
   await saveTitleAuditStore(store);
   return store;

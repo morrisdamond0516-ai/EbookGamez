@@ -5014,6 +5014,7 @@ Respond in JSON format only:
         scannedAt: store.scannedAt,
         totalScanned: store.totalScanned,
         scanScope: store.scanScope,
+        onlineResearch: store.onlineResearch,
         items: activeItems,
         dismissedCount: store.items.length - activeItems.length,
         highRiskCount: activeItems.filter((i) => i.risk === "high").length,
@@ -5032,7 +5033,7 @@ Respond in JSON format only:
     try {
       const { runLibraryTitleAudit } = await import("./titleAudit");
       const includeExternalCatalog = req.body?.includeExternalCatalog === true;
-      const externalLimit = typeof req.body?.externalLimit === "number" ? Math.min(Math.max(10, req.body.externalLimit), 400) : 150;
+      const externalLimit = typeof req.body?.externalLimit === "number" ? Math.min(Math.max(10, req.body.externalLimit), 1000) : 1000;
       const store = await runLibraryTitleAudit({ includeExternalCatalog, externalLimit });
       const dismissedSet = new Set(store.dismissedDraftIds || []);
       const activeItems = store.items.filter((item) => !dismissedSet.has(item.draftId));
@@ -5040,6 +5041,7 @@ Respond in JSON format only:
         scannedAt: store.scannedAt,
         totalScanned: store.totalScanned,
         scanScope: store.scanScope,
+        onlineResearch: store.onlineResearch,
         items: activeItems,
         dismissedCount: store.items.length - activeItems.length,
         highRiskCount: activeItems.filter((i) => i.risk === "high").length,

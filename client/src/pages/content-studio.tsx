@@ -447,6 +447,16 @@ function ContentStudioMain() {
     totalScanned?: number;
     highRiskCount?: number;
     reviewCount?: number;
+    scanScope?: string;
+    onlineResearch?: {
+      completedAt: string;
+      requestedTitles: number;
+      checkedTitles: number;
+      checkedBothCatalogs: number;
+      failedTitles: number;
+      partialTitles: number;
+      sourcesChecked: string[];
+    };
   } | null>(null);
   const [titleRemindersExpanded, setTitleRemindersExpanded] = useState(false);
   const [showTitleReminderOnly, setShowTitleReminderOnly] = useState(false);
@@ -588,6 +598,8 @@ function ContentStudioMain() {
           totalScanned: data.totalScanned,
           highRiskCount: data.highRiskCount,
           reviewCount: data.reviewCount,
+          scanScope: data.scanScope,
+          onlineResearch: data.onlineResearch,
         });
       }
     } catch {
@@ -602,7 +614,7 @@ function ContentStudioMain() {
       const r = await fetch("/api/content-studio/title-reminders/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
-        body: JSON.stringify({ includeExternalCatalog }),
+        body: JSON.stringify({ includeExternalCatalog, externalLimit: includeExternalCatalog ? 1000 : undefined }),
       });
       if (!r.ok) throw new Error("Scan failed");
       const data = await r.json();
@@ -612,10 +624,14 @@ function ContentStudioMain() {
         totalScanned: data.totalScanned,
         highRiskCount: data.highRiskCount,
         reviewCount: data.reviewCount,
+        scanScope: data.scanScope,
+        onlineResearch: data.onlineResearch,
       });
       toast({
-        title: "Free title check complete ($0 AI cost)",
-        description: `Checked ${data.totalScanned || 0} books — ${data.items?.length || 0} title reminders saved.`,
+        title: includeExternalCatalog ? "Online title research complete" : "Free title check complete ($0 AI cost)",
+        description: includeExternalCatalog
+          ? `Searched ${data.onlineResearch?.checkedTitles || 0}/${data.onlineResearch?.requestedTitles || 0} titles in public catalogs; ${data.items?.length || 0} books flagged.`
+          : `Checked ${data.totalScanned || 0} books — ${data.items?.length || 0} title reminders saved.`,
       });
     } catch (e: any) {
       toast({ title: "Title scan failed", description: e?.message || "Could not scan titles", variant: "destructive" });
@@ -3932,6 +3948,17 @@ function ContentStudioMain() {
                 <Button
                   size="sm"
                   variant="ghost"
+                  className="text-blue-300/80 hover:text-blue-200 h-7 text-xs"
+                  disabled={scanningTitleReminders}
+                  onClick={() => runFreeTitleReminderScan(true)}
+                  data-testid="button-online-rescan-title-reminders"
+                >
+                  {scanningTitleReminders ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : null}
+                  Search All Books Online ($0)
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
                   className="text-amber-300/80 hover:text-amber-200 h-7 text-xs"
                   onClick={() => setTitleRemindersExpanded(prev => !prev)}
                   data-testid="button-toggle-title-reminders-list"
@@ -3941,8 +3968,16 @@ function ContentStudioMain() {
               </div>
             </div>
             <p className="text-xs text-amber-100/70 leading-relaxed">
-              Saved reminders only ($0 AI cost). Nothing is renamed or charged until you open Cover Review and run Group AI Retitle when you&apos;re ready.
+              The rule scan is free. Search All Books Online checks eligible titles against Open Library and Google Books with no AI credits. Nothing is renamed until you run Group AI Retitle.
             </p>
+            {titleRemindersMeta?.onlineResearch && (
+              <p className="text-[11px] text-blue-200/80">
+                Last online lookup ({new Date(titleRemindersMeta.onlineResearch.completedAt).toLocaleString()}): {titleRemindersMeta.onlineResearch.checkedTitles}/{titleRemindersMeta.onlineResearch.requestedTitles} titles checked
+                {titleRemindersMeta.onlineResearch.failedTitles > 0 ? ` · ${titleRemindersMeta.onlineResearch.failedTitles} unavailable` : ""}
+                {titleRemindersMeta.onlineResearch.partialTitles > 0 ? ` · ${titleRemindersMeta.onlineResearch.partialTitles} partial` : ""}
+                {titleRemindersMeta.onlineResearch.sourcesChecked.length > 0 ? ` · ${titleRemindersMeta.onlineResearch.sourcesChecked.join(" + ")}` : ""}
+              </p>
+            )}
             {titleRemindersExpanded && (
               <ul className="space-y-1.5 max-h-72 overflow-y-auto pr-1 pt-1">
                 {titleReminders.map(item => (
