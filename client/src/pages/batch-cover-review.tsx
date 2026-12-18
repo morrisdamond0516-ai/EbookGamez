@@ -443,6 +443,7 @@ export default function BatchCoverReview() {
   const [aiTitleSuggestingId, setAiTitleSuggestingId] = useState<number | null>(null);
   const [aiTitleSuggestions, setAiTitleSuggestions] = useState<Map<number, { title: string; genre: string; reason: string }[]>>(new Map());
   const [applyingTitleId, setApplyingTitleId] = useState<number | null>(null);
+  const [quickRegeneratingTitleId, setQuickRegeneratingTitleId] = useState<number | null>(null);
 
   // AI market research → new title placers (cover-first workflow)
   const [showResearchDialog, setShowResearchDialog] = useState(false);
@@ -1276,6 +1277,41 @@ export default function BatchCoverReview() {
       toast({ title: "Research failed", description: error.message, variant: "destructive" });
     },
   });
+
+  const regeneratePlacerTitle = async (draft: { id: number; title: string }) => {
+    setQuickRegeneratingTitleId(draft.id);
+    try {
+      const response = await apiRequest("POST", `/api/content-studio/regenerate-title/${draft.id}`);
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Failed to generate a new title.");
+
+      queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts"] });
+      setPreviewDraft((current) => current?.id === draft.id ? { ...current, title: result.title } : current);
+      setPreviewEditTitle((current) => previewDraft?.id === draft.id ? result.title : current);
+      setLastResearchResult((current) => {
+        if (!current) return current;
+        const ideaIndex = current.createdDraftIds.indexOf(draft.id);
+        if (ideaIndex < 0) return current;
+        return {
+          ...current,
+          ideas: current.ideas.map((idea, index) => index === ideaIndex ? { ...idea, title: result.title } : idea),
+        };
+      });
+      toast({
+        title: "Title updated on this placer",
+        description: `Placer ID ${draft.id} now uses “${result.title}”. No new placer was created.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Could not regenerate title",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setQuickRegeneratingTitleId(null);
+    }
+  };
 
   const recoverCoversMutation = useMutation({
     mutationFn: async (draftIds?: number[]) => {
@@ -4390,6 +4426,23 @@ export default function BatchCoverReview() {
                                   data-testid={`card-placer-${draft.id}`}
                                 >
                                   <div className="relative w-full aspect-[2/3] bg-gradient-to-br from-violet-900/40 to-gray-900 flex flex-col items-center justify-center gap-2 px-2">
+                                    <button
+                                      type="button"
+                                      disabled={quickRegeneratingTitleId === draft.id}
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        void regeneratePlacerTitle(draft);
+                                      }}
+                                      className="absolute top-2 right-2 z-10 flex items-center gap-1 rounded-md border border-amber-300/50 bg-gray-950/90 px-2 py-1.5 text-[10px] font-medium text-amber-200 shadow transition-colors hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-60"
+                                      title="Create and apply a different title to this same placer"
+                                      aria-label={`Generate a new title for ${draft.title}`}
+                                      data-testid={`button-regenerate-placer-title-${draft.id}`}
+                                    >
+                                      {quickRegeneratingTitleId === draft.id
+                                        ? <Loader2 className="h-3 w-3 animate-spin" />
+                                        : <Sparkles className="h-3 w-3" />}
+                                      {quickRegeneratingTitleId === draft.id ? "Creating..." : "New title"}
+                                    </button>
                                     {effectiveNeedsCoverRegeneration(draft) ? (
                                       <>
                                         <Image className="w-7 h-7 text-orange-400" />
@@ -4953,6 +5006,9 @@ export default function BatchCoverReview() {
                 )}
               </div>
 
+              <p className="text-xs text-gray-400 text-center">
+                A new title replaces the title on this same placer; it does not create another title row.
+              </p>
               <button
                 disabled={previewRegeneratingTitle}
                 onClick={async () => {
@@ -4962,12 +5018,22 @@ export default function BatchCoverReview() {
                     // apiRequest sends the x-admin-token header (plain fetch got a 401 and the button silently failed)
                     const res = await apiRequest("POST", `/api/content-studio/regenerate-title/${previewDraft.id}`);
                     const data = await res.json();
+                    if (!res.ok) throw new Error(data.error || "Could not generate a new title.");
                     setPreviewGeneratedTitles(prev => [...prev, data.title]);
                     setPreviewDraft({ ...previewDraft, title: data.title });
                     setPreviewEditTitle(data.title);
+                    queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
                     queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts"] });
-                  } catch {
-                    alert("Failed to regenerate title");
+                    toast({
+                      title: "Title updated on this placer",
+                      description: `Placer ID ${previewDraft.id} now uses “${data.title}”.`,
+                    });
+                  } catch (error) {
+                    toast({
+                      title: "Could not regenerate title",
+                      description: error instanceof Error ? error.message : "Please try again.",
+                      variant: "destructive",
+                    });
                   } finally {
                     setPreviewRegeneratingTitle(false);
                   }
@@ -4975,7 +5041,7 @@ export default function BatchCoverReview() {
                 className="w-full py-3 px-4 rounded border border-amber-500/50 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 transition-colors text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-50"
                 data-testid="button-regenerate-title-preview"
               >
-                {previewRegeneratingTitle ? <><Loader2 className="h-4 w-4 animate-spin" /> Generating New Title...</> : <><RefreshCw className="h-4 w-4" /> Generate New Title from Description</>}
+                {previewRegeneratingTitle ? <><Loader2 className="h-4 w-4 animate-spin" /> Generating New Title...</> : <><RefreshCw className="h-4 w-4" /> Generate &amp; Apply New Title</>}
               </button>
 
               {previewGeneratedTitles.length > 0 && (
@@ -4986,14 +5052,21 @@ export default function BatchCoverReview() {
                       key={i}
                       onClick={async () => {
                         if (!previewDraft) return;
-                        await fetch(`/api/content-studio/drafts/${previewDraft.id}`, {
-                          method: "PATCH",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ title: t }),
-                        });
-                        setPreviewDraft({ ...previewDraft, title: t });
-                        setPreviewEditTitle(t);
-                        queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts"] });
+                        try {
+                          const response = await apiRequest("PATCH", `/api/content-studio/drafts/${previewDraft.id}`, { title: t });
+                          const data = await response.json();
+                          if (!response.ok) throw new Error(data.error || "Failed to apply this title.");
+                          setPreviewDraft({ ...previewDraft, title: data.title });
+                          setPreviewEditTitle(data.title);
+                          queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
+                          queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts"] });
+                        } catch (error) {
+                          toast({
+                            title: "Could not apply the title",
+                            description: error instanceof Error ? error.message : "Please try again.",
+                            variant: "destructive",
+                          });
+                        }
                       }}
                       className={`w-full text-left px-3 py-2 rounded border text-sm transition-colors ${
                         previewDraft?.title === t
@@ -5436,6 +5509,29 @@ export default function BatchCoverReview() {
                           <span className="text-amber-400 ml-1">(customer)</span>
                         )}
                       </div>
+                      {lastResearchResult.createdDraftIds[i] != null && (
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          <span className="text-[10px] text-gray-500">
+                            Placer ID {lastResearchResult.createdDraftIds[i]}
+                          </span>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-7 border-amber-500/40 px-2 text-[10px] text-amber-200 hover:bg-amber-500/10"
+                            disabled={quickRegeneratingTitleId === lastResearchResult.createdDraftIds[i]}
+                            onClick={() => {
+                              const draftId = lastResearchResult.createdDraftIds[i];
+                              if (draftId != null) void regeneratePlacerTitle({ id: draftId, title: idea.title });
+                            }}
+                            data-testid={`button-regenerate-research-title-${lastResearchResult.createdDraftIds[i]}`}
+                          >
+                            {quickRegeneratingTitleId === lastResearchResult.createdDraftIds[i]
+                              ? <><Loader2 className="mr-1 h-3 w-3 animate-spin" /> Creating</>
+                              : <><Sparkles className="mr-1 h-3 w-3" /> New title for this placer</>}
+                          </Button>
+                        </div>
+                      )}
                       {idea.rationale && <p className="text-gray-400">{idea.rationale}</p>}
                       {idea.outline && (
                         <details className="text-gray-400">

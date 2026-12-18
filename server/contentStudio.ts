@@ -12378,7 +12378,7 @@ async function generateReplacementTitleIdeas(
     messages: [
       {
         role: "system",
-        content: `Generate exactly ${count} replacement ebook ideas as valid JSON using the same ideas schema: {"ideas":[{"title":"...","genre":"...","topic":"...","description":"...","outline":"...","source":"trending","requestId":null,"rationale":"...","writingBrief":{"targetAudience":"...","marketRationale":"...","toneAndVoice":"...","dialogueGuidance":"...","characterVoices":[],"narrativeBeats":[],"themes":[],"outlineGuidance":"..."}}]}. Do not use any title that appears in the excluded list or a close variant. Vary title structure and avoid generic formulas. Each outline must be a useful fiction plot outline or nonfiction teaching progression. Use genres from: ${allowedGenres.join(", ")}. Make each idea distinct and suitable for a real ebook.${audienceProfile ? `\n\nBINDING AUDIENCE PROFILE:\n${formatChildAudienceRequirements(audienceProfile)}\n${genreRule}${pageRule}` : ""}`,
+        content: `Generate exactly ${count} replacement ebook ideas as valid JSON using the same ideas schema: {"ideas":[{"title":"...","genre":"...","topic":"...","description":"...","outline":"...","source":"trending","requestId":null,"rationale":"...","writingBrief":{"targetAudience":"...","marketRationale":"...","toneAndVoice":"...","dialogueGuidance":"...","characterVoices":[],"narrativeBeats":[],"themes":[],"outlineGuidance":"..."}}]}. Do not use any title that appears in the excluded list or a close variant. Titles must feel like finished cover copy: specific, evocative, emotionally resonant, and memorable—not plain summaries or basic seasonal labels. Avoid clichés and vary title structures across the batch. Each outline must be a useful fiction plot outline or nonfiction teaching progression. Use genres from: ${allowedGenres.join(", ")}. Make each idea distinct and suitable for a real ebook.${audienceProfile ? `\n\nBINDING AUDIENCE PROFILE:\n${formatChildAudienceRequirements(audienceProfile)}\n${genreRule}${pageRule}` : ""}`,
       },
       {
         role: "user",
@@ -12528,6 +12528,7 @@ Return ONLY valid JSON:
 
 Rules:
 - Generate exactly ${count} unique ideas (${requestSlots} from approved customer requests if provided, ${trendingSlots} trending originals).
+- TITLE CRAFT: Every title must feel ready for a bookstore cover, not like a topic label or a basic plot summary. Use vivid, specific imagery or a compelling emotional phrase; avoid clichés, generic seasonal labels, and formulaic titles.
 - ${audienceProfile ? `Every idea must target ages ${audienceProfile.ageRange} and satisfy the audience requirements above.` : "Choose an audience that fits each idea and describe it clearly in the writing brief."}
 - ${audienceProfile?.pageCount ? `Each idea's outline must define exactly ${audienceProfile.pageCount} numbered story pages; each page must have exactly one [ILLUSTRATION: ...] marker and follow the per-page word limit.` : ""}
 - Genres must be from: ${genres.join(", ")}
@@ -12779,36 +12780,41 @@ export async function regenerateDraftTitle(draftId: number): Promise<{
 }> {
   const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
   if (!draft) throw new Error("Draft not found");
+  const audienceProfile = getChildAudienceProfileFromDraft(draft.description, draft.outline);
 
   // Read the actual book (outline + chapter openings + ending), not just the stored one-line description.
   const sourceText = buildTitleSourceDigest(draft);
   const { blockIfTitleNotOriginal } = await import("./titleCollisionRepair");
+  const audienceTitleRule = audienceProfile
+    ? `\n\nTARGET AGE AND FORMAT:\n${formatChildAudienceRequirements(audienceProfile)}\nKeep each title appropriate to this age band and genre.`
+    : "";
 
   // ONE cheap call returns 8 candidates; everything after that is free local code:
   //  1) whole-book coverage score (do the title's anchor words recur across the chapters?)
   //  2) originality check (Open Library + Google Books) on the best-scoring candidates only.
   const rejected = new Set<string>([draft.title.toLowerCase()]);
   const response = await getContentClient().chat.completions.create({
-    model: "gpt-4o-mini",
+    model: getResearchChatModel(),
     messages: [
       {
         role: "system",
-        content: `You are an award-winning book titler naming a finished ${draft.genre} book after reading it. Propose 8 DIFFERENT title candidates.
+        content: `You are an award-winning book titler naming a ${draft.genre} book after reading its concept, outline, and available manuscript. Propose 8 DIFFERENT, bookstore-ready title candidates.${audienceTitleRule}
 
 Craft rules (from how bestselling titles work):
-- A title must do four jobs: signal the genre/tone in two seconds, promise an emotional experience, be short and sayable, and be distinctive.
-- Build it from a CONCRETE recurring image, object, phrase or line of dialogue that runs through the WHOLE book (not one scene), ideally paired with the emotional core or a contrast (e.g. "Me Before You", "The Light We Lost").
-- 2 to 5 words. No subtitle, no genre label. Poetic but plain enough to remember and type into a search bar.
+- Make the title feel like finished cover copy, not a plain description of the topic, season, character, or plot.
+- Signal the genre and emotional promise while staying distinctive, memorable, and natural to say aloud.
+- Build from vivid, specific imagery, an unusual but fitting phrase, or an emotional contrast from the book's central idea. Prefer evocative language over generic labels.
+- Vary the title structures across the eight candidates. Use 2–7 words where that fits; do not force a formula or add a subtitle just to sound dramatic.
 - AVOID crowded patterns that dozens of books already use: "The [Job]'s [Promise/Secret/Heart/Daughter]", "The [Noun] on [Street]", "The Last [Noun]", "Echoes of …", "[Noun] of the Heart", "Pages/Chapters of …".
+- Reject generic or basic titles such as "A Christmas Story", "The Magic of Christmas", or a direct restatement of the book's premise.
 - Do NOT reuse or lightly rephrase the current title "${draft.title}".
-- For each candidate list 2-3 "anchors": single lowercase words from the title that genuinely recur in the book's text (use the exact word as it appears, e.g. "bell", "bench", "ending").
+- For each candidate list 2-3 "anchors": words or images grounded in the provided concept or outline. When manuscript text exists, prefer words that genuinely recur there.
 
 Return ONLY JSON: {"candidates":[{"title":"...","anchors":["..."],"why":"one short sentence tying it to the whole book"}]}`,
       },
       { role: "user", content: sourceText },
     ],
-    temperature: 0.9,
-    max_tokens: 900,
+    max_completion_tokens: 1800,
     response_format: { type: "json_object" },
   });
 
@@ -12865,7 +12871,11 @@ Return ONLY JSON: {"candidates":[{"title":"...","anchors":["..."],"why":"one sho
 
   // The admin's new title wins everywhere: also update the heading at the top of the book text,
   // otherwise Content Studio flags a "title doesn't match content H1" mismatch.
-  const titleUpdate: { title: string; content?: string; outline?: string; description?: string } = { title: chosen.title };
+  const titleUpdate: { title: string; content?: string; outline?: string; topic?: string; description?: string } = { title: chosen.title };
+  const oldTitlePrefix = `${draft.title}:`;
+  if (draft.topic?.trim().toLowerCase().startsWith(oldTitlePrefix.toLowerCase())) {
+    titleUpdate.topic = `${chosen.title}${draft.topic.trim().slice(draft.title.length)}`;
+  }
   // Published book renamed: record the old title so Push to Production can find the live copy (title-repair marker).
   if (draft.status === "published" && draft.title && draft.title.trim().toLowerCase() !== chosen.title.toLowerCase()) {
     const { recordPreviousTitleInDescription } = await import("@shared/titleRepairMetadata");
