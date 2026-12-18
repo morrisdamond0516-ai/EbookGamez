@@ -3080,9 +3080,12 @@ export default function BatchCoverReview() {
                           <span className="text-cyan-200 text-lg">🏞️</span>
                         </div>
                         <div>
-                          <p className="text-xs font-medium text-cyan-400">Standalone Scenes</p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="text-xs font-medium text-cyan-400">Standalone Scenes</p>
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 font-semibold">Built-in Title</span>
+                          </div>
                           <p className="text-[10px] text-gray-400">GPT Image 2.6 pure imagery</p>
-                          <p className="text-[9px] text-cyan-600">Beautiful scenes, no book design</p>
+                          <p className="text-[9px] text-cyan-600">Includes built-in title overlay automatically</p>
                         </div>
                       </div>
                     </button>
@@ -3106,7 +3109,10 @@ export default function BatchCoverReview() {
                           <span className="text-white text-2xl">🤖</span>
                         </div>
                         <div>
-                          <p className="text-sm font-bold text-emerald-400">Full AI Auto</p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="text-sm font-bold text-emerald-400">Full AI Auto</p>
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-200 border border-emerald-500/40 font-semibold">Built-in Title</span>
+                          </div>
                           <p className="text-[10px] text-gray-300">AI chooses best style, generates cover, applies typography</p>
                           <p className="text-[9px] text-emerald-600">One click = complete AI-driven cover creation</p>
                         </div>
@@ -3423,17 +3429,24 @@ export default function BatchCoverReview() {
                   )}
                 </Button>
 
-                <div className="flex items-center gap-2 w-full px-1">
-                  <button
-                    onClick={() => setTitleEmbedSync(!titleEmbedSync)}
-                    className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${titleEmbedSync ? 'bg-amber-500' : 'bg-gray-600'}`}
-                    data-testid="toggle-title-embed-sync"
-                  >
-                    <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${titleEmbedSync ? 'translate-x-4.5' : 'translate-x-0.5'}`} />
-                  </button>
-                  <span className="text-xs text-gray-400">
-                    Title Embed Sync {titleEmbedSync && <span className="text-amber-400 font-medium">(ON)</span>}
-                  </span>
+                <div className="w-full px-1 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setTitleEmbedSync(!titleEmbedSync)}
+                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors shrink-0 ${titleEmbedSync ? 'bg-amber-500' : 'bg-gray-600'}`}
+                      data-testid="toggle-title-embed-sync"
+                    >
+                      <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${titleEmbedSync ? 'translate-x-4.5' : 'translate-x-0.5'}`} />
+                    </button>
+                    <span className="text-xs text-gray-300">
+                      Title Embed Sync (Twin Mode) {titleEmbedSync ? <span className="text-amber-400 font-medium">(ON)</span> : <span className="text-gray-500">(OFF)</span>}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-gray-400 leading-snug">
+                    {titleEmbedSync
+                      ? "ON: Bakes the title directly into any selected style as its title-overlay twin."
+                      : "OFF: Generates clean art for AI Title Overlay. Only Standalone Scenes & Full AI Auto include a built-in title."}
+                  </p>
                 </div>
 
                 <Button
@@ -5062,8 +5075,8 @@ export default function BatchCoverReview() {
                     queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
                     queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts"] });
                     toast({
-                      title: "Title updated on this placer",
-                      description: `Placer ID ${previewDraft.id} now uses “${data.title}”.`,
+                      title: "Book title updated (artwork unchanged)",
+                      description: `Placer ID ${previewDraft.id} now uses “${data.title}”. Click Generate Cover Title below to paint it onto the cover.`,
                     });
                   } catch (error) {
                     toast({
