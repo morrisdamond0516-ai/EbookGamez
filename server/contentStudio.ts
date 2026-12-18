@@ -12385,7 +12385,6 @@ async function generateReplacementTitleIdeas(
         content: `Create ${count} replacements${focusNotes ? ` for this focus: ${focusNotes}` : ""}.\nEXCLUDED TITLES:\n${excludedTitles.slice(0, 180).join("\n")}`,
       },
     ],
-    temperature: 0.85,
     max_completion_tokens: 10000,
     response_format: { type: "json_object" },
   });
@@ -12550,7 +12549,6 @@ ${relatedTitleSample.length ? `\nPUBLIC CATALOG PRESEARCH — retrieved before t
 ${existingSample.length ? `\nAVOID titles similar to these existing EbookGamez titles:\n${existingSample.join("\n")}` : ""}`,
       },
     ],
-    temperature: 0.85,
     max_completion_tokens: 12000,
     response_format: { type: "json_object" },
   });
