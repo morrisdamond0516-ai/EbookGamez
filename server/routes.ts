@@ -14,6 +14,7 @@ import fs from "fs";
 import { extractCoverFromFile } from "./pdfProcessor";
 import { desc, eq, inArray, sql, isNotNull, isNull, and } from "drizzle-orm";
 import * as contentStudio from "./contentStudio";
+import { getChildAudienceProfile } from "@shared/childrensBookProfiles";
 import * as contentRefresh from "./contentRefresh";
 import * as subscriptionService from "./subscriptionService";
 import archiver from "archiver";
@@ -3972,11 +3973,15 @@ Sitemap: https://ebookgamez.com/sitemap.xml
   app.post("/api/content-studio/research-titles", async (req, res) => {
     if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
     try {
-      const { count = 5, includeCustomerRequests = true, focusNotes } = req.body;
+      const { count = 5, includeCustomerRequests = true, focusNotes, audienceAgeBand } = req.body;
+      if (audienceAgeBand != null && !getChildAudienceProfile(audienceAgeBand)) {
+        return res.status(400).json({ error: "Select a valid intended reader age group." });
+      }
       const result = await contentStudio.researchAndCreateTitlePlacers({
         count: Number(count) || 5,
         includeCustomerRequests: includeCustomerRequests !== false,
         focusNotes,
+        audienceAgeBand,
       });
       res.json({
         ...result,

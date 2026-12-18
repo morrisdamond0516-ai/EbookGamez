@@ -1,0 +1,203 @@
+export type ChildAudienceBand =
+  | "toddler-2-3"
+  | "preschool-3-5"
+  | "early-reader-5-7"
+  | "middle-grade-8-12"
+  | "young-adult-13-18";
+
+export type ChildAudienceProfile = {
+  id: ChildAudienceBand;
+  label: string;
+  ageRange: string;
+  genre: "Children's Fiction" | "Young Adult Fiction";
+  format: "picture-book" | "early-reader" | "chapter-book" | "young-adult";
+  pageCount?: number;
+  minWordsPerPage?: number;
+  maxWordsPerPage?: number;
+  illustrationsPerPage?: number;
+  requirements: string[];
+};
+
+export const CHILD_AUDIENCE_PROFILES: Record<ChildAudienceBand, ChildAudienceProfile> = {
+  "toddler-2-3": {
+    id: "toddler-2-3",
+    label: "Toddlers (ages 2–3)",
+    ageRange: "2–3",
+    genre: "Children's Fiction",
+    format: "picture-book",
+    pageCount: 8,
+    minWordsPerPage: 3,
+    maxWordsPerPage: 18,
+    illustrationsPerPage: 1,
+    requirements: [
+      "Create exactly 8 numbered story pages; keep the title outside the story-page count and resolve the story on page 8.",
+      "Use concrete, familiar objects and actions; limit each story page to 3–18 words and at most 2 short sentences.",
+      "Use gentle repetition, rhythm, simple read-aloud language, and large, high-contrast text with generous whitespace.",
+      "Give every story page exactly one detailed [ILLUSTRATION:] marker that depicts that page's scene.",
+      "Keep the story emotionally safe and reassuring: no peril, frightening surprises, shame, or unresolved distress.",
+      "Avoid abstract explanations, long descriptions, complex subplots, and vocabulary beyond a toddler's everyday world.",
+    ],
+  },
+  "preschool-3-5": {
+    id: "preschool-3-5",
+    label: "Preschool picture book (ages 3–5)",
+    ageRange: "3–5",
+    genre: "Children's Fiction",
+    format: "picture-book",
+    pageCount: 12,
+    minWordsPerPage: 5,
+    maxWordsPerPage: 30,
+    illustrationsPerPage: 1,
+    requirements: [
+      "Create exactly 12 numbered story pages; keep the title outside the story-page count and resolve the story on page 12.",
+      "Use familiar words, short sentences, a clear repeated phrase, and one simple emotional idea.",
+      "Keep each story page between 5 and 30 words, normally 1–2 short sentences.",
+      "Use large, high-contrast text with generous whitespace.",
+      "Give every story page exactly one detailed [ILLUSTRATION:] marker that depicts that page's scene.",
+      "Make it enjoyable as a caregiver read-aloud and understandable from the pictures and context.",
+      "Use a gentle, solvable problem; avoid frightening peril, graphic harm, shame, or unresolved distress.",
+    ],
+  },
+  "early-reader-5-7": {
+    id: "early-reader-5-7",
+    label: "Early reader (ages 5–7)",
+    ageRange: "5–7",
+    genre: "Children's Fiction",
+    format: "early-reader",
+    pageCount: 16,
+    minWordsPerPage: 10,
+    maxWordsPerPage: 45,
+    illustrationsPerPage: 1,
+    requirements: [
+      "Create exactly 16 numbered story pages; keep the title outside the story-page count and finish the story on page 16.",
+      "Use short sentences, familiar high-frequency words, predictable sentence patterns, and limited new vocabulary.",
+      "Keep each story page between 10 and 45 words, generally 1–4 short sentences.",
+      "Use clear, comfortably large text with generous whitespace.",
+      "Give every story page exactly one detailed [ILLUSTRATION:] marker that depicts that page's scene.",
+      "Use repetition to build reading confidence without making the story feel mechanical.",
+      "Keep conflict concrete and reassuring; no adult themes, graphic harm, or frightening peril.",
+    ],
+  },
+  "middle-grade-8-12": {
+    id: "middle-grade-8-12",
+    label: "Middle grade (ages 8–12)",
+    ageRange: "8–12",
+    genre: "Children's Fiction",
+    format: "chapter-book",
+    requirements: [
+      "Write for independent readers ages 8–12, with clear but not simplistic vocabulary and varied sentence length.",
+      "Use a child or preteen protagonist with meaningful agency, age-appropriate stakes, and an earned resolution.",
+      "Avoid explicit sexual content, graphic violence, substance use, and adult-only themes.",
+      "Use chapter lengths and complexity appropriate to middle-grade readers; do not write a toddler picture book.",
+    ],
+  },
+  "young-adult-13-18": {
+    id: "young-adult-13-18",
+    label: "Young adult (ages 13–18)",
+    ageRange: "13–18",
+    genre: "Young Adult Fiction",
+    format: "young-adult",
+    requirements: [
+      "Write for teen readers ages 13–18 with an authentic teen perspective and meaningful agency.",
+      "Use emotionally honest themes and real stakes without writing down to the reader.",
+      "Do not include explicit sexual content or graphic torture; keep profanity within a mild range.",
+      "Let the teen protagonist make consequential choices; adults may support but should not solve the central conflict.",
+    ],
+  },
+};
+
+export function getChildAudienceProfile(
+  value: unknown,
+): ChildAudienceProfile | null {
+  if (typeof value !== "string" || !(value in CHILD_AUDIENCE_PROFILES)) return null;
+  return CHILD_AUDIENCE_PROFILES[value as ChildAudienceBand];
+}
+
+export function formatChildAudienceRequirements(profile: ChildAudienceProfile): string {
+  return [
+    `INTENDED READERS: ages ${profile.ageRange} (${profile.label}).`,
+    `BOOK FORMAT: ${profile.format}.`,
+    ...profile.requirements.map((requirement) => `- ${requirement}`),
+  ].join("\n");
+}
+
+export function normalizeChildPictureBookOutline(
+  outline: string,
+  profile: ChildAudienceProfile,
+): string {
+  if (!profile.pageCount) return outline;
+  const headings = [...outline.matchAll(/^##\s*Chapter\s+(\d+)\s*:\s*Page\s+(\d+)\b[^\n]*/gim)];
+  if (headings.length !== profile.pageCount) {
+    throw new Error(
+      `${profile.label} outline must contain exactly ${profile.pageCount} numbered story pages; received ${headings.length}.`,
+    );
+  }
+
+  const pages: string[] = [];
+  for (let index = 0; index < headings.length; index++) {
+    const match = headings[index];
+    const chapterNumber = Number(match[1]);
+    const pageNumber = Number(match[2]);
+    if (chapterNumber !== index + 1 || pageNumber !== index + 1) {
+      throw new Error(`${profile.label} outline pages must be numbered sequentially from 1.`);
+    }
+    const end = index + 1 < headings.length ? headings[index + 1].index! : outline.length;
+    const block = outline.slice(match.index!, end).trim();
+    const markerCount = [...block.matchAll(/\[ILLUSTRATION:/gi)].length;
+    if (markerCount !== profile.illustrationsPerPage) {
+      throw new Error(
+        `${profile.label} outline page ${pageNumber} must contain exactly ${profile.illustrationsPerPage} illustration marker.`,
+      );
+    }
+    pages.push(block);
+  }
+  return pages.join("\n\n");
+}
+
+export function validateChildPictureBookContent(
+  content: string,
+  profile: ChildAudienceProfile,
+): string[] {
+  if (!profile.pageCount || !profile.minWordsPerPage || !profile.maxWordsPerPage) return [];
+  const headings = [...content.matchAll(/^##\s*Chapter\s+(\d+)\s*:\s*Page\s+(\d+)\b[^\n]*/gim)];
+  const issues: string[] = [];
+
+  if (headings.length !== profile.pageCount) {
+    issues.push(
+      `${profile.label} requires exactly ${profile.pageCount} story pages; found ${headings.length}.`,
+    );
+  }
+
+  const seenPageNumbers = new Set<number>();
+  for (let i = 0; i < headings.length; i++) {
+    const match = headings[i];
+    const pageNumber = Number(match[2]);
+    const pageStart = match.index! + match[0].length;
+    const pageEnd = i + 1 < headings.length ? headings[i + 1].index! : content.length;
+    const pageBody = content.slice(pageStart, pageEnd).trim();
+    const prose = pageBody.replace(/\[ILLUSTRATION:[^\]]*\]/gi, "").trim();
+    const wordCount = prose.split(/\s+/).filter(Boolean).length;
+    const illustrationCount = [...pageBody.matchAll(/\[ILLUSTRATION:/gi)].length;
+
+    if (seenPageNumbers.has(pageNumber)) {
+      issues.push(`Story page ${pageNumber} is duplicated.`);
+    }
+    seenPageNumbers.add(pageNumber);
+
+    if (wordCount < profile.minWordsPerPage || wordCount > profile.maxWordsPerPage) {
+      issues.push(
+        `Story page ${pageNumber} has ${wordCount} words; ${profile.label} allows ${profile.minWordsPerPage}–${profile.maxWordsPerPage}.`,
+      );
+    }
+    if (illustrationCount !== profile.illustrationsPerPage) {
+      issues.push(
+        `Story page ${pageNumber} has ${illustrationCount} illustration markers; it requires exactly ${profile.illustrationsPerPage}.`,
+      );
+    }
+  }
+
+  for (let pageNumber = 1; pageNumber <= profile.pageCount; pageNumber++) {
+    if (!seenPageNumbers.has(pageNumber)) issues.push(`Story page ${pageNumber} is missing.`);
+  }
+  return issues;
+}

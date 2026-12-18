@@ -18,6 +18,7 @@ import { getEffectClass, getColorVariables } from "@/lib/typography-effects";
 import { analyzeForTypography, enhanceTypographyOptions, getComplexityBreakdown, type VisualIntelligenceResult } from "@/lib/visual-intelligence";
 import { titlePerfectionEngine, type PerfectTitleDesign } from "@/lib/title-perfection-engine";
 import { ensureCoverPreviewFontsLoaded } from "@/lib/coverPreviewFonts";
+import { CHILD_AUDIENCE_PROFILES, type ChildAudienceBand } from "@shared/childrensBookProfiles";
 import "@/styles/visual-title-enhancement.css";
 
 interface DraftEbook {
@@ -81,6 +82,7 @@ interface BookRequestRow {
 
 interface ResearchTitlesResult {
   requestedCount: number;
+  audienceAgeBand?: ChildAudienceBand;
   ideas: Array<{
     title: string;
     genre: string;
@@ -447,6 +449,7 @@ export default function BatchCoverReview() {
   const [showRequestPool, setShowRequestPool] = useState(false);
   const [researchCount, setResearchCount] = useState(8);
   const [researchFocusNotes, setResearchFocusNotes] = useState("");
+  const [researchAudienceAgeBand, setResearchAudienceAgeBand] = useState<ChildAudienceBand | "general">("general");
   const [includeCustomerRequests, setIncludeCustomerRequests] = useState(true);
   const [lastResearchResult, setLastResearchResult] = useState<ResearchTitlesResult | null>(null);
   
@@ -1247,6 +1250,7 @@ export default function BatchCoverReview() {
         count: researchCount,
         includeCustomerRequests,
         focusNotes: researchFocusNotes.trim() || undefined,
+        audienceAgeBand: researchAudienceAgeBand === "general" ? undefined : researchAudienceAgeBand,
       });
       if (!res.ok) {
         const err = await res.json();
@@ -5269,7 +5273,7 @@ export default function BatchCoverReview() {
           </DialogHeader>
 
           <div className="space-y-4 py-2">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div className="space-y-2">
                 <Label htmlFor="research-count" className="text-gray-300">How many titles?</Label>
                 <Input
@@ -5296,13 +5300,33 @@ export default function BatchCoverReview() {
                   </Label>
                 </div>
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="research-audience-age" className="text-gray-300">Intended reader age</Label>
+                <Select
+                  value={researchAudienceAgeBand}
+                  onValueChange={(value) => setResearchAudienceAgeBand(value as ChildAudienceBand | "general")}
+                >
+                  <SelectTrigger id="research-audience-age" className="bg-gray-900 border-gray-600 text-white" data-testid="select-research-audience-age">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="general">General / let AI choose</SelectItem>
+                    {Object.values(CHILD_AUDIENCE_PROFILES).map((profile) => (
+                      <SelectItem key={profile.id} value={profile.id}>{profile.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-[11px] text-gray-500">
+                  Age selection sets the book format, reading level, content rules, and illustration requirements.
+                </p>
+              </div>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="research-focus" className="text-gray-300">Optional focus (genre, season, audience)</Label>
               <Textarea
                 id="research-focus"
-                placeholder="e.g. BookTok romance, kids puzzle books, anxiety nonfiction for millennials..."
+                placeholder="e.g. Christmas story for ages 3–5 to read aloud with a parent..."
                 value={researchFocusNotes}
                 onChange={(e) => setResearchFocusNotes(e.target.value)}
                 className="bg-gray-900 border-gray-600 text-white min-h-[72px]"
@@ -5380,6 +5404,11 @@ export default function BatchCoverReview() {
                 <p className="font-medium text-gray-100">
                   Catalog screening: {lastResearchResult.researchSummary.sourcesChecked.join(", ") || "None"} ({lastResearchResult.researchSummary.catalogTitlesFound} related titles scanned across {lastResearchResult.researchSummary.queryCount} topic{lastResearchResult.researchSummary.queryCount === 1 ? "" : "s"})
                 </p>
+                {lastResearchResult.audienceAgeBand && (
+                  <p className="text-emerald-300">
+                    Audience requirements applied: {CHILD_AUDIENCE_PROFILES[lastResearchResult.audienceAgeBand].label}
+                  </p>
+                )}
                 <p className="text-gray-400">
                   Public catalogs help screen out close matches, but cannot guarantee worldwide uniqueness.
                 </p>

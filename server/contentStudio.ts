@@ -85,6 +85,14 @@ import { isUnattendedWritingAllowed } from "./startupFlags";
 import { cleanCatalogDescription } from "@shared/catalogDescription";
 import { generateCatalogCopy } from "./catalogCopyGenerator";
 import {
+  formatChildAudienceRequirements,
+  getChildAudienceProfile,
+  normalizeChildPictureBookOutline,
+  validateChildPictureBookContent,
+  type ChildAudienceBand,
+  type ChildAudienceProfile,
+} from "@shared/childrensBookProfiles";
+import {
   getBlendedAuthorRoster,
   getGenreLayoutBlueprint,
   detectHolidayProfile,
@@ -3055,7 +3063,14 @@ Keep under 400 words. Be specific.`,
   }
 }
 
-export async function generateEbookOutline(topic: string, genre: string, title?: string, coverAnalysis?: string, creativeDirection?: string): Promise<string> {
+export async function generateEbookOutline(
+  topic: string,
+  genre: string,
+  title?: string,
+  coverAnalysis?: string,
+  creativeDirection?: string,
+  audienceProfile?: ChildAudienceProfile | null,
+): Promise<string> {
   const bookTitle = title || topic;
   const direction = creativeDirection?.trim() || topic;
   const fiction = isFictionGenre(genre);
@@ -3063,11 +3078,15 @@ export async function generateEbookOutline(topic: string, genre: string, title?:
   const genreTechniques = getGenreWritingTechniques(genre, { title: bookTitle, topic });
 
   const visualConfig = getVisualEnhancedConfig(genre);
-  const visualInstructions = visualConfig 
-    ? `\n\nVISUAL-ENHANCED MODE: ${visualConfig.promptPrefix}\nEach [ILLUSTRATION: ...] marker must contain a detailed, specific description of exactly what the image should show — including subject, composition, style, colors, mood. These descriptions will be sent to an AI image generator, so be extremely specific and visual. Each marker must appear on its OWN LINE.\nExample:\n[ILLUSTRATION: A three-panel comic strip showing a superhero discovering their powers — Panel 1: teenager looking surprised at floating pencils around them, Panel 2: attempting to control the floating objects with outstretched hands, Panel 3: triumphant pose with objects arranged in a pattern. Bold ink lines, vibrant colors, manga-inspired style.]`
-    : "";
+  const visualInstructions = audienceProfile?.pageCount
+    ? `\n\nPICTURE-BOOK ILLUSTRATION PLAN: The outline must contain exactly ${audienceProfile.pageCount} story-page sections. Put exactly one detailed [ILLUSTRATION: ...] marker inside every page section. Each scene description must match that page's action and keep recurring characters visually consistent.`
+    : visualConfig
+      ? `\n\nVISUAL-ENHANCED MODE: ${visualConfig.promptPrefix}\nEach [ILLUSTRATION: ...] marker must contain a detailed, specific description of exactly what the image should show — including subject, composition, style, colors, mood. These descriptions will be sent to an AI image generator, so be extremely specific and visual. Each marker must appear on its OWN LINE.\nExample:\n[ILLUSTRATION: A three-panel comic strip showing a superhero discovering their powers — Panel 1: teenager looking surprised at floating pencils around them, Panel 2: attempting to control the floating objects with outstretched hands, Panel 3: triumphant pose with objects arranged in a pattern. Bold ink lines, vibrant colors, manga-inspired style.]`
+      : "";
 
-  const systemPrompt = fiction
+  const systemPrompt = audienceProfile
+    ? `You are an experienced children's book editor and writer. Follow the supplied age, reading level, safety, page-count, word-count, and illustration requirements exactly. Do not replace the requested short book with a conventional chapter novel.`
+    : fiction
     ? `You are a masterful fiction author who has studied the techniques of the greatest bestselling novelists — Stephen King, Gillian Flynn, Tolkien, Agatha Christie, and literary masters. You create richly layered narratives with vivid characters, immersive settings, unexpected plot twists, and emotionally resonant themes. Every story you craft feels cinematic and deeply human. You understand that great fiction requires:
 - Characters readers deeply care about before anything happens to them
 - Plot twists that feel both surprising AND inevitable in retrospect
@@ -3086,7 +3105,25 @@ export async function generateEbookOutline(topic: string, genre: string, title?:
   
   const isCollectionGenre = /short stor|collection|anthology/i.test(genre);
 
-  const userPrompt = isCollectionGenre
+  const userPrompt = audienceProfile?.pageCount
+    ? `Create the complete story outline for "${bookTitle}" as a ${audienceProfile.label} picture book.
+
+INTENDED READERS AND BINDING REQUIREMENTS:
+${formatChildAudienceRequirements(audienceProfile)}
+
+CREATIVE DIRECTION (internal, binding):
+${direction}
+
+${coverContext}
+
+Return exactly ${audienceProfile.pageCount} numbered story-page sections in this form:
+## Chapter 1: Page 1 — [short page title]
+[brief outline of the page action]
+[ILLUSTRATION: a specific, age-appropriate visual scene for this page]
+
+Continue sequentially through ## Chapter ${audienceProfile.pageCount}: Page ${audienceProfile.pageCount}.
+The page sequence must tell one complete, simple story with a clear beginning, gentle problem, kind resolution, and reassuring ending. Each page must have exactly one illustration marker, and the artwork must show the same characters consistently. Do not add ordinary novel chapters, side plots, or extra page sections.`
+  : isCollectionGenre
     ? `Create a detailed outline for a ${genre} titled "${bookTitle}".
 CREATIVE DIRECTION (internal use only — use it to shape the tone, themes, and variety of stories. Do NOT copy this text into the outline or book):
 ${direction}
@@ -3233,25 +3270,30 @@ The outline should be detailed enough that the resulting book could answer any q
     }
   }
 
+  const finalizeOutline = (text: string) =>
+    audienceProfile?.pageCount
+      ? normalizeChildPictureBookOutline(text, audienceProfile)
+      : text;
+
   if (detectRefusal(outlineText)) {
     console.log(`[Content Gen] REFUSED outline for "${bookTitle}" — trying Direct OpenAI first`);
     console.log(`[Content Gen] Refusal detected in first 200 chars: "${outlineText.substring(0, 200)}"`);
     const openAIText = await streamOutlineWithClient(getFallbackClient(), "Direct OpenAI (refusal fallback)");
     if (!detectRefusal(openAIText)) {
       console.log(`[Content Gen] Direct OpenAI accepted outline`);
-      return openAIText;
+      return finalizeOutline(openAIText);
     }
     console.log(`[Content Gen] Direct OpenAI also refused — trying Replit AI as last resort`);
     const replitText = await streamOutlineWithClient(getSecondFallbackClient(), "Replit AI (refusal fallback)");
     if (!detectRefusal(replitText)) {
       console.log(`[Content Gen] Replit AI accepted outline`);
-      return replitText;
+      return finalizeOutline(replitText);
     }
     console.log(`[Content Gen] Both providers refused outline — using best available result`);
-    return openAIText.length > replitText.length ? openAIText : replitText;
+    return finalizeOutline(openAIText.length > replitText.length ? openAIText : replitText);
   }
 
-  return outlineText;
+  return finalizeOutline(outlineText);
 }
 
 function parseChaptersFromOutline(outline: string): string[] {
@@ -3351,7 +3393,20 @@ function getGenreChapterSpec(genre: string): { minWordsPerChapter: number; maxWo
   return { minWordsPerChapter: 2000, maxWordsPerChapter: 3500, targetChapters: { min: 8, max: 12 }, pacing: "Clear, structured chapters with comprehensive coverage. Each chapter should fully address its topic with examples and takeaways." };
 }
 
-async function generateEbookContentInternal(outline: string, topic: string, genre?: string, title?: string, coverAnalysis?: string, onChapterComplete?: (contentSoFar: string) => Promise<void>, existingContent?: string, storedChapterCount?: number, stopEpochAtStart?: number, creativeDirection?: string, characterVisualInstructions?: string): Promise<string> {
+async function generateEbookContentInternal(
+  outline: string,
+  topic: string,
+  genre?: string,
+  title?: string,
+  coverAnalysis?: string,
+  onChapterComplete?: (contentSoFar: string) => Promise<void>,
+  existingContent?: string,
+  storedChapterCount?: number,
+  stopEpochAtStart?: number,
+  creativeDirection?: string,
+  characterVisualInstructions?: string,
+  audienceProfile?: ChildAudienceProfile | null,
+): Promise<string> {
   const bookTitle = title || topic;
   const direction = creativeDirection?.trim() || topic;
   const creativeDirectionBlock = direction
@@ -3360,7 +3415,14 @@ async function generateEbookContentInternal(outline: string, topic: string, genr
   const fiction = isFictionGenre(genre || "");
   const coverContext = getCoverImageryDescription(bookTitle, genre || "General", coverAnalysis);
   const genreTechniques = getGenreWritingTechniques(genre || "General", { title: bookTitle, topic });
-  const chapterSpec = getGenreChapterSpec(genre || "General");
+  const chapterSpec = audienceProfile?.pageCount
+    ? {
+        minWordsPerChapter: audienceProfile.minWordsPerPage || 1,
+        maxWordsPerChapter: audienceProfile.maxWordsPerPage || 40,
+        targetChapters: { min: audienceProfile.pageCount, max: audienceProfile.pageCount },
+        pacing: `One illustrated story page for ${audienceProfile.label}; follow the exact age-band page limits.`,
+      }
+    : getGenreChapterSpec(genre || "General");
 
   const outlineChapters = parseChaptersFromOutline(outline);
   const parsedCount = outlineChapters.length;
@@ -3368,7 +3430,8 @@ async function generateEbookContentInternal(outline: string, topic: string, genr
   const uniqueOutlineChapterNums = new Set(outlineChapterMentions.map(m => parseInt(m.match(/\d+/)![0])));
   const outlineMentionCount = uniqueOutlineChapterNums.size;
   const bestCount = storedChapterCount && storedChapterCount > 0 ? storedChapterCount : (outlineMentionCount > parsedCount ? outlineMentionCount : parsedCount);
-  const totalChapters = Math.min(Math.max(bestCount, chapterSpec.targetChapters.min), chapterSpec.targetChapters.max);
+  const totalChapters = audienceProfile?.pageCount ??
+    Math.min(Math.max(bestCount, chapterSpec.targetChapters.min), chapterSpec.targetChapters.max);
   console.log(`[Content Gen] Chapter count: parsed=${parsedCount}, outlineMentions=${outlineMentionCount}, stored=${storedChapterCount || 'none'}, final=${totalChapters}`);
   const wordsPerChapter = Math.round((chapterSpec.minWordsPerChapter + chapterSpec.maxWordsPerChapter) / 2);
   const targetTotalWords = totalChapters * wordsPerChapter;
@@ -3449,6 +3512,12 @@ async function generateEbookContentInternal(outline: string, topic: string, genr
 - NO story ends on a cliffhanger — each story is COMPLETE and satisfying on its own
 - Each story feels like it could be published as a standalone piece in a literary magazine
 CRITICAL: You are writing stories for a COLLECTION, not chapters of a novel. Each story has ENTIRELY DIFFERENT characters from all other stories in the collection. Do NOT reference events, characters, or settings from other stories. A reader who picks up story 7 without reading story 1 should have no confusion whatsoever.`
+    : audienceProfile
+    ? `You are a trusted children's author writing specifically for ${audienceProfile.label}. Follow every audience requirement below in all prose.
+
+${formatChildAudienceRequirements(audienceProfile)}
+
+Write clear, emotionally safe, engaging content without talking down to the reader. Never introduce themes or language outside the specified age range. For page-based formats, obey the exact page length, heading, and illustration-marker requirements.`
     : fiction
     ? (() => {
         const gl = (genre || '').toLowerCase();
@@ -3535,7 +3604,7 @@ Write as if this is THE definitive, most comprehensive book ever written on this
 })();
 
   let aboutSection = "";
-  if (resumeFromChapter === 0) {
+  if (resumeFromChapter === 0 && !audienceProfile?.pageCount) {
     console.log(`[Content Gen] Generating "About this Book" section for "${bookTitle}"...`);
     try {
       const aboutPrompt = fiction
@@ -3641,7 +3710,9 @@ This section appears at the very beginning of the book, BEFORE Chapter 1. Write 
 
     console.log(`[Content Gen] Writing chapter ${chapterNum}/${totalChapters} of "${bookTitle}"${resumeFromChapter > 0 ? ' (RESUMED)' : ''}`);
 
-    const chapterTechniques = buildChapterTechniqueDirective(chapterNum, storyArchitectPlan, genre || "General", fiction, { title: bookTitle, topic });
+    const chapterTechniques = audienceProfile?.pageCount
+      ? ""
+      : buildChapterTechniqueDirective(chapterNum, storyArchitectPlan, genre || "General", fiction, { title: bookTitle, topic });
     const architectAssignment = storyArchitectPlan?.chapters.find(c => c.chapterNumber === chapterNum);
     if (architectAssignment) {
       console.log(`[Story Architect] Ch${chapterNum}: ${architectAssignment.assignedAuthors.join(" + ")}`);
@@ -3653,7 +3724,9 @@ This section appears at the very beginning of the book, BEFORE Chapter 1. Write 
 
     const chapterVisualConfig = getVisualEnhancedConfig(genre || "");
     const chapterVisualInstructions = chapterVisualConfig
-      ? fiction
+      ? audienceProfile?.pageCount
+        ? `\n\nPICTURE-BOOK PAGE: Include exactly one [ILLUSTRATION: ...] marker on its own line for this page. The scene must depict this page's action, be suitable for ${audienceProfile.label}, and preserve the character designs in the visual bible. Do not add any other illustration markers.`
+        : fiction
         ? `\n\nVISUAL-ENHANCED FICTION: This ${genre} book includes interior illustrations. Include 2-4 [ILLUSTRATION: detailed description] markers at key story moments — emotional beats, action scenes, and world-revealing shots.
 Each marker must be an extremely detailed scene description for AI image generation: who is visible, what they are doing, setting, composition, art style (${chapterVisualConfig.illustrationStyle}), colors, and mood.
 ${characterVisualInstructions ? `\n${characterVisualInstructions}\nWhen a recurring character appears, use their EXACT fixed look and the correct outfit (default or listed variant) from the CHARACTER VISUAL BIBLE. Never invent new faces, hair, or clothing.` : "Recurring characters must look identical in every illustration — same face, hair, skin tone, and signature items. Only change clothes when the story explicitly calls for it (e.g. pajamas, rain gear, formal event)."}
@@ -3668,7 +3741,29 @@ Place each [ILLUSTRATION: ...] marker on its OWN LINE (not embedded within a sen
         ? `\n\n${characterVisualInstructions}`
         : "";
 
-    const chapterPrompt = isCollectionGenre
+    const chapterPrompt = audienceProfile?.pageCount
+      ? `Write story page ${chapterNum} of ${totalChapters} for "${bookTitle}".
+
+${formatChildAudienceRequirements(audienceProfile)}
+
+FULL BOOK OUTLINE:
+${outline}
+
+THIS PAGE'S OUTLINE:
+${chapterOutline}
+
+${continuityContext}
+
+Write only the story text for this one page. Keep it between ${chapterSpec.minWordsPerChapter} and ${chapterSpec.maxWordsPerChapter} words and stay within the page outline. Use simple, age-appropriate language and one clear action or emotional beat. Do not add extra scenes, explanations, a contents list, or "About this Book" copy.
+
+Include exactly one detailed [ILLUSTRATION: ...] marker on its own line after the prose. It must depict this page's scene and follow the established character designs. Do not place any second marker on this page.
+
+Format exactly as:
+## Chapter ${chapterNum}: Page ${chapterNum} — [short child-friendly page title]
+[short story text]
+
+[ILLUSTRATION: ...]`
+      : isCollectionGenre
       ? `You are writing Story ${chapterNum} of ${totalChapters} for the ${genre || 'Short Story Collection'} "${bookTitle}".
 
 ${chapterTechniques}
@@ -3975,6 +4070,7 @@ export async function generateEbookContent(
   stopEpochAtStart?: number,
   creativeDirection?: string,
   characterVisualInstructions?: string,
+  audienceProfile?: ChildAudienceProfile | null,
 ): Promise<string> {
   return withGenerationCancellation("content", () =>
     generateEbookContentInternal(
@@ -3989,6 +4085,7 @@ export async function generateEbookContent(
       stopEpochAtStart,
       creativeDirection,
       characterVisualInstructions,
+      audienceProfile,
     ),
   );
 }
@@ -4375,10 +4472,26 @@ export async function runEditorialBrief(
   outline: string,
   genre: string,
   title: string,
-  fiction: boolean
+  fiction: boolean,
+  audienceProfile?: ChildAudienceProfile | null,
 ): Promise<{ score: number; strengths: string[]; concerns: string[]; recommendations: string[] }> {
   const educational = isEducationalGenre(genre);
-  const prompt = fiction
+  const prompt = audienceProfile?.pageCount
+    ? `You are a children's picture-book editor specializing in ${audienceProfile.label} books.
+Evaluate "${title}" as a short illustrated book for the specified age group. Do not apply chapter-novel expectations.
+
+BINDING AGE AND FORMAT REQUIREMENTS:
+${formatChildAudienceRequirements(audienceProfile)}
+
+Score these items: whether the story has a simple complete arc across exactly ${audienceProfile.pageCount} pages; age-appropriate language and emotional safety; clear, enjoyable read-aloud rhythm; one distinct, relevant illustration planned on each page; and a reassuring, satisfying final page. Treat the outline's explicit age band, page count, word limits, and illustration plan as authoritative.
+
+OUTLINE:
+${outline.substring(0, 5000)}
+
+JSON only:
+{"score":7,"strengths":["Specific strength"],"concerns":["Specific concern with fix"],"recommendations":["Actionable recommendation for writing"]}
+Score 1-10: 8-10=strong age-fit plan, 6-7=solid, 4-5=meaningful age/structure gaps, <4=unsafe or unusable.`
+    : fiction
     ? `You are a senior literary agent and manuscript assessor specializing in ${genre} fiction.
 A new novel outline has been submitted: "${title}".
 Evaluate it BEFORE any prose is written, exactly as a top manuscript consultant would.
@@ -4455,7 +4568,9 @@ JSON only:
       messages: [
         { role: "system", content: educational
           ? "Professional instructional materials reviewer. Respond ONLY with valid JSON."
-          : "Professional literary editor. Respond ONLY with valid JSON." },
+          : audienceProfile?.pageCount
+            ? "Professional children's picture-book editor. Judge only against the selected age profile. Respond ONLY with valid JSON."
+            : "Professional literary editor. Respond ONLY with valid JSON." },
         { role: "user", content: prompt },
       ],
       max_tokens: 600,
@@ -5422,7 +5537,9 @@ async function generateContentForDraftInternal(draftId: number): Promise<string>
   }
 
   const creativeDirection = getCreativeDirectionForDraft(draft);
-  if (parseWritingBriefFromDescription(draft.description)) {
+  const writingBrief = parseWritingBriefFromDescription(draft.description);
+  const childAudienceProfile = getChildAudienceProfileFromDraft(draft.description, draft.outline);
+  if (writingBrief) {
     console.log(`[Content Gen] "${title}" — using market research writing brief for outline, dialogue, and Story Architect`);
   }
 
@@ -5495,9 +5612,21 @@ async function generateContentForDraftInternal(draftId: number): Promise<string>
       stageDetail: "Creating and scoring book outline",
     });
     const existingOutline = hasMultiAuthorOutline && draft.outline && draft.outline.trim().length > 100 ? draft.outline : null;
-    let outline = existingOutline || await generateEbookOutline(topic, genre, title, coverAnalysis, creativeDirection);
+    let outline = existingOutline || await generateEbookOutline(
+      topic,
+      genre,
+      title,
+      coverAnalysis,
+      creativeDirection,
+      childAudienceProfile,
+    );
+    const ensureAudienceMarker = (value: string) =>
+      childAudienceProfile && !CHILD_AUDIENCE_OUTLINE_MARKER.test(value)
+        ? `${value.trim()}\n\n<!-- CHILD_AUDIENCE_BAND:${childAudienceProfile.id} -->`
+        : value;
+    outline = ensureAudienceMarker(outline);
     if (!existingOutline) {
-      let markedOutline = outline + `\n\n<!-- Story Architect Multi-Author Pipeline -->`;
+      let markedOutline = `${outline}\n\n<!-- Story Architect Multi-Author Pipeline -->`;
       let briefScore = 0;
       let lastConcerns: string[] = [];
 
@@ -5520,12 +5649,14 @@ async function generateContentForDraftInternal(draftId: number): Promise<string>
             isEducationalGenre(genre)
               ? `${creativeDirection}\n\nOUTLINE REVISION REQUIRED (previous score ${briefScore}/10): ${revisionNotes}. Ensure a full teachable course sequence a school or library reviewer would accept.`
               : `${creativeDirection}\n\nOUTLINE REVISION REQUIRED (previous score ${briefScore}/10): ${revisionNotes}. Ensure inciting incident, rising tension, climax, and satisfying resolution that will engage readers and earn return visits.`,
+            childAudienceProfile,
           );
-          markedOutline = outline + `\n\n<!-- Story Architect Multi-Author Pipeline -->`;
+          outline = ensureAudienceMarker(outline);
+          markedOutline = `${outline}\n\n<!-- Story Architect Multi-Author Pipeline -->`;
         }
 
         try {
-          const brief = await runEditorialBrief(outline, genre, title, isFictionGenre(genre));
+          const brief = await runEditorialBrief(outline, genre, title, isFictionGenre(genre), childAudienceProfile);
           briefScore = brief.score;
           lastConcerns = brief.concerns;
           console.log(`[Editorial Brief] "${title}" outline score: ${brief.score}/10 (attempt ${attempt})`);
@@ -5614,7 +5745,7 @@ async function generateContentForDraftInternal(draftId: number): Promise<string>
 
     let content = await generateEbookContent(outline, topic, genre, title, coverContextForWriting, async (contentSoFar) => {
       await updateDraftDuringGeneration(draftId, { content: contentSoFar });
-    }, existingContent || undefined, (draft as any).outlineChapterCount || undefined, myEpoch, creativeDirection, characterVisualInstructions);
+    }, existingContent || undefined, (draft as any).outlineChapterCount || undefined, myEpoch, creativeDirection, characterVisualInstructions, childAudienceProfile);
     throwIfGenerationCancelled();
     let wordCount = content.split(/\s+/).length;
     
@@ -5626,9 +5757,25 @@ async function generateContentForDraftInternal(draftId: number): Promise<string>
     
     const hasTBC = /to be continued|tbc|the story continues/i.test(content);
     const hasPlaceholder = /\[Content generation incomplete|Please regenerate this ebook|placeholder|TODO|PLACEHOLDER/i.test(content);
-    const chapterSpec = getGenreChapterSpec(genre);
+    const chapterSpec = childAudienceProfile?.pageCount
+      ? {
+          minWordsPerChapter: childAudienceProfile.minWordsPerPage || 1,
+          maxWordsPerChapter: childAudienceProfile.maxWordsPerPage || 40,
+          targetChapters: { min: childAudienceProfile.pageCount, max: childAudienceProfile.pageCount },
+          pacing: `One illustrated story page for ${childAudienceProfile.label}.`,
+        }
+      : getGenreChapterSpec(genre);
     const genreMinWords = chapterSpec.minWordsPerChapter * chapterSpec.targetChapters.min;
-    const effectiveMinWords = Math.max(MIN_WORD_COUNT, Math.round(genreMinWords * 0.6));
+    const effectiveMinWords = childAudienceProfile?.pageCount
+      ? Math.max(
+          40,
+          Math.round(
+            childAudienceProfile.pageCount *
+              (childAudienceProfile.minWordsPerPage || 1) *
+              0.6,
+          ),
+        )
+      : Math.max(MIN_WORD_COUNT, Math.round(genreMinWords * 0.6));
 
     const contentChapterMatches = [...content.matchAll(/##\s*Chapter\s+(\d+)/gi)];
     const qualityIssues: string[] = [];
@@ -5698,11 +5845,11 @@ async function generateContentForDraftInternal(draftId: number): Promise<string>
       const markerCount = (content.match(/\[ILLUSTRATION:/g) || []).length;
       if (markerCount === 0) {
         console.log(`[Visual Enhanced] "${title}" has no illustration markers — injecting them before generating images...`);
-        content = await injectIllustrationMarkers(content, genre, title, characterBible, draftId, draft.outline);
+        content = await injectIllustrationMarkers(content, genre, title, characterBible, draftId, outline);
         await updateDraftDuringGeneration(draftId, { content });
       }
-      if (parseOutlineIllustrationSlots(draft.outline).length > 0) {
-        const pruned = prunePendingMarkersNotInOutline(content, draft.outline);
+      if (parseOutlineIllustrationSlots(outline).length > 0) {
+        const pruned = prunePendingMarkersNotInOutline(content, outline);
         if (pruned.removed > 0) {
           content = pruned.content;
           console.log(`[Visual Enhanced] "${title}" — pruned ${pruned.removed} pending marker(s) not in outline`);
@@ -5760,14 +5907,14 @@ async function generateContentForDraftInternal(draftId: number): Promise<string>
     let hasIllustrationIssues = false;
     if (isVisualEnhancedGenre(genre)) {
       const genChapterMatches = [...content.matchAll(/##\s*Chapter\s+(\d+)/gi)];
-      const illQuality = checkIllustrationQuality(content, genChapterMatches, genre, draft.outline);
+      const illQuality = checkIllustrationQuality(content, genChapterMatches, genre, outline);
       if (illQuality.issues.length > 0) {
         hasIllustrationIssues = illQuality.hasBlockingIssues;
         for (const issue of illQuality.issues) {
           qualityIssues.push(issue);
         }
       }
-      const outlineCovIssues = checkOutlineIllustrationCoverage(content, draft.outline, genChapterMatches);
+      const outlineCovIssues = checkOutlineIllustrationCoverage(content, outline, genChapterMatches);
       if (outlineCovIssues.length > 0) {
         hasIllustrationIssues = true;
         for (const issue of outlineCovIssues) {
@@ -6506,6 +6653,14 @@ export function checkIllustrationQuality(
   let lonelyInstructionalIslands = 0;
   const outlineSlots = parseOutlineIllustrationSlots(outline);
   const outlineDriven = outlineSlots.length > 0;
+  const audienceProfile = getChildAudienceProfile(outline?.match(CHILD_AUDIENCE_OUTLINE_MARKER)?.[1]);
+  if (audienceProfile?.pageCount) {
+    const audienceIssues = validateChildPictureBookContent(content, audienceProfile);
+    if (audienceIssues.length > 0) {
+      hasBlockingIssues = true;
+      issues.push(...audienceIssues);
+    }
+  }
   for (let i = 0; i < illMarkers.length - 1; i++) {
     const endOfCurrent = illMarkers[i].index! + illMarkers[i][0].length;
     const startOfNext = illMarkers[i + 1].index!;
@@ -11977,6 +12132,8 @@ export type ResearchWritingBrief = {
   learningObjectives?: string[];
   /** Educational books: default "objective → explain → example → practice → check". */
   instructionalPattern?: string;
+  /** Child audience age band whose safety, reading level, format, and illustration rules are binding. */
+  audienceAgeBand?: ChildAudienceBand;
 };
 
 const WRITING_BRIEF_START = "---WRITING_BRIEF_START---";
@@ -11997,15 +12154,33 @@ export function parseWritingBriefFromDescription(description: string | null | un
   }
 }
 
+const CHILD_AUDIENCE_OUTLINE_MARKER = /<!-- CHILD_AUDIENCE_BAND:([a-z0-9-]+) -->/i;
+
+export function getChildAudienceProfileFromDraft(
+  description: string | null | undefined,
+  outline: string | null | undefined,
+): ChildAudienceProfile | null {
+  const briefProfile = getChildAudienceProfile(parseWritingBriefFromDescription(description)?.audienceAgeBand);
+  if (briefProfile) return briefProfile;
+  const marker = outline?.match(CHILD_AUDIENCE_OUTLINE_MARKER);
+  return getChildAudienceProfile(marker?.[1]);
+}
+
 /** Rich creative direction for outline + multi-author story pipeline (includes research brief when present). */
 export function getCreativeDirectionForDraft(draft: {
   topic: string;
   description?: string | null;
   title?: string | null;
+  outline?: string | null;
 }): string {
   const brief = parseWritingBriefFromDescription(draft.description);
   const baseTopic = draft.topic?.trim() || draft.title?.trim() || "";
-  if (!brief) return baseTopic;
+  const audienceProfile = getChildAudienceProfileFromDraft(draft.description, draft.outline);
+  if (!brief) {
+    return audienceProfile
+      ? `${baseTopic}\n\n${formatChildAudienceRequirements(audienceProfile)}`
+      : baseTopic;
+  }
 
   return [
     baseTopic,
@@ -12015,6 +12190,7 @@ export function getCreativeDirectionForDraft(draft: {
     `Why this book now: ${brief.marketRationale}`,
     `Tone & narrative voice: ${brief.toneAndVoice}`,
     `Dialogue guidance: ${brief.dialogueGuidance}`,
+    audienceProfile ? formatChildAudienceRequirements(audienceProfile) : "",
     brief.outlineGuidance
       ? `RESEARCHED BOOK OUTLINE (preserve these distinctive choices while expanding into the full outline):\n${brief.outlineGuidance}`
       : "",
@@ -12066,10 +12242,12 @@ export type ResearchTitlesOptions = {
   count: number;
   includeCustomerRequests?: boolean;
   focusNotes?: string;
+  audienceAgeBand?: ChildAudienceBand;
 };
 
 export type ResearchTitlesResult = {
   requestedCount: number;
+  audienceAgeBand?: ChildAudienceBand;
   ideas: ResearchedTitleIdea[];
   createdDraftIds: number[];
   usedRequestIds: number[];
@@ -12181,13 +12359,14 @@ async function generateReplacementTitleIdeas(
   count: number,
   excludedTitles: string[],
   focusNotes: string,
+  audienceProfile?: ChildAudienceProfile | null,
 ): Promise<ResearchedTitleIdea[]> {
   const response = await getContentClient().chat.completions.create({
     model: getResearchChatModel(),
     messages: [
       {
         role: "system",
-        content: `Generate exactly ${count} replacement ebook ideas as valid JSON using the same ideas schema: {"ideas":[{"title":"...","genre":"...","topic":"...","description":"...","outline":"...","source":"trending","requestId":null,"rationale":"...","writingBrief":{"targetAudience":"...","marketRationale":"...","toneAndVoice":"...","dialogueGuidance":"...","characterVoices":[],"narrativeBeats":[],"themes":[],"outlineGuidance":"..."}}]}. Do not use any title that appears in the excluded list or a close variant. Vary title structure and avoid generic formulas. Each outline must be a useful fiction plot outline or nonfiction teaching progression. Use genres from: ${getAvailableGenres().join(", ")}. Make each idea distinct and suitable for a real ebook.`,
+        content: `Generate exactly ${count} replacement ebook ideas as valid JSON using the same ideas schema: {"ideas":[{"title":"...","genre":"...","topic":"...","description":"...","outline":"...","source":"trending","requestId":null,"rationale":"...","writingBrief":{"targetAudience":"...","marketRationale":"...","toneAndVoice":"...","dialogueGuidance":"...","characterVoices":[],"narrativeBeats":[],"themes":[],"outlineGuidance":"..."}}]}. Do not use any title that appears in the excluded list or a close variant. Vary title structure and avoid generic formulas. Each outline must be a useful fiction plot outline or nonfiction teaching progression. Use genres from: ${getAvailableGenres().join(", ")}. Make each idea distinct and suitable for a real ebook.${audienceProfile ? `\n\nBINDING AUDIENCE PROFILE:\n${formatChildAudienceRequirements(audienceProfile)}\nUse genre "${audienceProfile.genre}". For page-based formats, create exactly ${audienceProfile.pageCount} story page outline sections and one illustration marker per page.` : ""}`,
       },
       {
         role: "user",
@@ -12198,7 +12377,15 @@ async function generateReplacementTitleIdeas(
     max_completion_tokens: 10000,
     response_format: { type: "json_object" },
   });
-  return parseResearchedTitleIdeas(response.choices[0]?.message?.content?.trim() || "{}");
+  return parseResearchedTitleIdeas(response.choices[0]?.message?.content?.trim() || "{}").map((idea) =>
+    audienceProfile
+      ? {
+          ...idea,
+          genre: audienceProfile.genre,
+          writingBrief: { ...idea.writingBrief!, audienceAgeBand: audienceProfile.id },
+        }
+      : idea,
+  );
 }
 
 export async function listBookRequests(status?: string) {
@@ -12246,6 +12433,10 @@ export async function researchAndCreateTitlePlacers(options: ResearchTitlesOptio
   const count = Math.min(Math.max(options.count || 5, 1), 30);
   const includeCustomerRequests = options.includeCustomerRequests !== false;
   const focusNotes = options.focusNotes?.trim() || "";
+  const audienceProfile = getChildAudienceProfile(options.audienceAgeBand);
+  const audienceRequirements = audienceProfile
+    ? formatChildAudienceRequirements(audienceProfile)
+    : "";
   const today = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 
   const approvedRequests = includeCustomerRequests
@@ -12291,6 +12482,8 @@ export async function researchAndCreateTitlePlacers(options: ResearchTitlesOptio
         role: "system",
         content: `You are an expert ebook market researcher and acquisitions editor for EbookGamez (fiction, nonfiction, kids, YA). Today is ${today}.
 
+${audienceProfile ? `BINDING AUDIENCE PROFILE — follow this age target and format in every title, premise, outline, and writing brief:\n${audienceRequirements}\nUse the genre "${audienceProfile.genre}" for every generated idea. Do not make a general children's chapter novel when a page-based picture-book or early-reader format is selected.` : "No child age band was selected; do not invent a narrow age-specific picture-book format."}
+
 Use the supplied public-catalog presearch as evidence of titles already indexed by those catalogs. Public catalog results are incomplete; do not claim worldwide title uniqueness, live sales, bestseller rank, or social-media trend data. Develop reader-focused ideas using the date, editor focus, approved customer requests, and catalog evidence provided.
 
 Return ONLY valid JSON:
@@ -12321,6 +12514,8 @@ Return ONLY valid JSON:
 
 Rules:
 - Generate exactly ${count} unique ideas (${requestSlots} from approved customer requests if provided, ${trendingSlots} trending originals).
+- ${audienceProfile ? `Every idea must target ages ${audienceProfile.ageRange} and satisfy the audience requirements above.` : "Choose an audience that fits each idea and describe it clearly in the writing brief."}
+- ${audienceProfile?.pageCount ? `Each idea's outline must define exactly ${audienceProfile.pageCount} numbered story pages; each page must have exactly one [ILLUSTRATION: ...] marker and follow the per-page word limit.` : ""}
 - Genres must be from: ${genres.join(", ")}
 - Titles must be distinctive and must not duplicate, closely resemble, or reuse a distinctive multi-word phrase from the existing EbookGamez list or PUBLIC CATALOG PRESEARCH below.
 - Vary title structure across the batch. Avoid repetitive templates, generic phrases, and predictable "The [Noun] of [Noun]" constructions unless the wording is genuinely distinctive.
@@ -12335,6 +12530,7 @@ Rules:
         role: "user",
         content: `Generate ${count} new ebook placers for Cover Review.${requestBlock}
 ${focusNotes ? `\nEditor focus: ${focusNotes}` : ""}
+${audienceProfile ? `\nRequired reader age and format:\n${audienceRequirements}` : ""}
 ${relatedTitleSample.length ? `\nPUBLIC CATALOG PRESEARCH — retrieved before this AI generation request. Avoid these existing titles and close variants:\n${relatedTitleSample.join("\n")}` : ""}
 ${existingSample.length ? `\nAVOID titles similar to these existing EbookGamez titles:\n${existingSample.join("\n")}` : ""}`,
       },
@@ -12347,7 +12543,15 @@ ${existingSample.length ? `\nAVOID titles similar to these existing EbookGamez t
   let parsedIdeas: ResearchedTitleIdea[] = [];
   try {
     const raw = response.choices[0]?.message?.content?.trim() || "{}";
-    parsedIdeas = parseResearchedTitleIdeas(raw);
+    parsedIdeas = parseResearchedTitleIdeas(raw).map((idea) =>
+      audienceProfile
+        ? {
+            ...idea,
+            genre: audienceProfile.genre,
+            writingBrief: { ...idea.writingBrief!, audienceAgeBand: audienceProfile.id },
+          }
+        : idea,
+    );
   } catch (err) {
     console.error("[Research Titles] Failed to parse AI response:", err);
     throw new Error("AI could not generate title ideas. Please try again.");
@@ -12440,6 +12644,7 @@ ${existingSample.length ? `\nAVOID titles similar to these existing EbookGamez t
         missingCount,
         [...existingTitles, ...presearch.titles, ...skippedIdeas.map((idea) => idea.title)],
         focusNotes,
+        audienceProfile,
       );
       await placeIdeas(replacements);
     } catch (error: any) {
@@ -12450,6 +12655,7 @@ ${existingSample.length ? `\nAVOID titles similar to these existing EbookGamez t
 
   return {
     requestedCount: count,
+    audienceAgeBand: audienceProfile?.id,
     ideas: createdIdeas,
     createdDraftIds,
     usedRequestIds,
