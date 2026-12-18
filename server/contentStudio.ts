@@ -3084,7 +3084,7 @@ export async function generateEbookOutline(
       ? `\n\nVISUAL-ENHANCED MODE: ${visualConfig.promptPrefix}\nEach [ILLUSTRATION: ...] marker must contain a detailed, specific description of exactly what the image should show — including subject, composition, style, colors, mood. These descriptions will be sent to an AI image generator, so be extremely specific and visual. Each marker must appear on its OWN LINE.\nExample:\n[ILLUSTRATION: A three-panel comic strip showing a superhero discovering their powers — Panel 1: teenager looking surprised at floating pencils around them, Panel 2: attempting to control the floating objects with outstretched hands, Panel 3: triumphant pose with objects arranged in a pattern. Bold ink lines, vibrant colors, manga-inspired style.]`
       : "";
 
-  const systemPrompt = audienceProfile
+  const systemPrompt = audienceProfile && audienceProfile.format !== "adult"
     ? `You are an experienced children's book editor and writer. Follow the supplied age, reading level, safety, page-count, word-count, and illustration requirements exactly. Do not replace the requested short book with a conventional chapter novel.`
     : fiction
     ? `You are a masterful fiction author who has studied the techniques of the greatest bestselling novelists — Stephen King, Gillian Flynn, Tolkien, Agatha Christie, and literary masters. You create richly layered narratives with vivid characters, immersive settings, unexpected plot twists, and emotionally resonant themes. Every story you craft feels cinematic and deeply human. You understand that great fiction requires:
@@ -3512,7 +3512,7 @@ async function generateEbookContentInternal(
 - NO story ends on a cliffhanger — each story is COMPLETE and satisfying on its own
 - Each story feels like it could be published as a standalone piece in a literary magazine
 CRITICAL: You are writing stories for a COLLECTION, not chapters of a novel. Each story has ENTIRELY DIFFERENT characters from all other stories in the collection. Do NOT reference events, characters, or settings from other stories. A reader who picks up story 7 without reading story 1 should have no confusion whatsoever.`
-    : audienceProfile
+    : audienceProfile && audienceProfile.format !== "adult"
     ? `You are a trusted children's author writing specifically for ${audienceProfile.label}. Follow every audience requirement below in all prose.
 
 ${formatChildAudienceRequirements(audienceProfile)}
@@ -12361,12 +12361,24 @@ async function generateReplacementTitleIdeas(
   focusNotes: string,
   audienceProfile?: ChildAudienceProfile | null,
 ): Promise<ResearchedTitleIdea[]> {
+  const allowedGenres =
+    audienceProfile?.format === "adult"
+      ? getAvailableGenres().filter((g) => !/children|young adult/i.test(g))
+      : getAvailableGenres();
+  const genreRule = audienceProfile?.genre
+    ? `Use genre "${audienceProfile.genre}".`
+    : audienceProfile?.format === "adult"
+      ? `Choose adult fiction or nonfiction genres from the allowed list — never select Children's Fiction or Young Adult Fiction.`
+      : "";
+  const pageRule = audienceProfile?.pageCount
+    ? ` For page-based formats, create exactly ${audienceProfile.pageCount} story page outline sections and one illustration marker per page.`
+    : "";
   const response = await getContentClient().chat.completions.create({
     model: getResearchChatModel(),
     messages: [
       {
         role: "system",
-        content: `Generate exactly ${count} replacement ebook ideas as valid JSON using the same ideas schema: {"ideas":[{"title":"...","genre":"...","topic":"...","description":"...","outline":"...","source":"trending","requestId":null,"rationale":"...","writingBrief":{"targetAudience":"...","marketRationale":"...","toneAndVoice":"...","dialogueGuidance":"...","characterVoices":[],"narrativeBeats":[],"themes":[],"outlineGuidance":"..."}}]}. Do not use any title that appears in the excluded list or a close variant. Vary title structure and avoid generic formulas. Each outline must be a useful fiction plot outline or nonfiction teaching progression. Use genres from: ${getAvailableGenres().join(", ")}. Make each idea distinct and suitable for a real ebook.${audienceProfile ? `\n\nBINDING AUDIENCE PROFILE:\n${formatChildAudienceRequirements(audienceProfile)}\nUse genre "${audienceProfile.genre}". For page-based formats, create exactly ${audienceProfile.pageCount} story page outline sections and one illustration marker per page.` : ""}`,
+        content: `Generate exactly ${count} replacement ebook ideas as valid JSON using the same ideas schema: {"ideas":[{"title":"...","genre":"...","topic":"...","description":"...","outline":"...","source":"trending","requestId":null,"rationale":"...","writingBrief":{"targetAudience":"...","marketRationale":"...","toneAndVoice":"...","dialogueGuidance":"...","characterVoices":[],"narrativeBeats":[],"themes":[],"outlineGuidance":"..."}}]}. Do not use any title that appears in the excluded list or a close variant. Vary title structure and avoid generic formulas. Each outline must be a useful fiction plot outline or nonfiction teaching progression. Use genres from: ${allowedGenres.join(", ")}. Make each idea distinct and suitable for a real ebook.${audienceProfile ? `\n\nBINDING AUDIENCE PROFILE:\n${formatChildAudienceRequirements(audienceProfile)}\n${genreRule}${pageRule}` : ""}`,
       },
       {
         role: "user",
@@ -12381,7 +12393,7 @@ async function generateReplacementTitleIdeas(
     audienceProfile
       ? {
           ...idea,
-          genre: audienceProfile.genre,
+          genre: audienceProfile.genre ?? idea.genre,
           writingBrief: { ...idea.writingBrief!, audienceAgeBand: audienceProfile.id },
         }
       : idea,
@@ -12460,7 +12472,10 @@ export async function researchAndCreateTitlePlacers(options: ResearchTitlesOptio
   const existingSample = [...existingTitles].slice(0, 80);
   const relatedTitleSample = presearch.titles.slice(0, 80);
 
-  const genres = getAvailableGenres();
+  const genres =
+    audienceProfile?.format === "adult"
+      ? getAvailableGenres().filter((g) => !/children|young adult/i.test(g))
+      : getAvailableGenres();
   const requestSlots = Math.min(approvedRequests.length, count);
   const trendingSlots = count - requestSlots;
 
@@ -12482,7 +12497,7 @@ export async function researchAndCreateTitlePlacers(options: ResearchTitlesOptio
         role: "system",
         content: `You are an expert ebook market researcher and acquisitions editor for EbookGamez (fiction, nonfiction, kids, YA). Today is ${today}.
 
-${audienceProfile ? `BINDING AUDIENCE PROFILE — follow this age target and format in every title, premise, outline, and writing brief:\n${audienceRequirements}\nUse the genre "${audienceProfile.genre}" for every generated idea. Do not make a general children's chapter novel when a page-based picture-book or early-reader format is selected.` : "No child age band was selected; do not invent a narrow age-specific picture-book format."}
+${audienceProfile ? `BINDING AUDIENCE PROFILE — follow this age target and format in every title, premise, outline, and writing brief:\n${audienceRequirements}\n${audienceProfile.genre ? `Use the genre "${audienceProfile.genre}" for every generated idea.` : "Choose adult fiction or nonfiction genres from the allowed list — never select Children's Fiction or Young Adult Fiction."}${audienceProfile.pageCount ? " Do not make a general children's chapter novel when a page-based picture-book or early-reader format is selected." : ""}` : "No specific age band was selected; do not invent a narrow age-specific picture-book format."}
 
 Use the supplied public-catalog presearch as evidence of titles already indexed by those catalogs. Public catalog results are incomplete; do not claim worldwide title uniqueness, live sales, bestseller rank, or social-media trend data. Develop reader-focused ideas using the date, editor focus, approved customer requests, and catalog evidence provided.
 
@@ -12521,7 +12536,7 @@ Rules:
 - Vary title structure across the batch. Avoid repetitive templates, generic phrases, and predictable "The [Noun] of [Noun]" constructions unless the wording is genuinely distinctive.
 - Treat catalog searches as a screening step, not proof of worldwide uniqueness. Never state that a title is guaranteed unused.
 - No trademarked IP (Marvel, Harry Potter, Forgotten Realms, etc.).
-- Mix fiction, nonfiction, and children's when trending slots allow.
+- ${audienceProfile?.format === "adult" ? "Mix adult fiction and nonfiction genres when trending slots allow; do not include children's or YA titles." : "Mix fiction, nonfiction, and children's when trending slots allow."}
 - Cover-first pipeline: ideas need strong visual cover potential and clear genre signals.
 - The outline must fit the actual genre and premise: fiction should have a clear hook, escalating conflict, meaningful turn, and satisfying resolution; nonfiction should progress from audience need through clear teaching sections, examples, and practical outcomes. Do not invent sales or search-volume statistics.
 - writingBrief is CRITICAL — it will guide the full Story Architect pipeline (outline, dialogue, multi-author chapter writing). Be specific about dialogue style and distinct character voices for fiction; for nonfiction, specify teaching voice, scope, and measurable reader outcomes.`,
@@ -12547,7 +12562,7 @@ ${existingSample.length ? `\nAVOID titles similar to these existing EbookGamez t
       audienceProfile
         ? {
             ...idea,
-            genre: audienceProfile.genre,
+            genre: audienceProfile.genre ?? idea.genre,
             writingBrief: { ...idea.writingBrief!, audienceAgeBand: audienceProfile.id },
           }
         : idea,

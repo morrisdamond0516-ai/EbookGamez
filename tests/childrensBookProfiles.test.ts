@@ -87,4 +87,17 @@ describe("age-aware children's book profiles", () => {
     expect(failing.hasBlockingIssues).toBe(true);
     expect(failing.issues.some((issue) => issue.includes("requires exactly 8 story pages"))).toBe(true);
   });
+
+  it("supports an explicit Adult (ages 18+) profile without forcing a picture-book page count or single genre", () => {
+    const adult = CHILD_AUDIENCE_PROFILES["adult-18-plus"];
+    expect(adult).toMatchObject({
+      id: "adult-18-plus",
+      label: "Adult (ages 18+)",
+      ageRange: "18+",
+      format: "adult",
+    });
+    expect(adult.genre).toBeUndefined();
+    expect(adult.pageCount).toBeUndefined();
+    expect(validateChildPictureBookContent("Any full-length adult novel content", adult)).toEqual([]);
+  });
 });

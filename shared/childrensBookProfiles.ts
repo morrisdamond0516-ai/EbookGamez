@@ -3,14 +3,15 @@ export type ChildAudienceBand =
   | "preschool-3-5"
   | "early-reader-5-7"
   | "middle-grade-8-12"
-  | "young-adult-13-18";
+  | "young-adult-13-18"
+  | "adult-18-plus";
 
 export type ChildAudienceProfile = {
   id: ChildAudienceBand;
   label: string;
   ageRange: string;
-  genre: "Children's Fiction" | "Young Adult Fiction";
-  format: "picture-book" | "early-reader" | "chapter-book" | "young-adult";
+  genre?: "Children's Fiction" | "Young Adult Fiction";
+  format: "picture-book" | "early-reader" | "chapter-book" | "young-adult" | "adult";
   pageCount?: number;
   minWordsPerPage?: number;
   maxWordsPerPage?: number;
@@ -102,6 +103,18 @@ export const CHILD_AUDIENCE_PROFILES: Record<ChildAudienceBand, ChildAudiencePro
       "Use emotionally honest themes and real stakes without writing down to the reader.",
       "Do not include explicit sexual content or graphic torture; keep profanity within a mild range.",
       "Let the teen protagonist make consequential choices; adults may support but should not solve the central conflict.",
+    ],
+  },
+  "adult-18-plus": {
+    id: "adult-18-plus",
+    label: "Adult (ages 18+)",
+    ageRange: "18+",
+    format: "adult",
+    requirements: [
+      "Write for adult readers ages 18 and older with mature perspectives, complex themes, and nuanced characters or expert-level nonfiction depth.",
+      "Use full-length adult chapter structure and vocabulary suited to the chosen genre.",
+      "Do not generate children's picture books, middle-grade stories, or young-adult school-age premises.",
+      "Use adult fiction or nonfiction genres only; never select Children's Fiction or Young Adult Fiction.",
     ],
   },
 };
