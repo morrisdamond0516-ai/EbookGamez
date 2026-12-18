@@ -6562,7 +6562,7 @@ Respond in JSON format only:
       }
       await new Promise(resolve => setTimeout(resolve, 3000));
       res.json({ success: true, message: "Content generation started in background..." });
-      contentStudio.generateContentForDraft(draftId).catch(err => {
+      contentStudio.startSingleDraftContentGeneration(draftId).catch(err => {
         console.error(`[Content Gen] Background error for draft ${draftId}:`, err);
       });
     } catch (error) {

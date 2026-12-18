@@ -1553,6 +1553,8 @@ function ContentStudioMain() {
         throw new Error(err.error || "Failed to generate content");
       }
       queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts"] });
+      setContentGenRunning(true);
+      pollContentGenStatus();
       toast({
         title: isRewrite ? "Rewrite Started" : "Writing Started",
         description: isRewrite

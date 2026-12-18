@@ -4195,6 +4195,28 @@ function resetContentGenProgress(total: number): ContentGenProgressState {
   return contentGenProgress;
 }
 
+export async function startSingleDraftContentGeneration(draftId: number): Promise<void> {
+  const [draft] = await db
+    .select({ id: draftEbooks.id, title: draftEbooks.title })
+    .from(draftEbooks)
+    .where(eq(draftEbooks.id, draftId));
+  const title = draft?.title || `ID ${draftId}`;
+  resetContentGenProgress(1);
+  contentGenProgress.current = title;
+  contentGenProgress.currentId = draftId;
+  try {
+    await generateContentForDraft(draftId);
+    contentGenProgress.completed = 1;
+    updateContentGenProgress({ running: false, current: "", stage: "idle", stageDetail: "" });
+  } catch (err: any) {
+    console.error(`[Content Gen] Background error for draft ${draftId}:`, err);
+    contentGenProgress.failed.push(title);
+    contentGenProgress.lastError = err?.message || String(err);
+    contentGenProgress.completed = 1;
+    updateContentGenProgress({ running: false, current: "", stage: "idle", stageDetail: "" });
+  }
+}
+
 function updateContentGenProgress(patch: Partial<ContentGenProgressState>): void {
   Object.assign(contentGenProgress, patch, {
     lastActivityAt: new Date().toISOString(),
