@@ -2351,6 +2351,130 @@ export default function BatchCoverReview() {
           </div>
         </div>
 
+        <Card className="mb-4 border-emerald-300 bg-emerald-50/60" data-testid="optional-ai-cover-changes">
+          <CardContent className="grid gap-4 p-4 md:grid-cols-2">
+            <div className="space-y-3">
+              <div>
+                <CardTitle className="text-base flex items-center gap-2 text-emerald-950">
+                  <Sparkles className="w-4 h-4" />
+                  Optional AI Cover Changes
+                </CardTitle>
+                <p className="mt-1 text-xs text-emerald-900/70">
+                  Both switches start off. Existing covers stay unchanged unless you approve a preview.
+                </p>
+              </div>
+              <div className="flex items-start justify-between gap-3 rounded-md border border-emerald-200 bg-white/70 p-3">
+                <div className="space-y-1">
+                  <Label htmlFor="switch-original-ai-art" className="text-sm font-medium text-gray-900">
+                    Original AI cover art
+                  </Label>
+                  <p className="text-xs text-gray-600">
+                    Generate a new text-free background in the selected style.
+                  </p>
+                </div>
+                <Switch
+                  id="switch-original-ai-art"
+                  checked={originalArtEnabled}
+                  onCheckedChange={(checked) => {
+                    setOriginalArtEnabled(checked);
+                    if (!checked) setOriginalArtPreview(null);
+                  }}
+                  data-testid="switch-original-ai-art"
+                />
+              </div>
+              {originalArtEnabled && (
+                <div className="space-y-2 rounded-md border border-emerald-200 bg-white/70 p-3">
+                  <p className="text-xs text-gray-700">
+                    Selected style: <span className="font-medium">{selectedModelStyleId}</span>
+                  </p>
+                  {!selectedDraftId && (
+                    <p className="text-xs text-amber-800">Select one cover below to enable the preview.</p>
+                  )}
+                  {selectedModelStyleIds.size !== 1 && (
+                    <p className="text-xs text-amber-800">Choose exactly one style to generate an art preview.</p>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full border-emerald-500 text-emerald-900 hover:bg-emerald-100"
+                    onClick={createOriginalArtPreview}
+                    disabled={!selectedDraftId || isCreatingOriginalArtPreview || selectedModelStyleIds.size !== 1}
+                    data-testid="button-original-art-preview"
+                  >
+                    {isCreatingOriginalArtPreview ? (
+                      <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Creating preview...</>
+                    ) : (
+                      <><Image className="w-4 h-4 mr-2" /> Generate Original Art Preview</>
+                    )}
+                  </Button>
+                  {originalArtPreview && originalArtPreview.draftId === selectedDraftId && (
+                    <div className="space-y-2 rounded-md border border-emerald-300 bg-emerald-50/80 p-2" data-testid="original-art-preview-panel">
+                      <p className="text-xs font-medium text-emerald-950">
+                        Text-free art preview ({originalArtPreview.styleId})
+                      </p>
+                      <img
+                        src={originalArtPreview.previewImage}
+                        alt={`Preview for ${originalArtPreview.title}`}
+                        className="mx-auto max-h-72 rounded border border-emerald-200 object-contain"
+                        data-testid="img-original-art-preview"
+                      />
+                      <p className="text-[11px] text-emerald-900/80">
+                        Your current cover is unchanged until you approve and apply this background.
+                      </p>
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white"
+                          onClick={applyOriginalArtPreview}
+                          disabled={!originalArtEnabled || isApplyingOriginalArt}
+                          data-testid="button-original-art-apply"
+                        >
+                          {isApplyingOriginalArt ? (
+                            <><Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> Applying...</>
+                          ) : (
+                            <><Check className="w-3.5 h-3.5 mr-1" /> Approve &amp; Apply</>
+                          )}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setOriginalArtPreview(null)}
+                          disabled={isApplyingOriginalArt}
+                          data-testid="button-original-art-discard"
+                        >
+                          Discard
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-start justify-between gap-3 rounded-md border border-emerald-200 bg-white/70 p-3">
+              <div className="space-y-1">
+                <Label htmlFor="switch-ai-title-typography" className="text-sm font-medium text-gray-900">
+                  AI-designed title typography
+                </Label>
+                <p className="text-xs text-gray-600">
+                  Unlocks AI font and layout options. Preview and finalize them separately from artwork.
+                </p>
+              </div>
+              <Switch
+                id="switch-ai-title-typography"
+                checked={originalTypographyEnabled}
+                onCheckedChange={(checked) => {
+                  setOriginalTypographyEnabled(checked);
+                  if (!checked) setTextPreviewIds(new Set());
+                }}
+                data-testid="switch-ai-title-typography"
+              />
+            </div>
+          </CardContent>
+        </Card>
+
         {/* Bulk Actions Bar */}
         <div className="flex items-center gap-3 flex-wrap bg-gray-50 p-3 rounded-lg border">
           <span className="text-sm text-gray-600 font-medium">
@@ -2577,127 +2701,6 @@ export default function BatchCoverReview() {
                 </div>
               </CardContent>
             </Card>
-
-            {selectedDraftId && (
-              <Card className="border-emerald-300 bg-emerald-50/60">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-base flex items-center gap-2 text-emerald-950">
-                    <Sparkles className="w-4 h-4" />
-                    Optional AI Cover Changes
-                  </CardTitle>
-                  <p className="text-xs text-emerald-900/70">
-                    Both options start off. Nothing changes until you generate a preview and apply it.
-                  </p>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-1">
-                      <Label htmlFor="switch-original-ai-art" className="text-sm font-medium text-gray-900">
-                        Original AI cover art
-                      </Label>
-                      <p className="text-xs text-gray-600">
-                        Creates a new text-free background in your selected style.
-                      </p>
-                    </div>
-                    <Switch
-                      id="switch-original-ai-art"
-                      checked={originalArtEnabled}
-                      onCheckedChange={(checked) => {
-                        setOriginalArtEnabled(checked);
-                        if (!checked) setOriginalArtPreview(null);
-                      }}
-                      data-testid="switch-original-ai-art"
-                    />
-                  </div>
-                  {originalArtEnabled && (
-                    <div className="space-y-2 rounded-md border border-emerald-200 bg-white/70 p-3">
-                      <p className="text-xs text-gray-700">
-                        Selected style: <span className="font-medium">{selectedModelStyleId}</span>
-                      </p>
-                      {selectedModelStyleIds.size !== 1 && (
-                        <p className="text-xs text-amber-800">Choose exactly one style above to generate an art preview.</p>
-                      )}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="w-full border-emerald-500 text-emerald-900 hover:bg-emerald-100"
-                        onClick={createOriginalArtPreview}
-                        disabled={isCreatingOriginalArtPreview || selectedModelStyleIds.size !== 1}
-                        data-testid="button-original-art-preview"
-                      >
-                        {isCreatingOriginalArtPreview ? (
-                          <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Creating preview...</>
-                        ) : (
-                          <><Image className="w-4 h-4 mr-2" /> Generate Original Art Preview</>
-                        )}
-                      </Button>
-                      {originalArtPreview && originalArtPreview.draftId === selectedDraftId && (
-                        <div className="space-y-2 rounded-md border border-emerald-300 bg-emerald-50/80 p-2" data-testid="original-art-preview-panel">
-                          <p className="text-xs font-medium text-emerald-950">
-                            Text-free art preview ({originalArtPreview.styleId})
-                          </p>
-                          <img
-                            src={originalArtPreview.previewImage}
-                            alt={`Preview for ${originalArtPreview.title}`}
-                            className="w-full rounded border border-emerald-200 object-cover aspect-[2/3]"
-                            data-testid="img-original-art-preview"
-                          />
-                          <p className="text-[11px] text-emerald-900/80">
-                            Your current cover is unchanged until you approve and apply this background.
-                          </p>
-                          <div className="flex gap-2">
-                            <Button
-                              type="button"
-                              size="sm"
-                              className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white"
-                              onClick={applyOriginalArtPreview}
-                              disabled={isApplyingOriginalArt}
-                              data-testid="button-original-art-apply"
-                            >
-                              {isApplyingOriginalArt ? (
-                                <><Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> Applying...</>
-                              ) : (
-                                <><Check className="w-3.5 h-3.5 mr-1" /> Approve &amp; Apply</>
-                              )}
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setOriginalArtPreview(null)}
-                              disabled={isApplyingOriginalArt}
-                              data-testid="button-original-art-discard"
-                            >
-                              Discard
-                            </Button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="flex items-start justify-between gap-3 border-t border-emerald-200 pt-3">
-                    <div className="space-y-1">
-                      <Label htmlFor="switch-ai-title-typography" className="text-sm font-medium text-gray-900">
-                        AI-designed title typography
-                      </Label>
-                      <p className="text-xs text-gray-600">
-                        Unlocks AI font and layout options; preview and finalize them separately from the artwork.
-                      </p>
-                    </div>
-                    <Switch
-                      id="switch-ai-title-typography"
-                      checked={originalTypographyEnabled}
-                      onCheckedChange={(checked) => {
-                        setOriginalTypographyEnabled(checked);
-                        if (!checked) setTextPreviewIds(new Set());
-                      }}
-                      data-testid="switch-ai-title-typography"
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-            )}
 
             {/* AI Style Vault - Shows 3-4 style choices for selected cover */}
             {selectedDraftId && (
