@@ -16,6 +16,7 @@ import {
   isActivityOrWorkbookGenre,
 } from "@shared/activityBookContent";
 import { usesSchoolbookPageLayout } from "@shared/educationalBookQuality";
+import { isChildrensPictureBookContent } from "@shared/childrensBookProfiles";
 import {
   splitIntoPages as splitContentIntoPages,
   getReaderLayoutPreset,
@@ -727,34 +728,38 @@ export default function BookReader() {
         }
       }
     } else {
-      const chapterTitles = chapters.map(c => c.title);
-      const TOC_MAX_HEIGHT = 520;
-      const TOC_HEADER_HEIGHT = 60;
-      const TOC_CHARS_PER_LINE = 42;
-      const TOC_LINE_HEIGHT = 18;
-      const TOC_ENTRY_PADDING = 10;
-      let tocPages: { titles: string[]; startIndex: number; isFirst: boolean }[] = [];
-      let currentTocPage: string[] = [];
-      let currentHeight = TOC_HEADER_HEIGHT;
-      let startIdx = 0;
-      for (let i = 0; i < chapterTitles.length; i++) {
-        const cleanTitle = chapterTitles[i].replace(/^Chapter\s+\d+[:\s-]*/i, "").trim() || chapterTitles[i];
-        const lines = Math.max(1, Math.ceil(cleanTitle.length / TOC_CHARS_PER_LINE));
-        const entryHeight = lines * TOC_LINE_HEIGHT + TOC_ENTRY_PADDING;
-        if (currentHeight + entryHeight > TOC_MAX_HEIGHT && currentTocPage.length > 0) {
-          tocPages.push({ titles: [...currentTocPage], startIndex: startIdx, isFirst: startIdx === 0 });
-          currentTocPage = [];
-          startIdx = i;
-          currentHeight = 20;
+      const isPictureBook = isChildrensPictureBookContent(draft.content, draft.genre);
+
+      if (!isPictureBook) {
+        const chapterTitles = chapters.map(c => c.title);
+        const TOC_MAX_HEIGHT = 520;
+        const TOC_HEADER_HEIGHT = 60;
+        const TOC_CHARS_PER_LINE = 42;
+        const TOC_LINE_HEIGHT = 18;
+        const TOC_ENTRY_PADDING = 10;
+        let tocPages: { titles: string[]; startIndex: number; isFirst: boolean }[] = [];
+        let currentTocPage: string[] = [];
+        let currentHeight = TOC_HEADER_HEIGHT;
+        let startIdx = 0;
+        for (let i = 0; i < chapterTitles.length; i++) {
+          const cleanTitle = chapterTitles[i].replace(/^Chapter\s+\d+[:\s-]*/i, "").trim() || chapterTitles[i];
+          const lines = Math.max(1, Math.ceil(cleanTitle.length / TOC_CHARS_PER_LINE));
+          const entryHeight = lines * TOC_LINE_HEIGHT + TOC_ENTRY_PADDING;
+          if (currentHeight + entryHeight > TOC_MAX_HEIGHT && currentTocPage.length > 0) {
+            tocPages.push({ titles: [...currentTocPage], startIndex: startIdx, isFirst: startIdx === 0 });
+            currentTocPage = [];
+            startIdx = i;
+            currentHeight = 20;
+          }
+          currentTocPage.push(chapterTitles[i]);
+          currentHeight += entryHeight;
         }
-        currentTocPage.push(chapterTitles[i]);
-        currentHeight += entryHeight;
-      }
-      if (currentTocPage.length > 0) {
-        tocPages.push({ titles: currentTocPage, startIndex: startIdx, isFirst: startIdx === 0 });
-      }
-      for (const tp of tocPages) {
-        pages.push({ type: "toc", content: { chapters: tp.titles, startIndex: tp.startIndex, isFirst: tp.isFirst } });
+        if (currentTocPage.length > 0) {
+          tocPages.push({ titles: currentTocPage, startIndex: startIdx, isFirst: startIdx === 0 });
+        }
+        for (const tp of tocPages) {
+          pages.push({ type: "toc", content: { chapters: tp.titles, startIndex: tp.startIndex, isFirst: tp.isFirst } });
+        }
       }
 
       let aboutText = "";
@@ -784,14 +789,23 @@ export default function BookReader() {
       const useInlineIllustrations = isWorkbookGenre || isSchoolbookGenre || layoutPreset.smallIllustrations;
 
       for (const chapter of chapters) {
-        pages.push({ type: "chapter-title", content: { number: chapter.number, title: chapter.title } });
+        if (!isPictureBook) {
+          pages.push({ type: "chapter-title", content: { number: chapter.number, title: chapter.title } });
+        }
 
         const contentPages = splitIntoPages(chapter.content, 0, {
           smallIllustrations: useInlineIllustrations,
           maxLines: isWorkbookGenre ? WORKBOOK_MAX_VISUAL_LINES : layoutPreset.maxLines,
         });
         for (const pageLinesArr of contentPages) {
-          pages.push({ type: "content", content: { lines: pageLinesArr, chapterTitle: chapter.title } });
+          pages.push({
+            type: "content",
+            content: {
+              lines: pageLinesArr,
+              chapterTitle: isPictureBook ? undefined : chapter.title,
+              isPictureBook,
+            },
+          });
         }
       }
     }
@@ -1748,7 +1762,7 @@ export default function BookReader() {
                         const pipeIdx = fullSrc.indexOf(' | ');
                         const src = pipeIdx >= 0 ? fullSrc.substring(0, pipeIdx).trim() : fullSrc;
                         const caption = pipeIdx >= 0 ? fullSrc.substring(pipeIdx + 3).trim() : null;
-                        const hasCaption = !!caption;
+                        const hasCaption = !page.content.isPictureBook && !!caption;
                         // Schoolbooks: match inline kid-size on solo-art pages (same budget).
                         // Fiction keeps near-full-bleed art.
                         const fullPageMaxHeight = isWorkbookIllus
@@ -1779,6 +1793,52 @@ export default function BookReader() {
                 const pageLines = page.content.lines as string[];
                 const isWorkbook = isActivityOrWorkbookGenre(draft?.genre);
                 const isSchoolbook = usesSchoolbookPageLayout(draft?.genre);
+
+                if (page.content.isPictureBook) {
+                  const storyLines = pageLines
+                    .map((l: string) => l.replace(new RegExp(`^${CONT_PREFIX}`), "").trim())
+                    .filter((l: string) => l.length > 0 && l !== "---");
+                  const storyWordCount = storyLines.join(" ").split(/\s+/).filter(Boolean).length;
+                  const pictureFontSize =
+                    storyWordCount <= 15 ? 32 : storyWordCount <= 30 ? 26 : storyWordCount <= 55 ? 22 : 19;
+
+                  return (
+                    <BookPage key={pageIndex} pageNum={pageIndex} totalPages={allPages.length}>
+                      <div
+                        style={{
+                          padding: "36px 38px 44px",
+                          height: "100%",
+                          overflow: "hidden",
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          textAlign: "center",
+                          boxSizing: "border-box",
+                          gap: 18,
+                        }}
+                      >
+                        {storyLines.map((line: string, idx: number) => (
+                          <p
+                            key={idx}
+                            style={{
+                              fontSize: pictureFontSize,
+                              lineHeight: 1.5,
+                              color: PAGE_TEXT,
+                              fontFamily: "'Libre Baskerville', Georgia, serif",
+                              fontWeight: storyWordCount <= 30 ? 600 : 500,
+                              margin: 0,
+                              maxWidth: "100%",
+                              wordBreak: "break-word",
+                            }}
+                          >
+                            {line}
+                          </p>
+                        ))}
+                      </div>
+                    </BookPage>
+                  );
+                }
 
                 return (
                 <BookPage key={pageIndex} pageNum={pageIndex} totalPages={allPages.length}>

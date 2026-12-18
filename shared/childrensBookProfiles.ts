@@ -216,3 +216,42 @@ export function validateChildPictureBookContent(
   }
   return issues;
 }
+
+/**
+ * Detect short illustrated children's picture books (toddlers ages 2–3, preschool ages 3–5,
+ * early readers ages 5–7) so the reader can hide internal "Chapter N: Page N" headings and
+ * display large, page-filling storybook text without affecting locked novel pagination.
+ */
+export function isChildrensPictureBookContent(
+  content: string | null | undefined,
+  genre?: string | null,
+): boolean {
+  if (!content || !genre) return false;
+  if (!/children/i.test(genre)) return false;
+
+  const pageHeadings = [...content.matchAll(/^##\s*Chapter\s+\d+\s*:\s*Page\s+\d+\b[^\n]*/gim)];
+  if (pageHeadings.length >= 4 && pageHeadings.length <= 24) {
+    return true;
+  }
+
+  const chapterHeadings = [...content.matchAll(/^##\s*(?:Chapter|Page)\s+\d+\b[^\n]*/gim)];
+  if (chapterHeadings.length >= 4 && chapterHeadings.length <= 20) {
+    let totalProseWords = 0;
+    for (let i = 0; i < chapterHeadings.length; i++) {
+      const start = chapterHeadings[i].index! + chapterHeadings[i][0].length;
+      const end = i + 1 < chapterHeadings.length ? chapterHeadings[i + 1].index! : content.length;
+      const prose = content
+        .slice(start, end)
+        .replace(/\[ILLUSTRATION:[^\]]*\]/gi, "")
+        .replace(/^---$/gm, "")
+        .trim();
+      totalProseWords += prose.split(/\s+/).filter(Boolean).length;
+    }
+    const avgWordsPerPage = totalProseWords / chapterHeadings.length;
+    if (avgWordsPerPage > 0 && avgWordsPerPage <= 60) {
+      return true;
+    }
+  }
+
+  return false;
+}

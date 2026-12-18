@@ -158,12 +158,13 @@ export function injectOutlineIllustrationSlots(
 ): { content: string; injected: number } {
   if (slots.length === 0) return { content, injected: 0 };
 
-  const chapters = [...content.matchAll(/##\s*Chapter\s+(\d+)/gi)];
   let updated = content;
   let injected = 0;
 
   for (let si = 0; si < slots.length; si++) {
     const slot = slots[si];
+    // Recompute chapter offsets on `updated` each iteration so earlier insertions never shift later chapter bounds.
+    const chapters = [...updated.matchAll(/##\s*Chapter\s+(\d+)/gi)];
     let chStart = 0;
     let chEnd = updated.length;
 
@@ -197,14 +198,23 @@ export function injectOutlineIllustrationSlots(
     const paragraphs = chapterText
       .split(/\n\n+/)
       .map((p) => p.trim())
-      .filter((p) => p.length > 30 && !p.startsWith("[ILLUSTRATION:"));
+      .filter((p) => p.length > 30 && !p.startsWith("#") && !p.startsWith("---") && !p.startsWith("[ILLUSTRATION:"));
+    const shortParagraphs = paragraphs.length > 0
+      ? paragraphs
+      : chapterText
+          .split(/\n\n+/)
+          .map((p) => p.trim())
+          .filter((p) => p.length > 0 && !p.startsWith("#") && !p.startsWith("---") && !p.startsWith("[ILLUSTRATION:"));
     const slotIndexInChapter = slots
       .slice(0, si + 1)
       .filter((s) => s.chapterNum === slot.chapterNum).length - 1;
     const anchor =
-      paragraphs[Math.min(Math.max(0, slotIndexInChapter), paragraphs.length - 1)] ||
-      paragraphs[0] ||
-      chapterText.split("\n").find((l) => l.trim().length > 40)?.trim();
+      shortParagraphs[Math.min(Math.max(0, slotIndexInChapter), shortParagraphs.length - 1)] ||
+      shortParagraphs[0] ||
+      chapterText
+        .split("\n")
+        .map((l) => l.trim())
+        .find((l) => l.length > 0 && !l.startsWith("#") && !l.startsWith("---") && !l.startsWith("[ILLUSTRATION:"));
     if (!anchor) continue;
 
     const pos = updated.indexOf(anchor, chStart);

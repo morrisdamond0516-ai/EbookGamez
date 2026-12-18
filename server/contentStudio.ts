@@ -94,6 +94,7 @@ import { generateCatalogCopy } from "./catalogCopyGenerator";
 import {
   formatChildAudienceRequirements,
   getChildAudienceProfile,
+  isChildrensPictureBookContent,
   normalizeChildPictureBookOutline,
   validateChildPictureBookContent,
   type ChildAudienceBand,
@@ -7039,6 +7040,7 @@ export async function scanContentCompleteness(draftIds?: number[]): Promise<Arra
     if (genre.startsWith("Classic")) continue;
 
     const chapterSpec = getGenreChapterSpec(genre);
+    const isPictureBook = isChildrensPictureBookContent(content, genre);
     const outline = draft.outline || "";
     const words = content.split(/\s+/).length;
 
@@ -7064,7 +7066,7 @@ export async function scanContentCompleteness(draftIds?: number[]): Promise<Arra
         issues.push(`Ch${chapterNum} truncated: ${reason}`);
       }
 
-      if (chapterWords < chapterSpec.minWordsPerChapter * 0.3 && chapterWords < 500) {
+      if (!isPictureBook && chapterWords < chapterSpec.minWordsPerChapter * 0.3 && chapterWords < 500) {
         issues.push(`Ch${chapterNum} too short: ${chapterWords} words (min ~${chapterSpec.minWordsPerChapter})`);
       }
     }
@@ -7111,7 +7113,7 @@ export async function scanContentCompleteness(draftIds?: number[]): Promise<Arra
     const lastChapterText = content.substring(lastChapterStart);
     const lastChapterDetection = detectChapterTruncation(lastChapterText);
 
-    if (!lastChapterDetection.truncated && chapterMatches.length > 0) {
+    if (!isPictureBook && !lastChapterDetection.truncated && chapterMatches.length > 0) {
       const lastChapterWords = lastChapterText.split(/\s+/).length;
       if (lastChapterWords < chapterSpec.minWordsPerChapter * 0.25) {
         issues.push(`Final chapter suspiciously short: ${lastChapterWords} words`);
