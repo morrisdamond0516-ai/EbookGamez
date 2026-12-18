@@ -432,6 +432,25 @@ function ContentStudioMain() {
   }[] | null>(null);
   const [titleMismatchDismissed, setTitleMismatchDismissed] = useState(false);
   const [fixingTitleId, setFixingTitleId] = useState<number | null>(null);
+  const [titleReminders, setTitleReminders] = useState<{
+    draftId: number;
+    title: string;
+    genre: string;
+    status: string;
+    risk: "high" | "review";
+    reasonCode: string;
+    reason: string;
+    matchedExternal?: string;
+  }[]>([]);
+  const [titleRemindersMeta, setTitleRemindersMeta] = useState<{
+    scannedAt?: string;
+    totalScanned?: number;
+    highRiskCount?: number;
+    reviewCount?: number;
+  } | null>(null);
+  const [titleRemindersExpanded, setTitleRemindersExpanded] = useState(false);
+  const [showTitleReminderOnly, setShowTitleReminderOnly] = useState(false);
+  const [scanningTitleReminders, setScanningTitleReminders] = useState(false);
   const [autoSyncProgress, setAutoSyncProgress] = useState<{
     pushed: number;
     remaining: number;
@@ -554,9 +573,77 @@ function ContentStudioMain() {
     }
   };
 
-  // Run title/H1 mismatch check on page load
+  const loadTitleReminders = async () => {
+    const adminToken = localStorage.getItem("ebgz_admin_token") || "";
+    try {
+      const r = await fetch("/api/content-studio/title-reminders", {
+        headers: { "x-admin-token": adminToken },
+      });
+      if (!r.ok) return;
+      const data = await r.json();
+      if (Array.isArray(data.items)) {
+        setTitleReminders(data.items);
+        setTitleRemindersMeta({
+          scannedAt: data.scannedAt,
+          totalScanned: data.totalScanned,
+          highRiskCount: data.highRiskCount,
+          reviewCount: data.reviewCount,
+        });
+      }
+    } catch {
+      // Leave existing state unchanged
+    }
+  };
+
+  const runFreeTitleReminderScan = async (includeExternalCatalog = false) => {
+    const adminToken = localStorage.getItem("ebgz_admin_token") || "";
+    setScanningTitleReminders(true);
+    try {
+      const r = await fetch("/api/content-studio/title-reminders/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
+        body: JSON.stringify({ includeExternalCatalog }),
+      });
+      if (!r.ok) throw new Error("Scan failed");
+      const data = await r.json();
+      setTitleReminders(Array.isArray(data.items) ? data.items : []);
+      setTitleRemindersMeta({
+        scannedAt: data.scannedAt,
+        totalScanned: data.totalScanned,
+        highRiskCount: data.highRiskCount,
+        reviewCount: data.reviewCount,
+      });
+      toast({
+        title: "Free title check complete ($0 AI cost)",
+        description: `Checked ${data.totalScanned || 0} books — ${data.items?.length || 0} title reminders saved.`,
+      });
+    } catch (e: any) {
+      toast({ title: "Title scan failed", description: e?.message || "Could not scan titles", variant: "destructive" });
+    } finally {
+      setScanningTitleReminders(false);
+    }
+  };
+
+  const dismissTitleReminderItem = async (draftId: number) => {
+    const adminToken = localStorage.getItem("ebgz_admin_token") || "";
+    try {
+      const r = await fetch("/api/content-studio/title-reminders/dismiss", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
+        body: JSON.stringify({ draftId, dismiss: true }),
+      });
+      if (!r.ok) throw new Error("Dismiss failed");
+      setTitleReminders(prev => prev.filter(item => item.draftId !== draftId));
+      toast({ title: "Reminder dismissed", description: `Draft #${draftId} removed from title adjustment reminders.` });
+    } catch (e: any) {
+      toast({ title: "Could not dismiss", description: e?.message || "Try again", variant: "destructive" });
+    }
+  };
+
+  // Run title/H1 mismatch check and load saved $0 title adjustment reminders on page load
   useEffect(() => {
     checkTitleMismatches();
+    loadTitleReminders();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -710,11 +797,21 @@ function ContentStudioMain() {
   const drafts = useMemo(() => [...(Array.isArray(activeDrafts) ? activeDrafts : []), ...(Array.isArray(publishedDraftsData) ? publishedDraftsData : [])], [activeDrafts, publishedDraftsData]);
   const draftsLoading = activeDraftsLoading || publishedDraftsLoading;
 
+  const titleReminderByDraftId = useMemo(() => {
+    const map = new Map<number, (typeof titleReminders)[number]>();
+    for (const item of titleReminders) map.set(item.draftId, item);
+    return map;
+  }, [titleReminders]);
+
   const filteredDrafts = useMemo(() => {
-    if (!studioSearchQuery.trim()) return drafts;
+    let list = drafts;
+    if (showTitleReminderOnly) {
+      list = list.filter(d => titleReminderByDraftId.has(d.id));
+    }
+    if (!studioSearchQuery.trim()) return list;
     const q = studioSearchQuery.toLowerCase();
-    return drafts.filter(d => d.title.toLowerCase().includes(q) || d.genre?.toLowerCase().includes(q) || String(d.id) === q.trim());
-  }, [drafts, studioSearchQuery]);
+    return list.filter(d => d.title.toLowerCase().includes(q) || d.genre?.toLowerCase().includes(q) || String(d.id) === q.trim());
+  }, [drafts, studioSearchQuery, showTitleReminderOnly, titleReminderByDraftId]);
 
   const unpublishedDrafts = useMemo(() => filteredDrafts.filter(d => d.status !== "published"), [filteredDrafts]);
   const publishedDraftsAll = useMemo(() => filteredDrafts.filter(d => d.status === "published"), [filteredDrafts]);
@@ -3786,6 +3883,102 @@ function ContentStudioMain() {
           </div>
         )}
 
+        {/* Zero-Cost Title Adjustment Reminders Panel */}
+        {titleReminders.length > 0 && (
+          <div className="border border-amber-500/40 rounded-lg bg-amber-950/20 px-4 py-3 space-y-2" data-testid="panel-title-reminders">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
+                <p className="text-sm font-semibold text-amber-200">
+                  Title Adjustment Reminders: {titleReminders.length} book{titleReminders.length !== 1 ? "s" : ""} may need a title update
+                  {titleRemindersMeta?.highRiskCount ? (
+                    <span className="ml-2 text-xs font-normal text-red-300">
+                      ({titleRemindersMeta.highRiskCount} high risk · {titleRemindersMeta.reviewCount || 0} review)
+                    </span>
+                  ) : null}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant={showTitleReminderOnly ? "default" : "outline"}
+                  className={showTitleReminderOnly ? "bg-amber-600 hover:bg-amber-500 text-white h-7 text-xs" : "border-amber-500/40 text-amber-200 hover:bg-amber-950/40 h-7 text-xs"}
+                  onClick={() => setShowTitleReminderOnly(prev => !prev)}
+                  data-testid="button-filter-title-reminders"
+                >
+                  {showTitleReminderOnly ? "Showing Flagged Only" : `Filter List (${titleReminders.length})`}
+                </Button>
+                <a href="/batch-cover-review?filter=title-adjustments">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="border-amber-400/50 text-amber-100 hover:bg-amber-900/40 h-7 text-xs"
+                    data-testid="link-cover-review-title-adjustments"
+                  >
+                    Open in Cover Review (Group Retitle)
+                  </Button>
+                </a>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-amber-300/80 hover:text-amber-200 h-7 text-xs"
+                  disabled={scanningTitleReminders}
+                  onClick={() => runFreeTitleReminderScan(false)}
+                  data-testid="button-rescan-title-reminders"
+                >
+                  {scanningTitleReminders ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : null}
+                  Re-check ($0)
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-amber-300/80 hover:text-amber-200 h-7 text-xs"
+                  onClick={() => setTitleRemindersExpanded(prev => !prev)}
+                  data-testid="button-toggle-title-reminders-list"
+                >
+                  {titleRemindersExpanded ? "Hide List" : "View List"}
+                </Button>
+              </div>
+            </div>
+            <p className="text-xs text-amber-100/70 leading-relaxed">
+              Saved reminders only ($0 AI cost). Nothing is renamed or charged until you open Cover Review and run Group AI Retitle when you&apos;re ready.
+            </p>
+            {titleRemindersExpanded && (
+              <ul className="space-y-1.5 max-h-72 overflow-y-auto pr-1 pt-1">
+                {titleReminders.map(item => (
+                  <li
+                    key={item.draftId}
+                    className="text-xs bg-amber-950/40 border border-amber-500/20 rounded px-3 py-2 flex items-start justify-between gap-3"
+                    data-testid={`title-reminder-${item.draftId}`}
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Badge className={item.risk === "high" ? "bg-red-500/20 text-red-300 border-red-500/40 text-[10px]" : "bg-amber-500/20 text-amber-200 border-amber-500/40 text-[10px]"}>
+                          {item.risk === "high" ? "High Risk" : "Needs Review"}
+                        </Badge>
+                        <span className="font-serif font-medium text-amber-100">
+                          #{item.draftId} {item.title}
+                        </span>
+                        <span className="text-amber-200/50">({item.genre})</span>
+                      </div>
+                      <p className="text-amber-200/80">{item.reason}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-amber-300/60 hover:text-amber-100 h-6 text-[11px] px-2 shrink-0"
+                      onClick={() => dismissTitleReminderItem(item.draftId)}
+                      data-testid={`button-dismiss-reminder-${item.draftId}`}
+                    >
+                      Keep Title
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
         {/* Health Monitoring Panel */}
         <div className="border border-emerald-500/30 rounded-lg bg-emerald-900/10">
           <button
@@ -4418,6 +4611,17 @@ function ContentStudioMain() {
                                       </span>
                                     )}
                                   </span>
+                                  {titleReminderByDraftId.has(draft.id) && (() => {
+                                    const rem = titleReminderByDraftId.get(draft.id)!;
+                                    return (
+                                      <div className="mt-1" title={rem.reason}>
+                                        <Badge className={rem.risk === "high" ? "bg-red-500/20 text-red-300 border-red-500/40 text-[10px]" : "bg-amber-500/20 text-amber-200 border-amber-500/40 text-[10px]"}>
+                                          <AlertTriangle className="h-2.5 w-2.5 mr-1" />
+                                          {rem.risk === "high" ? "Title collision risk" : "Title may need adjustment"}
+                                        </Badge>
+                                      </div>
+                                    );
+                                  })()}
                                 </TableCell>
                           <TableCell>
                             <Badge variant="outline" className="border-white/20">
@@ -4933,6 +5137,17 @@ function ContentStudioMain() {
                                       </span>
                                     )}
                                   </span>
+                                  {titleReminderByDraftId.has(draft.id) && (() => {
+                                    const rem = titleReminderByDraftId.get(draft.id)!;
+                                    return (
+                                      <div className="mt-1" title={rem.reason}>
+                                        <Badge className={rem.risk === "high" ? "bg-red-500/20 text-red-300 border-red-500/40 text-[10px]" : "bg-amber-500/20 text-amber-200 border-amber-500/40 text-[10px]"}>
+                                          <AlertTriangle className="h-2.5 w-2.5 mr-1" />
+                                          {rem.risk === "high" ? "Title collision risk" : "Title may need adjustment"}
+                                        </Badge>
+                                      </div>
+                                    );
+                                  })()}
                                 </TableCell>
                                 <TableCell>
                                   <Badge variant="outline" className="border-white/20">{draft.genre}</Badge>

@@ -14,6 +14,8 @@ import {
   formatTitleCollisions,
   isClassicOrPublicDomainGenre,
 } from "./titleOriginality";
+import { buildTitleCraftPromptGuide } from "./titleCraft";
+import { evaluateSingleTitleDeterministic } from "./titleAudit";
 
 export type TitleCollisionRepairResult = {
   draftId: number;
@@ -58,49 +60,56 @@ function scanBookForRename(opts: {
   return parts.join("\n\n") || "(no book text available)";
 }
 
-async function proposeReplacementTitle(opts: {
+async function proposeReplacementTitles(opts: {
   oldTitle: string;
   genre: string;
   topic: string;
   description: string;
   outline?: string | null;
   content?: string | null;
-}): Promise<string> {
+  avoidTitles?: string[];
+}): Promise<string[]> {
   const openai = getOpenAI();
   const bookScan = scanBookForRename(opts);
+  const titleCraftGuide = buildTitleCraftPromptGuide(opts.genre || "Fiction", null);
+  const avoidNote =
+    opts.avoidTitles && opts.avoidTitles.length > 0
+      ? `\nPreviously rejected candidates (DO NOT reuse or closely imitate): ${opts.avoidTitles.join(" | ")}`
+      : "";
   const response = await openai.chat.completions.create({
     model: "gpt-5.2",
     messages: [
       {
         role: "system",
         content:
-          "You rename ebook titles that collide with existing published books. " +
-          "Return ONLY valid JSON: {\"titles\":[\"...\",\"...\",\"...\"]}. " +
-          "Each title must be completely original — never used by another author online. " +
-          "CRITICAL: Read the OUTLINE and MANUSCRIPT SAMPLE and name THIS book — same genre, characters, setting, and plot. " +
-          "Do not invent unrelated settings, objects, or genres (e.g. never turn cosmic horror into a pantry story, or a thriller into a gardening how-to). " +
-          "Do not reuse key phrases from the old title if they appear in competing books.",
+          "You are an acclaimed publishing creative director who renames ebook titles that collide with existing published books. " +
+          "Return ONLY valid JSON: {\"titles\":[\"...\",\"...\",\"...\",\"...\",\"...\"]}. " +
+          "Each title must be completely original, evocative, memorable, and commercial — never used by another author online. " +
+          "CRITICAL: Read the OUTLINE and MANUSCRIPT SAMPLE and name THIS specific book — same genre, characters, setting, and plot. " +
+          "Do not invent unrelated settings, objects, or genres. " +
+          "Never use tired AI title clichés (Echoes of, Whispers of, Shadows of, Secrets of, Chronicles of, Forgotten, Midnight, Labyrinth, Tapestry, Symphony) or trademarked franchise terms. " +
+          "Keep titles crisp and bookstore-ready (no run-on keyword stuffing, no truncation).\n\n" +
+          titleCraftGuide,
       },
       {
         role: "user",
-        content: `Old title (COLLIDES with an existing book — must replace): "${opts.oldTitle}"
-Genre: ${opts.genre}
+        content: `Old title (COLLIDES or needs replacement): "${opts.oldTitle}"
+Genre: ${opts.genre}${avoidNote}
 
-Scan of the book (use this — not guesses):
+Scan of the actual book (use this — not guesses):
 ${bookScan}
 
-Propose 5 distinct replacement titles that accurately name THIS manuscript but will not match any known published book title.`,
+Propose 5 distinct, highly creative, bookstore-worthy replacement titles that accurately name THIS manuscript and will not match any known published book title.`,
       },
     ],
-    temperature: 0.85,
-    max_completion_tokens: 600,
+    max_completion_tokens: 700,
     response_format: { type: "json_object" },
   });
 
   const raw = response.choices[0]?.message?.content || "{}";
   const parsed = JSON.parse(raw);
   const titles: string[] = Array.isArray(parsed.titles) ? parsed.titles : [];
-  return titles.map((t) => String(t || "").trim()).filter((t) => t.length >= 5)[0] || "";
+  return [...new Set(titles.map((t) => String(t || "").trim()).filter((t) => t.length >= 4 && t.length <= 90))];
 }
 
 async function pickOriginalTitle(opts: {
@@ -113,17 +122,32 @@ async function pickOriginalTitle(opts: {
 }): Promise<{ title: string; attempts: string[] }> {
   const attempts: string[] = [];
   for (let round = 0; round < 3; round++) {
-    const candidate = await proposeReplacementTitle(opts);
-    if (!candidate) continue;
-    attempts.push(candidate);
-    const check = await checkTitleOriginality(candidate, {
-      genre: opts.genre,
-      failClosedOnNetworkError: false,
+    const candidates = await proposeReplacementTitles({
+      ...opts,
+      avoidTitles: attempts,
     });
-    if (check.ok) return { title: candidate, attempts };
-    console.warn(
-      `[TitleCollisionRepair] Candidate blocked: "${candidate}" — ${formatTitleCollisions(check)}`,
-    );
+    for (const candidate of candidates) {
+      if (candidate.toLowerCase() === opts.oldTitle.trim().toLowerCase()) continue;
+      attempts.push(candidate);
+      const deterministicHit = evaluateSingleTitleDeterministic({
+        id: 0,
+        title: candidate,
+        genre: opts.genre,
+        status: "draft",
+      });
+      if (deterministicHit) {
+        console.warn(`[TitleCollisionRepair] Candidate blocked by audit rules: "${candidate}" — ${deterministicHit.reason}`);
+        continue;
+      }
+      const check = await checkTitleOriginality(candidate, {
+        genre: opts.genre,
+        failClosedOnNetworkError: false,
+      });
+      if (check.ok) return { title: candidate, attempts };
+      console.warn(
+        `[TitleCollisionRepair] Candidate blocked: "${candidate}" — ${formatTitleCollisions(check)}`,
+      );
+    }
   }
   // Last resort: append unique qualifier unlikely to exist as a published title
   const fallback = `${opts.oldTitle.replace(/\s+/g, " ").trim()} — EbookGamez Edition ${Date.now().toString(36)}`;
@@ -223,7 +247,7 @@ async function regenerateCoverWithOriginalTools(
  */
 export async function resolveTitleCollisionAndRepublish(
   draftId: number,
-  opts?: { skipPublish?: boolean; pushToLive?: boolean; forceRename?: boolean },
+  opts?: { skipPublish?: boolean; pushToLive?: boolean; forceRename?: boolean; skipCoverRegen?: boolean },
 ): Promise<TitleCollisionRepairResult> {
   const steps: string[] = [];
   const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
@@ -281,17 +305,20 @@ export async function resolveTitleCollisionAndRepublish(
     .where(eq(draftEbooks.id, draftId));
   steps.push("Draft fields updated with new title");
 
-  // Regenerate cover with the SAME tools that created it (stored coverStyleId).
-  // Most catalog covers use Cover Review ModelStyleId generators (cinematic-openai,
-  // classic-library-239, etc.) via regenerateSelectedBackgrounds + Title Embed Sync.
+  // Regenerate cover with the SAME tools that created it (stored coverStyleId),
+  // unless caller requested title-only mode (skipCoverRegen) to save image credits.
   const contentStudio = await import("./contentStudio");
-  let coverUrl: string | null = null;
-  const styleId = draft.coverStyleId;
-  try {
-    coverUrl = await regenerateCoverWithOriginalTools(draftId, styleId, steps, contentStudio);
-  } catch (e: any) {
-    steps.push(`Cover regen failed: ${e?.message || e}`);
-    throw e;
+  let coverUrl: string | null = draft.coverUrl || draft.backgroundUrl || null;
+  if (opts?.skipCoverRegen) {
+    steps.push("Skipped cover image regeneration (title-only mode — re-overlay or regen cover when ready)");
+  } else {
+    const styleId = draft.coverStyleId;
+    try {
+      coverUrl = await regenerateCoverWithOriginalTools(draftId, styleId, steps, contentStudio);
+    } catch (e: any) {
+      steps.push(`Cover regen failed: ${e?.message || e}`);
+      throw e;
+    }
   }
 
   // If illustration markers mention the old title, rewrite captions (images may still

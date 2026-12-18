@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, RefreshCw, CheckCircle, Image, Type, ArrowLeft, Eye, Palette, Check, Square, CheckSquare, Home, BookOpen, Download, Upload, Sparkles, ChevronLeft, ChevronRight, ChevronDown, Trash2, Replace, Wand2, ArrowRight, Search, X, Maximize2, Minimize2, Lightbulb, Users, TrendingUp } from "lucide-react";
+import { Loader2, RefreshCw, CheckCircle, Image, Type, ArrowLeft, Eye, Palette, Check, Square, CheckSquare, Home, BookOpen, Download, Upload, Sparkles, ChevronLeft, ChevronRight, ChevronDown, Trash2, Replace, Wand2, ArrowRight, Search, X, Maximize2, Minimize2, Lightbulb, Users, TrendingUp, AlertTriangle } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Link } from "wouter";
@@ -428,6 +428,141 @@ export default function BatchCoverReview() {
   
   // Filter: show ebooks missing covers
   const [showMissingCovers, setShowMissingCovers] = useState(false);
+
+  // Filter: show ebooks flagged for Title Adjustment (zero-cost saved reminders + on-demand Group AI Retitle)
+  const [showTitleAdjustments, setShowTitleAdjustments] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return new URLSearchParams(window.location.search).get("filter") === "title-adjustments";
+  });
+  const [titleReminders, setTitleReminders] = useState<{
+    draftId: number;
+    title: string;
+    genre: string;
+    status: string;
+    risk: "high" | "review";
+    reasonCode: string;
+    reason: string;
+    matchedExternal?: string;
+  }[]>([]);
+  const [scanningTitleReminders, setScanningTitleReminders] = useState(false);
+  const [groupRetitleConfirmOpen, setGroupRetitleConfirmOpen] = useState(false);
+  const [groupRetitleRunning, setGroupRetitleRunning] = useState(false);
+  const [groupRetitleResults, setGroupRetitleResults] = useState<Array<{
+    draftId: number;
+    ok: boolean;
+    oldTitle?: string;
+    newTitle?: string;
+    error?: string;
+  }>>([]);
+
+  const loadTitleReminders = async () => {
+    const adminToken = localStorage.getItem("ebgz_admin_token") || "";
+    try {
+      const r = await fetch("/api/content-studio/title-reminders", {
+        headers: { "x-admin-token": adminToken },
+      });
+      if (!r.ok) return;
+      const data = await r.json();
+      if (Array.isArray(data.items)) {
+        setTitleReminders(data.items);
+      }
+    } catch {
+      // Leave existing state unchanged
+    }
+  };
+
+  useEffect(() => {
+    loadTitleReminders();
+  }, []);
+
+  const titleReminderByDraftId = useMemo(() => {
+    const map = new Map<number, (typeof titleReminders)[number]>();
+    for (const item of titleReminders) map.set(item.draftId, item);
+    return map;
+  }, [titleReminders]);
+
+  const runFreeTitleReminderScan = async (includeExternalCatalog = false) => {
+    const adminToken = localStorage.getItem("ebgz_admin_token") || "";
+    setScanningTitleReminders(true);
+    try {
+      const r = await fetch("/api/content-studio/title-reminders/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
+        body: JSON.stringify({ includeExternalCatalog }),
+      });
+      if (!r.ok) throw new Error("Scan failed");
+      const data = await r.json();
+      setTitleReminders(Array.isArray(data.items) ? data.items : []);
+      toast({
+        title: "Free title check complete ($0 AI cost)",
+        description: `Checked ${data.totalScanned || 0} books — ${data.items?.length || 0} titles flagged for review.`,
+      });
+    } catch (e: any) {
+      toast({ title: "Title scan failed", description: e?.message || "Try again", variant: "destructive" });
+    } finally {
+      setScanningTitleReminders(false);
+    }
+  };
+
+  const dismissTitleReminderItem = async (draftId: number) => {
+    const adminToken = localStorage.getItem("ebgz_admin_token") || "";
+    try {
+      const r = await fetch("/api/content-studio/title-reminders/dismiss", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
+        body: JSON.stringify({ draftId, dismiss: true }),
+      });
+      if (!r.ok) throw new Error("Dismiss failed");
+      setTitleReminders(prev => prev.filter(item => item.draftId !== draftId));
+      setSelectedDraftIds(prev => {
+        const next = new Set(prev);
+        next.delete(draftId);
+        return next;
+      });
+      toast({ title: "Reminder dismissed", description: `Draft #${draftId} kept with its current title.` });
+    } catch (e: any) {
+      toast({ title: "Could not dismiss", description: e?.message || "Try again", variant: "destructive" });
+    }
+  };
+
+  const runGroupAiRetitle = async (regenerateCovers: boolean) => {
+    const selectedIds = Array.from(selectedDraftIds).filter(id => titleReminderByDraftId.has(id));
+    if (selectedIds.length === 0) {
+      toast({ title: "Select books first", description: "Select one or more flagged books in the Title Adjustments list." });
+      return;
+    }
+    const batch = selectedIds.slice(0, 25);
+    const adminToken = localStorage.getItem("ebgz_admin_token") || "";
+    setGroupRetitleRunning(true);
+    setGroupRetitleConfirmOpen(false);
+    try {
+      const r = await fetch("/api/content-studio/title-reminders/retitle-batch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
+        body: JSON.stringify({ draftIds: batch, regenerateCovers }),
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || "Group retitle failed");
+      if (Array.isArray(data.results)) {
+        setGroupRetitleResults(data.results);
+      }
+      toast({
+        title: `Group AI Retitle finished (${data.succeeded}/${batch.length})`,
+        description: data.failed > 0
+          ? `${data.succeeded} renamed, ${data.failed} failed.`
+          : regenerateCovers
+            ? `${data.succeeded} book(s) renamed and covers regenerated.`
+            : `${data.succeeded} book(s) renamed (titles only — covers unchanged until you regenerate or re-overlay).`,
+      });
+      await loadTitleReminders();
+      queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts-with-backgrounds"] });
+      setSelectedDraftIds(new Set());
+    } catch (e: any) {
+      toast({ title: "Group AI Retitle failed", description: e?.message || "Could not retitle", variant: "destructive" });
+    } finally {
+      setGroupRetitleRunning(false);
+    }
+  };
   
   // Filter: hide classics by default (they belong in Author Library unless experimenting)
   const [showClassics, setShowClassics] = useState(false);
@@ -2112,8 +2247,11 @@ export default function BatchCoverReview() {
     if (showMissingCovers) {
       filtered = filtered.filter(isAwaitingCoverDraft);
     }
+    if (showTitleAdjustments) {
+      filtered = filtered.filter(d => titleReminderByDraftId.has(d.id));
+    }
     return filtered;
-  }, [drafts, showMissingCovers, coverFilter, showClassics]);
+  }, [drafts, showMissingCovers, showTitleAdjustments, titleReminderByDraftId, coverFilter, showClassics]);
 
   const searchResults = useMemo(() => {
     if (!searchQuery.trim()) return [];
@@ -2390,6 +2528,19 @@ export default function BatchCoverReview() {
                 Duplicates ({duplicateTitles.size} titles)
               </Button>
             )}
+            <Button
+              variant={showTitleAdjustments ? "default" : "outline"}
+              size="sm"
+              onClick={() => {
+                setShowTitleAdjustments(prev => !prev);
+                if (!showTitleAdjustments) setShowMissingCovers(false);
+              }}
+              className={showTitleAdjustments ? "bg-amber-600 hover:bg-amber-700 text-white" : "border-amber-500 text-amber-800 hover:bg-amber-50"}
+              data-testid="button-toggle-title-adjustments"
+            >
+              <AlertTriangle className="w-4 h-4 mr-1" />
+              Title Adjustments ({titleReminders.length})
+            </Button>
             <Button
               variant={showClassics ? "default" : "outline"}
               size="sm"
@@ -3871,6 +4022,222 @@ export default function BatchCoverReview() {
                             </div>
                           </div>
                         ))}
+                      </div>
+                    )}
+                  </div>
+                ) : showTitleAdjustments ? (
+                  <div data-testid="panel-cover-review-title-adjustments">
+                    <div className="bg-amber-50 border border-amber-300 rounded-lg p-4 mb-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <p className="text-sm font-semibold text-amber-950">
+                            Title Adjustments Queue ({draftsForReview.length} book{draftsForReview.length !== 1 ? "s" : ""})
+                          </p>
+                          <p className="text-xs text-amber-900/80 mt-0.5">
+                            Saved reminders ($0 AI cost). When you have budget later, select books and run Group AI Retitle—the system reads each book&apos;s outline and manuscript to craft an original title verified against public book catalogs.
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-amber-400 text-amber-900 hover:bg-amber-100 text-xs"
+                            onClick={() => setSelectedDraftIds(new Set(draftsForReview.map(d => d.id)))}
+                            data-testid="button-select-all-title-adjustments"
+                          >
+                            Select All ({draftsForReview.length})
+                          </Button>
+                          {selectedDraftIds.size > 0 && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-amber-800 hover:bg-amber-100 text-xs"
+                              onClick={() => setSelectedDraftIds(new Set())}
+                            >
+                              Clear Selection
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-gray-300 text-gray-800 hover:bg-white text-xs"
+                            disabled={scanningTitleReminders}
+                            onClick={() => runFreeTitleReminderScan(false)}
+                            data-testid="button-free-rescan-titles"
+                          >
+                            {scanningTitleReminders ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : null}
+                            Free Re-Check ($0)
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="bg-amber-600 hover:bg-amber-700 text-white text-xs"
+                            disabled={groupRetitleRunning || draftsForReview.filter(d => selectedDraftIds.has(d.id)).length === 0}
+                            onClick={() => setGroupRetitleConfirmOpen(prev => !prev)}
+                            data-testid="button-group-ai-retitle"
+                          >
+                            {groupRetitleRunning ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Sparkles className="w-3 h-3 mr-1" />}
+                            Group AI Retitle ({draftsForReview.filter(d => selectedDraftIds.has(d.id)).length})
+                          </Button>
+                        </div>
+                      </div>
+
+                      {groupRetitleConfirmOpen && (
+                        <div className="rounded-md border border-amber-400 bg-white p-3 space-y-2" data-testid="confirm-group-ai-retitle">
+                          <p className="text-xs font-semibold text-gray-900">
+                            Confirm Group AI Retitle ({Math.min(25, draftsForReview.filter(d => selectedDraftIds.has(d.id)).length)} selected book{draftsForReview.filter(d => selectedDraftIds.has(d.id)).length !== 1 ? "s" : ""})
+                          </p>
+                          <p className="text-xs text-gray-600">
+                            This uses OpenAI credits to read each selected book&apos;s outline and manuscript and create a brand-new original title. Choose whether to update titles only (lowest cost) or also regenerate cover artwork now:
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            <Button
+                              size="sm"
+                              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
+                              disabled={groupRetitleRunning}
+                              onClick={() => runGroupAiRetitle(false)}
+                              data-testid="button-confirm-retitle-titles-only"
+                            >
+                              Rename Titles Only (Lowest Cost)
+                            </Button>
+                            <Button
+                              size="sm"
+                              className="bg-amber-600 hover:bg-amber-700 text-white text-xs"
+                              disabled={groupRetitleRunning}
+                              onClick={() => runGroupAiRetitle(true)}
+                              data-testid="button-confirm-retitle-with-covers"
+                            >
+                              Rename Titles + Regenerate Covers
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-gray-600 text-xs"
+                              onClick={() => setGroupRetitleConfirmOpen(false)}
+                            >
+                              Cancel (Keep Reminders for Later)
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+
+                      {groupRetitleResults.length > 0 && (
+                        <div className="rounded-md border border-emerald-300 bg-emerald-50 p-3 space-y-1.5" data-testid="panel-group-retitle-results">
+                          <div className="flex items-center justify-between">
+                            <p className="text-xs font-semibold text-emerald-950">Latest Group AI Retitle Results</p>
+                            <button
+                              type="button"
+                              className="text-[11px] text-emerald-800 underline"
+                              onClick={() => setGroupRetitleResults([])}
+                            >
+                              Dismiss
+                            </button>
+                          </div>
+                          <ul className="space-y-1 text-xs">
+                            {groupRetitleResults.map(res => (
+                              <li key={res.draftId} className={res.ok ? "text-emerald-900" : "text-red-700"}>
+                                {res.ok ? (
+                                  <>
+                                    <span className="font-semibold">#{res.draftId}:</span>{" "}
+                                    <span className="line-through opacity-70">{res.oldTitle}</span>{" "}
+                                    &rarr; <span className="font-semibold">{res.newTitle}</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <span className="font-semibold">#{res.draftId} failed:</span> {res.error}
+                                  </>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+
+                    {draftsForReview.length === 0 ? (
+                      <div className="text-center py-12 text-gray-500 text-sm">
+                        No books currently flagged for title adjustments.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                        {draftsForReview.map((draft) => {
+                          const rem = titleReminderByDraftId.get(draft.id);
+                          const imgSrc = showCleanBackgrounds
+                            ? (draft.backgroundUrl || draft.coverUrl)
+                            : (draft.coverUrl || draft.backgroundUrl);
+                          return (
+                            <div
+                              key={draft.id}
+                              className={`relative rounded-lg overflow-hidden border-2 bg-white shadow-sm transition-all cursor-pointer flex flex-col ${
+                                selectedDraftIds.has(draft.id)
+                                  ? "border-blue-500 ring-2 ring-blue-200"
+                                  : rem?.risk === "high"
+                                    ? "border-red-300 hover:border-red-400"
+                                    : "border-amber-300 hover:border-amber-400"
+                              }`}
+                              onClick={() => {
+                                setSelectedDraftIds(prev => {
+                                  const next = new Set(prev);
+                                  if (next.has(draft.id)) next.delete(draft.id);
+                                  else next.add(draft.id);
+                                  return next;
+                                });
+                                setSelectedDraftId(draft.id);
+                              }}
+                              data-testid={`card-title-adjustment-${draft.id}`}
+                            >
+                              <div className="relative w-full aspect-[2/3] bg-gray-900">
+                                {imgSrc ? (
+                                  <img
+                                    src={imgSrc}
+                                    alt={draft.title}
+                                    className="w-full h-full object-cover"
+                                    loading="lazy"
+                                  />
+                                ) : (
+                                  <div className="w-full h-full flex items-center justify-center text-gray-400 text-xs">
+                                    No cover
+                                  </div>
+                                )}
+                                <div className="absolute top-2 left-2 flex items-center gap-1">
+                                  {selectedDraftIds.has(draft.id) && (
+                                    <div className="bg-blue-600 text-white rounded-full w-6 h-6 flex items-center justify-center shadow">
+                                      <Check className="w-3.5 h-3.5" />
+                                    </div>
+                                  )}
+                                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold shadow ${
+                                    rem?.risk === "high" ? "bg-red-600 text-white" : "bg-amber-500 text-white"
+                                  }`}>
+                                    {rem?.risk === "high" ? "High Risk" : "Review"}
+                                  </span>
+                                </div>
+                              </div>
+                              <div className="p-2.5 flex-1 flex flex-col justify-between gap-2 bg-white">
+                                <div>
+                                  <p className="text-xs font-semibold text-gray-900 line-clamp-2">{draft.title}</p>
+                                  <p className="text-[10px] text-gray-500 mt-0.5">ID #{draft.id} · {draft.genre}</p>
+                                  {rem && (
+                                    <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded p-1.5 mt-1.5 leading-snug">
+                                      {rem.reason}
+                                    </p>
+                                  )}
+                                </div>
+                                <div className="flex justify-end">
+                                  <button
+                                    type="button"
+                                    className="text-[11px] text-gray-500 hover:text-gray-800 underline"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      dismissTitleReminderItem(draft.id);
+                                    }}
+                                    data-testid={`button-keep-title-${draft.id}`}
+                                  >
+                                    Keep Title
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>

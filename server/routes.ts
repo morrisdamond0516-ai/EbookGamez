@@ -5001,6 +5001,146 @@ Respond in JSON format only:
     }
   });
 
+  // GET /api/content-studio/title-reminders
+  // Returns saved zero-cost title adjustment reminders (collisions, trademarks, truncated titles).
+  app.get("/api/content-studio/title-reminders", async (req, res) => {
+    if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    try {
+      const { loadTitleAuditStore, runLibraryTitleAudit } = await import("./titleAudit");
+      const store = (await loadTitleAuditStore()) || (await runLibraryTitleAudit({ includeExternalCatalog: false }));
+      const dismissedSet = new Set(store.dismissedDraftIds || []);
+      const activeItems = store.items.filter((item) => !dismissedSet.has(item.draftId));
+      res.json({
+        scannedAt: store.scannedAt,
+        totalScanned: store.totalScanned,
+        scanScope: store.scanScope,
+        items: activeItems,
+        dismissedCount: store.items.length - activeItems.length,
+        highRiskCount: activeItems.filter((i) => i.risk === "high").length,
+        reviewCount: activeItems.filter((i) => i.risk === "review").length,
+      });
+    } catch (error: any) {
+      console.error("[TitleReminders] Load error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // POST /api/content-studio/title-reminders/scan
+  // Free ($0 AI cost) scan across all non-classic library drafts.
+  app.post("/api/content-studio/title-reminders/scan", async (req, res) => {
+    if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    try {
+      const { runLibraryTitleAudit } = await import("./titleAudit");
+      const includeExternalCatalog = req.body?.includeExternalCatalog === true;
+      const externalLimit = typeof req.body?.externalLimit === "number" ? Math.min(Math.max(10, req.body.externalLimit), 400) : 150;
+      const store = await runLibraryTitleAudit({ includeExternalCatalog, externalLimit });
+      const dismissedSet = new Set(store.dismissedDraftIds || []);
+      const activeItems = store.items.filter((item) => !dismissedSet.has(item.draftId));
+      res.json({
+        scannedAt: store.scannedAt,
+        totalScanned: store.totalScanned,
+        scanScope: store.scanScope,
+        items: activeItems,
+        dismissedCount: store.items.length - activeItems.length,
+        highRiskCount: activeItems.filter((i) => i.risk === "high").length,
+        reviewCount: activeItems.filter((i) => i.risk === "review").length,
+      });
+    } catch (error: any) {
+      console.error("[TitleReminders] Scan error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // POST /api/content-studio/title-reminders/dismiss
+  app.post("/api/content-studio/title-reminders/dismiss", async (req, res) => {
+    if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    try {
+      const draftId = Number(req.body?.draftId);
+      if (!Number.isInteger(draftId) || draftId <= 0) {
+        return res.status(400).json({ error: "Valid draftId is required" });
+      }
+      const dismiss = req.body?.dismiss !== false;
+      const { dismissTitleReminder } = await import("./titleAudit");
+      const store = await dismissTitleReminder(draftId, dismiss);
+      const dismissedSet = new Set(store.dismissedDraftIds || []);
+      const activeItems = store.items.filter((item) => !dismissedSet.has(item.draftId));
+      res.json({
+        ok: true,
+        items: activeItems,
+        dismissedCount: store.items.length - activeItems.length,
+      });
+    } catch (error: any) {
+      console.error("[TitleReminders] Dismiss error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // POST /api/content-studio/title-reminders/retitle-batch
+  // Explicit on-demand Group AI Retitle: reads each selected book's outline + manuscript,
+  // creates an original title verified against Open Library & Google Books, updates draft + catalog,
+  // and optionally regenerates covers. Never runs automatically.
+  app.post("/api/content-studio/title-reminders/retitle-batch", async (req, res) => {
+    if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    try {
+      const rawIds = Array.isArray(req.body?.draftIds) ? req.body.draftIds : [];
+      const draftIds = [...new Set(rawIds.map(Number).filter((n: number) => Number.isInteger(n) && n > 0))] as number[];
+      if (draftIds.length === 0) {
+        return res.status(400).json({ error: "Select at least one book to retitle." });
+      }
+      if (draftIds.length > 25) {
+        return res.status(400).json({ error: "Please retitle up to 25 books per batch to keep progress predictable." });
+      }
+      const regenerateCovers = req.body?.regenerateCovers === true;
+      const { resolveTitleCollisionAndRepublish } = await import("./titleCollisionRepair");
+      const { clearTitleRemindersForDrafts } = await import("./titleAudit");
+
+      const results: Array<{
+        draftId: number;
+        ok: boolean;
+        oldTitle?: string;
+        newTitle?: string;
+        error?: string;
+      }> = [];
+      const succeededIds: number[] = [];
+
+      for (const id of draftIds) {
+        try {
+          const r = await resolveTitleCollisionAndRepublish(id, {
+            forceRename: true,
+            skipCoverRegen: !regenerateCovers,
+          });
+          succeededIds.push(id);
+          results.push({
+            draftId: id,
+            ok: true,
+            oldTitle: r.oldTitle,
+            newTitle: r.newTitle,
+          });
+        } catch (err: any) {
+          results.push({
+            draftId: id,
+            ok: false,
+            error: err?.message || "Failed to retitle book",
+          });
+        }
+      }
+
+      if (succeededIds.length > 0) {
+        await clearTitleRemindersForDrafts(succeededIds);
+      }
+
+      res.json({
+        succeeded: succeededIds.length,
+        failed: results.length - succeededIds.length,
+        regenerateCovers,
+        results,
+      });
+    } catch (error: any) {
+      console.error("[TitleReminders] Batch retitle error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // GET /api/content-studio/download-cover/:id - Download cover image with proper headers
   app.get("/api/content-studio/download-cover/:id", async (req, res) => {
     if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
