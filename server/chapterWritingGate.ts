@@ -19,7 +19,11 @@ export async function requirePassingChapterReview(
   let result: AIQualityChunkResult;
   try {
     result = await review();
-  } catch {
+  } catch (err) {
+    console.error(
+      `[Chapter Quality] Chapter ${chapterNumber} review call threw:`,
+      err instanceof Error ? err.message : err,
+    );
     throw new ChapterWritingReviewBlockedError(
       `Chapter ${chapterNumber} review could not be completed. Generation stopped before the next chapter to avoid spending more on an unreviewed book.`,
     );

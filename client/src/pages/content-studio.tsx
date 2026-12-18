@@ -1529,7 +1529,7 @@ function ContentStudioMain() {
     setRewriteGenre(draft.genre || "");
   };
 
-  const startRewrite = async (draftId: number, genreOverride?: string) => {
+  const startRewrite = async (draftId: number, genreOverride?: string, isRewrite: boolean = false) => {
     setRewriteConfirmDraft(null);
     const adminToken = localStorage.getItem("ebgz_admin_token") || "";
     if (genreOverride) {
@@ -1546,14 +1546,19 @@ function ContentStudioMain() {
       const response = await fetch(`/api/content-studio/generate-content/${draftId}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
-        body: JSON.stringify({ rewrite: true }),
+        body: JSON.stringify({ rewrite: isRewrite }),
       });
       if (!response.ok) {
         const err = await response.json();
         throw new Error(err.error || "Failed to generate content");
       }
       queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts"] });
-      toast({ title: "Content Generated", description: "Story/content has been fully rewritten for this ebook" });
+      toast({
+        title: isRewrite ? "Rewrite Started" : "Writing Started",
+        description: isRewrite
+          ? "Rewriting this ebook in the background."
+          : "Writing this ebook in the background.",
+      });
     } catch (error: any) {
       toast({ title: "Error", description: error.message || "Failed to generate content", variant: "destructive" });
     }
@@ -1674,9 +1679,25 @@ function ContentStudioMain() {
           setIllustrationGenRunning(false);
           queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts"] });
           fetchIllustrationNeeds();
-          toast(data.stopped
-            ? { title: "Content generation stopped", description: "No more writing or dialogue requests are running." }
-            : { title: "Content Generation Complete", description: `Generated content for ${data.completed - data.failed.length} ebooks` });
+          const failedCount = Array.isArray(data.failed) ? data.failed.length : 0;
+          const succeededCount = Math.max(0, (data.completed || 0) - failedCount);
+          if (data.stopped) {
+            toast({ title: "Content generation stopped", description: "No more writing or dialogue requests are running." });
+          } else if (failedCount > 0 && succeededCount === 0) {
+            toast({
+              title: "Content Generation Failed",
+              description: data.lastError || `Failed to generate ${failedCount} ebook(s).`,
+              variant: "destructive",
+            });
+          } else if (failedCount > 0) {
+            toast({
+              title: "Content Generation Finished with Errors",
+              description: `Generated ${succeededCount} ebook(s); ${failedCount} failed${data.lastError ? `: ${data.lastError}` : "."}`,
+              variant: "destructive",
+            });
+          } else {
+            toast({ title: "Content Generation Complete", description: `Generated content for ${succeededCount} ebook(s)` });
+          }
         }
       } catch (err: any) {
         consecutiveFailures++;
@@ -5686,7 +5707,8 @@ function ContentStudioMain() {
               onClick={() => {
                 if (rewriteConfirmDraft) {
                   const genreChanged = rewriteGenre.trim() !== (rewriteConfirmDraft.genre || "");
-                  startRewrite(rewriteConfirmDraft.id, genreChanged ? rewriteGenre.trim() : undefined);
+                  const hasExistingContent = (rewriteConfirmDraft.contentWordCount || 0) > 0 || Boolean(rewriteConfirmDraft.content && rewriteConfirmDraft.content.trim().length > 0);
+                  startRewrite(rewriteConfirmDraft.id, genreChanged ? rewriteGenre.trim() : undefined, hasExistingContent);
                 }
               }}
               className="bg-amber-600 hover:bg-amber-700 text-white"

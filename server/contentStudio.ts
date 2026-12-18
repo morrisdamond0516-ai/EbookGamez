@@ -3985,6 +3985,9 @@ Format: Start with "## Chapter ${chapterNum}: [Chapter Title]" then write the fu
           chapterCurrent: chapterNum,
           chapterTotal: totalChapters,
         });
+        const audienceReviewNote = audienceProfile
+          ? `\nTARGET AUDIENCE PROFILE: ${audienceProfile.label} (ages ${audienceProfile.ageRange}, ${audienceProfile.format}${audienceProfile.minWordsPerPage && audienceProfile.maxWordsPerPage ? `, ${audienceProfile.minWordsPerPage}-${audienceProfile.maxWordsPerPage} words per story page` : ""}). Judge length, vocabulary, and rhythm strictly by this age band — a short, rhythmic picture-book page with an [ILLUSTRATION:] marker is completely expected and appropriate.`
+          : "";
         const writingReview = await requirePassingChapterReview(
           async () => {
             const response = await getContentClient().chat.completions.create({
@@ -3997,11 +4000,11 @@ Format: Start with "## Chapter ${chapterNum}: [Chapter Title]" then write the fu
                 },
                 {
                   role: "user",
-                  content: `Review Chapter ${chapterNum} of "${bookTitle}" (${genre || "General"}).\n\nCHAPTER OUTLINE:\n${chapterOutline}\n\nPREVIOUS CHAPTER CONTEXT:\n${previousChapterSummary || "This is the opening chapter."}\n\nCHAPTER TEXT:\n${chapterContent}\n\nEvaluate whether the chapter is coherent and makes sense, whether its dialogue (when present) sounds natural and fits the scene, whether its prose or instruction is clear and readable, whether it follows the outline and genre, and whether it contains placeholder, AI-meta, or obviously nonsensical text. Identify explicit adult content or other material that appears inappropriate for the stated genre or audience; do not treat mature themes as automatically inappropriate when they fit the book.\n\nReturn JSON with this exact shape: {"pass": boolean, "score": integer from 1 to 10, "issues": string[], "summary": non-empty string}.\nPass only if the chapter is coherent, readable, appropriate for its stated genre/audience, and scores at least 6/10. If the content is unreadable, incoherent, or clearly inappropriate for its intended audience, fail it and name the specific issue.`,
+                  content: `Review Chapter ${chapterNum} of "${bookTitle}" (${genre || "General"}).${audienceReviewNote}\n\nCHAPTER OUTLINE:\n${chapterOutline}\n\nPREVIOUS CHAPTER CONTEXT:\n${previousChapterSummary || "This is the opening chapter."}\n\nCHAPTER TEXT:\n${chapterContent}\n\nEvaluate whether the chapter is coherent and makes sense, whether its dialogue (when present) sounds natural and fits the scene, whether its prose or instruction is clear and readable, whether it follows the outline and genre, and whether it contains placeholder, AI-meta, or obviously nonsensical text. Identify explicit adult content or other material that appears inappropriate for the stated genre or audience; do not treat mature themes as automatically inappropriate when they fit the book.\n\nReturn JSON with this exact shape: {"pass": boolean, "score": integer from 1 to 10, "issues": string[], "summary": non-empty string}.\nPass only if the chapter is coherent, readable, appropriate for its stated genre/audience, and scores at least 6/10. If the content is unreadable, incoherent, or clearly inappropriate for its intended audience, fail it and name the specific issue.`,
                 },
               ],
               max_completion_tokens: 1400,
-              temperature: 0.2,
+              response_format: { type: "json_object" },
             });
             const raw = response.choices[0]?.message?.content?.trim() || "";
             return parseAIQualityChunkResult(raw);
@@ -8426,6 +8429,7 @@ export async function generateContentForSelected(ids: number[]): Promise<void> {
           transport ? formatOpenAIError(error) : error,
         );
         contentGenProgress.failed.push(draft.title || `ID ${draft.id}`);
+        contentGenProgress.lastError = error?.message || String(error);
         contentGenProgress.completed++;
         if (transport) {
           consecutiveTransportFailures++;
