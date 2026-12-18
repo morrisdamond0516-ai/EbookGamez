@@ -16,7 +16,10 @@ import {
   isActivityOrWorkbookGenre,
 } from "@shared/activityBookContent";
 import { usesSchoolbookPageLayout } from "@shared/educationalBookQuality";
-import { isChildrensPictureBookContent } from "@shared/childrensBookProfiles";
+import {
+  isChildrensPictureBookContent,
+  splitPictureBookPageContent,
+} from "@shared/childrensBookProfiles";
 import {
   splitIntoPages as splitContentIntoPages,
   getReaderLayoutPreset,
@@ -788,24 +791,59 @@ export default function BookReader() {
       const layoutPreset = getReaderLayoutPreset(draft.genre || "", draft.title);
       const useInlineIllustrations = isWorkbookGenre || isSchoolbookGenre || layoutPreset.smallIllustrations;
 
-      for (const chapter of chapters) {
-        if (!isPictureBook) {
-          pages.push({ type: "chapter-title", content: { number: chapter.number, title: chapter.title } });
-        }
+      if (isPictureBook) {
+        for (const chapter of chapters) {
+          const { textLines, illustrationLines } = splitPictureBookPageContent(chapter.content);
+          if (textLines.length === 0 && illustrationLines.length === 0) continue;
 
-        const contentPages = splitIntoPages(chapter.content, 0, {
-          smallIllustrations: useInlineIllustrations,
-          maxLines: isWorkbookGenre ? WORKBOOK_MAX_VISUAL_LINES : layoutPreset.maxLines,
-        });
-        for (const pageLinesArr of contentPages) {
-          pages.push({
-            type: "content",
-            content: {
-              lines: pageLinesArr,
-              chapterTitle: isPictureBook ? undefined : chapter.title,
-              isPictureBook,
-            },
+          // In HTMLFlipBook with showCover={true}, index 0 is the front cover,
+          // odd indices (1, 3, 5, ...) are LEFT pages, and even indices (2, 4, 6, ...) are RIGHT pages.
+          // Align every text+illustration spread so the story text is on the LEFT page
+          // and its matching illustration opens directly opposite on the RIGHT page.
+          if (textLines.length > 0 && illustrationLines.length > 0 && pages.length % 2 === 0) {
+            pages.push({ type: "blank", content: {} });
+          }
+
+          if (textLines.length > 0) {
+            pages.push({
+              type: "content",
+              content: {
+                lines: textLines,
+                chapterTitle: undefined,
+                isPictureBook: true,
+              },
+            });
+          }
+
+          for (const illustLine of illustrationLines) {
+            pages.push({
+              type: "content",
+              content: {
+                lines: [illustLine],
+                chapterTitle: undefined,
+                isPictureBook: true,
+              },
+            });
+          }
+        }
+      } else {
+        for (const chapter of chapters) {
+          pages.push({ type: "chapter-title", content: { number: chapter.number, title: chapter.title } });
+
+          const contentPages = splitIntoPages(chapter.content, 0, {
+            smallIllustrations: useInlineIllustrations,
+            maxLines: isWorkbookGenre ? WORKBOOK_MAX_VISUAL_LINES : layoutPreset.maxLines,
           });
+          for (const pageLinesArr of contentPages) {
+            pages.push({
+              type: "content",
+              content: {
+                lines: pageLinesArr,
+                chapterTitle: chapter.title,
+                isPictureBook: false,
+              },
+            });
+          }
         }
       }
     }

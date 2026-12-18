@@ -255,3 +255,32 @@ export function isChildrensPictureBookContent(
 
   return false;
 }
+
+export interface PictureBookSpread {
+  textLines: string[];
+  illustrationLines: string[];
+}
+
+/**
+ * Keep all story lines for a children's picture-book page together on the left page
+ * and place its illustration marker(s) immediately opposite on the right page, even
+ * if an illustration marker appeared mid-paragraph in the source manuscript.
+ */
+export function splitPictureBookPageContent(chapterContent: string): PictureBookSpread {
+  const lines = chapterContent.split("\n");
+  const textLines: string[] = [];
+  const illustrationLines: string[] = [];
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed === "---") continue;
+    if (/^\[(?:ILLUSTRATION|IMAGE|COMIC PANEL):\s*.+?\]$/i.test(trimmed)) {
+      illustrationLines.push(trimmed);
+    } else {
+      textLines.push(trimmed);
+    }
+  }
+
+  return { textLines, illustrationLines };
+}
+

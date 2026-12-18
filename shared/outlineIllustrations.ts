@@ -195,26 +195,28 @@ export function injectOutlineIllustrationSlots(
     });
     if (already) continue;
 
-    const paragraphs = chapterText
+    const chapterBody = chapterText.replace(/^##\s*Chapter\s+\d+[^\n]*\n?/i, "");
+    const paragraphs = chapterBody
       .split(/\n\n+/)
       .map((p) => p.trim())
       .filter((p) => p.length > 30 && !p.startsWith("#") && !p.startsWith("---") && !p.startsWith("[ILLUSTRATION:"));
     const shortParagraphs = paragraphs.length > 0
       ? paragraphs
-      : chapterText
+      : chapterBody
           .split(/\n\n+/)
           .map((p) => p.trim())
           .filter((p) => p.length > 0 && !p.startsWith("#") && !p.startsWith("---") && !p.startsWith("[ILLUSTRATION:"));
     const slotIndexInChapter = slots
       .slice(0, si + 1)
       .filter((s) => s.chapterNum === slot.chapterNum).length - 1;
+    const fallbackLines = chapterBody
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0 && !l.startsWith("#") && !l.startsWith("---") && !l.startsWith("[ILLUSTRATION:"));
     const anchor =
       shortParagraphs[Math.min(Math.max(0, slotIndexInChapter), shortParagraphs.length - 1)] ||
       shortParagraphs[0] ||
-      chapterText
-        .split("\n")
-        .map((l) => l.trim())
-        .find((l) => l.length > 0 && !l.startsWith("#") && !l.startsWith("---") && !l.startsWith("[ILLUSTRATION:"));
+      fallbackLines[fallbackLines.length - 1];
     if (!anchor) continue;
 
     const pos = updated.indexOf(anchor, chStart);

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CHILD_AUDIENCE_PROFILES,
   normalizeChildPictureBookOutline,
+  splitPictureBookPageContent,
   validateChildPictureBookContent,
 } from "../shared/childrensBookProfiles";
 import { checkIllustrationQuality } from "../server/contentStudio";
@@ -99,5 +100,19 @@ describe("age-aware children's book profiles", () => {
     expect(adult.genre).toBeUndefined();
     expect(adult.pageCount).toBeUndefined();
     expect(validateChildPictureBookContent("Any full-length adult novel content", adult)).toEqual([]);
+  });
+
+  it("keeps all dialogue and narration together on the left page and places the illustration on the right page even if a marker appears mid-page", () => {
+    const midMarkerChapter = `“CHOO!”
+
+[ILLUSTRATION: /objstore/illustrations/popcorn.png | Popcorn sprays from the tree]
+
+Popcorn pops from every branch!`;
+
+    const spread = splitPictureBookPageContent(midMarkerChapter);
+    expect(spread.textLines).toEqual(["“CHOO!”", "Popcorn pops from every branch!"]);
+    expect(spread.illustrationLines).toEqual([
+      "[ILLUSTRATION: /objstore/illustrations/popcorn.png | Popcorn sprays from the tree]",
+    ]);
   });
 });

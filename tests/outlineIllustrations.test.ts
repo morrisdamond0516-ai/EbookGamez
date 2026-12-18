@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  injectOutlineIllustrationSlots,
   insertIllustrationMarkerInChapter,
   parseOutlineIllustrationSlots,
   resolveChapterIllustrationPolicy,
@@ -164,5 +165,20 @@ She opened the brass locket. A folded map slid into her palm.
     const ch2Part = result.content.slice(result.content.indexOf("## Chapter 2: Evening"));
     expect(ch1Part).not.toContain("[ILLUSTRATION:");
     expect(ch2Part).toContain("[ILLUSTRATION: Close-up of a folded map sliding out of a brass locket]");
+  });
+
+  it("inserts picture-book outline illustrations after all story lines instead of splitting dialogue from narration", () => {
+    const content = `## Chapter 4: Page 4 — CHOO!
+“CHOO!”
+Popcorn pops from every branch!`;
+    const slots = [
+      { chapterNum: 4, description: "Joyful burst of white popcorn puffs", allowAdjacentWithNext: false },
+    ];
+    const result = injectOutlineIllustrationSlots(content, slots);
+    expect(result.injected).toBe(1);
+    const popcornIdx = result.content.indexOf("Popcorn pops from every branch!");
+    const markerIdx = result.content.indexOf("[ILLUSTRATION: Joyful burst of white popcorn puffs]");
+    expect(popcornIdx).toBeGreaterThan(-1);
+    expect(markerIdx).toBeGreaterThan(popcornIdx);
   });
 });
