@@ -5562,6 +5562,49 @@ Respond in JSON format only:
     }
   });
 
+  // POST /api/content-studio/original-art-preview/:id - Generate a staged, text-free art preview
+  app.post("/api/content-studio/original-art-preview/:id", async (req, res) => {
+    if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    if (req.body?.originalArtEnabled !== true) {
+      return res.status(400).json({ error: "Turn on Original AI Cover Art before generating a preview." });
+    }
+    const draftId = parseInt(req.params.id, 10);
+    if (!Number.isInteger(draftId) || draftId < 1) {
+      return res.status(400).json({ error: "Invalid draft ID" });
+    }
+    const { modelStyleId } = req.body;
+    if (!contentStudio.isOriginalArtPreviewStyle(modelStyleId)) {
+      return res.status(400).json({ error: "Choose one supported, text-free cover style." });
+    }
+    try {
+      const preview = await contentStudio.createOriginalArtPreview(draftId, modelStyleId);
+      res.json(preview);
+    } catch (error: any) {
+      console.error(`[Original Art Preview] Draft ${draftId} failed:`, error?.message || error);
+      res.status(500).json({ error: error?.message || "Failed to generate original cover art preview" });
+    }
+  });
+
+  // POST /api/content-studio/original-art-apply/:id - Apply only the preview the user approved
+  app.post("/api/content-studio/original-art-apply/:id", async (req, res) => {
+    if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    if (req.body?.originalArtEnabled !== true) {
+      return res.status(400).json({ error: "Turn on Original AI Cover Art before applying a preview." });
+    }
+    const draftId = parseInt(req.params.id, 10);
+    const previewId = typeof req.body?.previewId === "string" ? req.body.previewId : "";
+    if (!Number.isInteger(draftId) || draftId < 1 || !previewId) {
+      return res.status(400).json({ error: "A valid draft ID and preview are required." });
+    }
+    try {
+      const result = await contentStudio.applyOriginalArtPreview(draftId, previewId);
+      res.json({ success: true, ...result });
+    } catch (error: any) {
+      console.error(`[Original Art Apply] Draft ${draftId} failed:`, error?.message || error);
+      res.status(409).json({ error: error?.message || "This preview could not be applied." });
+    }
+  });
+
   // GET /api/content-studio/font-options - Get available fonts and styles for cover preview
   app.get("/api/content-studio/font-options", (_req, res) => {
     res.json({
@@ -8434,6 +8477,9 @@ Respond in JSON format only:
   // POST /api/typography-vault/generate/:id - Generate and save 12-15 typography options for a cover
   app.post("/api/typography-vault/generate/:id", async (req, res) => {
     if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    if (req.body?.originalTypographyEnabled !== true) {
+      return res.status(400).json({ error: "Turn on AI Title Typography before generating font options." });
+    }
     try {
       const draftId = parseInt(req.params.id);
       const forceRegenerate = req.body?.forceRegenerate === true || req.query.force === "true";
@@ -8482,6 +8528,9 @@ Respond in JSON format only:
   // POST /api/typography-vault/generate-replit/:id - Generate typography using Replit AI (embedded style thinking)
   app.post("/api/typography-vault/generate-replit/:id", async (req, res) => {
     if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    if (req.body?.originalTypographyEnabled !== true) {
+      return res.status(400).json({ error: "Turn on AI Title Typography before generating font options." });
+    }
     try {
       const draftId = parseInt(req.params.id);
       console.log(`[Replit Typography API] Generating for draft ${draftId}`);

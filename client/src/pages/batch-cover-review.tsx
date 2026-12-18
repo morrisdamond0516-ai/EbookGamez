@@ -87,13 +87,29 @@ interface ResearchTitlesResult {
     topic: string;
     source: string;
     rationale: string;
+    outline: string;
   }>;
   createdDraftIds: number[];
   usedRequestIds: number[];
   skippedDuplicates: number;
   skippedIdeas: Array<{ title: string; reason: string }>;
+  researchSummary?: {
+    sourcesChecked: string[];
+    successfulSearches: number;
+    queryCount: number;
+    catalogTitlesFound: number;
+    errors: string[];
+  };
   replacementError?: string;
   message: string;
+}
+
+interface OriginalArtPreview {
+  draftId: number;
+  previewId: string;
+  previewImage: string;
+  title: string;
+  styleId: string;
 }
 
 // AI Cover Analysis Result
@@ -576,6 +592,11 @@ export default function BatchCoverReview() {
   const [titleEmbedSync, setTitleEmbedSync] = useState(false);
   const [aiTitleOverlayLoading, setAiTitleOverlayLoading] = useState<Set<number>>(new Set());
   const [selectedModelStyleIds, setSelectedModelStyleIds] = useState<Set<string>>(new Set(["cinematic-openai"]));
+  const [originalArtEnabled, setOriginalArtEnabled] = useState(false);
+  const [originalTypographyEnabled, setOriginalTypographyEnabled] = useState(false);
+  const [originalArtPreview, setOriginalArtPreview] = useState<OriginalArtPreview | null>(null);
+  const [isCreatingOriginalArtPreview, setIsCreatingOriginalArtPreview] = useState(false);
+  const [isApplyingOriginalArt, setIsApplyingOriginalArt] = useState(false);
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(["__first__"]));
   const [expandedSectionsInitialized, setExpandedSectionsInitialized] = useState(false);
   const selectedModelStyleId = selectedModelStyleIds.size === 1 ? Array.from(selectedModelStyleIds)[0] : Array.from(selectedModelStyleIds)[0] || "cinematic-openai";
@@ -641,15 +662,20 @@ export default function BatchCoverReview() {
 
   // Generate typography options from vault (creates 12-15 AI-designed styles)
   const generateTypographyFromVault = async (draftId: number, forceRegenerate: boolean = false) => {
+    if (!originalTypographyEnabled) {
+      toast({ title: "AI Title Typography is off", description: "Turn on the typography option before generating font options." });
+      return false;
+    }
     console.log(`[Typography Vault] Starting generation for draft ${draftId}${forceRegenerate ? " [FORCE]" : ""}`);
     setLoadingVaultFor(prev => new Set(prev).add(draftId));
     try {
       const response = await fetch(`/api/typography-vault/generate/${draftId}`, { 
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ forceRegenerate })
+        body: JSON.stringify({ forceRegenerate, originalTypographyEnabled: true })
       });
       const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Failed to generate typography options");
       
       console.log(`[Typography Vault] Response for draft ${draftId}:`, {
         success: data.success,
@@ -697,6 +723,63 @@ export default function BatchCoverReview() {
         next.delete(draftId);
         return next;
       });
+    }
+  };
+
+  const createOriginalArtPreview = async () => {
+    if (!originalArtEnabled) {
+      toast({ title: "Original AI Cover Art is off", description: "Turn on the art option before generating a preview." });
+      return;
+    }
+    if (!selectedDraftId) {
+      toast({ title: "Select one book", description: "Choose a cover before generating original art.", variant: "destructive" });
+      return;
+    }
+    if (selectedModelStyleIds.size !== 1) {
+      toast({ title: "Choose one cover style", description: "Original art previews require exactly one selected style.", variant: "destructive" });
+      return;
+    }
+    setIsCreatingOriginalArtPreview(true);
+    try {
+      const styleId = Array.from(selectedModelStyleIds)[0];
+      const response = await apiRequest("POST", `/api/content-studio/original-art-preview/${selectedDraftId}`, {
+        originalArtEnabled: true,
+        modelStyleId: styleId,
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Failed to generate the art preview");
+      setOriginalArtPreview({
+        draftId: selectedDraftId,
+        previewId: data.previewId,
+        previewImage: data.previewImage,
+        title: data.title,
+        styleId: data.styleId,
+      });
+    } catch (error: any) {
+      toast({ title: "Art preview failed", description: error?.message || "Could not generate original art.", variant: "destructive" });
+    } finally {
+      setIsCreatingOriginalArtPreview(false);
+    }
+  };
+
+  const applyOriginalArtPreview = async () => {
+    if (!originalArtEnabled || !originalArtPreview) return;
+    setIsApplyingOriginalArt(true);
+    try {
+      const response = await apiRequest("POST", `/api/content-studio/original-art-apply/${originalArtPreview.draftId}`, {
+        originalArtEnabled: true,
+        previewId: originalArtPreview.previewId,
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Failed to apply the approved art");
+      toast({ title: "Original artwork applied", description: "The selected book now uses the approved cover preview." });
+      setOriginalArtPreview(null);
+      queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts"] });
+    } catch (error: any) {
+      toast({ title: "Could not apply artwork", description: error?.message || "Generate a fresh preview and try again.", variant: "destructive" });
+    } finally {
+      setIsApplyingOriginalArt(false);
     }
   };
 
@@ -768,6 +851,10 @@ export default function BatchCoverReview() {
 
   // Apply a vault style to the typography settings
   const applyVaultStyle = (draftId: number, styleId: string) => {
+    if (!originalTypographyEnabled) {
+      toast({ title: "AI Title Typography is off", description: "Turn it on before applying an AI-designed font treatment." });
+      return;
+    }
     const entry = typographyVault.get(draftId);
     if (!entry) return;
     
@@ -856,6 +943,10 @@ export default function BatchCoverReview() {
 
   // Analyze multiple covers and show AI-recommended text
   const analyzeAndShowText = async (draftIds: number[], forceRegenerate: boolean = true) => {
+    if (!originalTypographyEnabled) {
+      toast({ title: "AI Title Typography is off", description: "Turn on the typography option before generating AI font ideas." });
+      return;
+    }
     console.log(`[AI Show Text] Starting for ${draftIds.length} drafts:`, draftIds, forceRegenerate ? "[FORCE REGEN]" : "");
     setIsAnalyzing(true);
     toast({ title: "AI Typography", description: `AI is analyzing ${draftIds.length} book(s) one by one to create unique styles...` });
@@ -924,6 +1015,10 @@ export default function BatchCoverReview() {
 
   // Analyze covers using Replit AI (embedded-style thinking like 239-253 covers)
   const analyzeAndShowTextReplitStyle = async (draftIds: number[]) => {
+    if (!originalTypographyEnabled) {
+      toast({ title: "AI Title Typography is off", description: "Turn on the typography option before generating AI font ideas." });
+      return;
+    }
     console.log(`[Replit AI Show Text] Starting for ${draftIds.length} drafts:`, draftIds);
     setIsAnalyzing(true);
     toast({ title: "Replit AI Typography", description: `Replit AI is designing embedded-style titles for ${draftIds.length} book(s)...` });
@@ -940,6 +1035,7 @@ export default function BatchCoverReview() {
         const response = await fetch(`/api/typography-vault/generate-replit/${id}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ originalTypographyEnabled: true }),
         });
         
         if (response.ok) {
@@ -2478,6 +2574,85 @@ export default function BatchCoverReview() {
               </CardContent>
             </Card>
 
+            {selectedDraftId && (
+              <Card className="border-emerald-300 bg-emerald-50/60">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base flex items-center gap-2 text-emerald-950">
+                    <Sparkles className="w-4 h-4" />
+                    Optional AI Cover Changes
+                  </CardTitle>
+                  <p className="text-xs text-emerald-900/70">
+                    Both options start off. Nothing changes until you generate a preview and apply it.
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="switch-original-ai-art" className="text-sm font-medium text-gray-900">
+                        Original AI cover art
+                      </Label>
+                      <p className="text-xs text-gray-600">
+                        Creates a new text-free background in your selected style.
+                      </p>
+                    </div>
+                    <Switch
+                      id="switch-original-ai-art"
+                      checked={originalArtEnabled}
+                      onCheckedChange={(checked) => {
+                        setOriginalArtEnabled(checked);
+                        if (!checked) setOriginalArtPreview(null);
+                      }}
+                      data-testid="switch-original-ai-art"
+                    />
+                  </div>
+                  {originalArtEnabled && (
+                    <div className="space-y-2 rounded-md border border-emerald-200 bg-white/70 p-3">
+                      <p className="text-xs text-gray-700">
+                        Selected style: <span className="font-medium">{selectedModelStyleId}</span>
+                      </p>
+                      {selectedModelStyleIds.size !== 1 && (
+                        <p className="text-xs text-amber-800">Choose exactly one style above to generate an art preview.</p>
+                      )}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full border-emerald-500 text-emerald-900 hover:bg-emerald-100"
+                        onClick={createOriginalArtPreview}
+                        disabled={isCreatingOriginalArtPreview || selectedModelStyleIds.size !== 1}
+                        data-testid="button-original-art-preview"
+                      >
+                        {isCreatingOriginalArtPreview ? (
+                          <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Creating preview...</>
+                        ) : (
+                          <><Image className="w-4 h-4 mr-2" /> Generate Original Art Preview</>
+                        )}
+                      </Button>
+                    </div>
+                  )}
+
+                  <div className="flex items-start justify-between gap-3 border-t border-emerald-200 pt-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="switch-ai-title-typography" className="text-sm font-medium text-gray-900">
+                        AI-designed title typography
+                      </Label>
+                      <p className="text-xs text-gray-600">
+                        Unlocks AI font and layout options; preview and finalize them separately from the artwork.
+                      </p>
+                    </div>
+                    <Switch
+                      id="switch-ai-title-typography"
+                      checked={originalTypographyEnabled}
+                      onCheckedChange={(checked) => {
+                        setOriginalTypographyEnabled(checked);
+                        if (!checked) setTextPreviewIds(new Set());
+                      }}
+                      data-testid="switch-ai-title-typography"
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             {/* AI Style Vault - Shows 3-4 style choices for selected cover */}
             {selectedDraftId && (
               <Card className="border-purple-200 bg-purple-50/50">
@@ -2505,12 +2680,12 @@ export default function BatchCoverReview() {
                         return (
                           <div
                             key={style.id}
-                            onClick={() => applyVaultStyle(selectedDraftId, style.id)}
+                            onClick={() => originalTypographyEnabled && applyVaultStyle(selectedDraftId, style.id)}
                             className={`p-3 rounded-lg cursor-pointer border-2 transition-all ${
                               isSelected 
                                 ? "border-purple-500 bg-purple-100" 
                                 : "border-gray-200 bg-white hover:border-purple-300"
-                            }`}
+                            } ${originalTypographyEnabled ? "" : "pointer-events-none opacity-50"}`}
                             data-testid={`style-option-${style.id}`}
                           >
                             <div className="flex items-center justify-between mb-1">
@@ -2538,10 +2713,11 @@ export default function BatchCoverReview() {
                       size="sm" 
                       className="w-full bg-purple-600 hover:bg-purple-700"
                       onClick={() => generateTypographyFromVault(selectedDraftId)}
+                      disabled={!originalTypographyEnabled}
                       data-testid="button-generate-vault-styles"
                     >
                       <Sparkles className="w-4 h-4 mr-2" />
-                      Generate AI Styles
+                      {originalTypographyEnabled ? "Generate AI Styles" : "Turn on AI Title Typography first"}
                     </Button>
                   )}
                 </CardContent>

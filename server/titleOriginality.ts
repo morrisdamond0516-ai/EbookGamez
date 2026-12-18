@@ -17,12 +17,17 @@ export type TitleOriginalityResult = {
   normalized: string;
   collisions: ExternalTitleHit[];
   checkedAt: string;
+  sourcesChecked?: string[];
+  sourceErrors?: string[];
   error?: string;
 };
 
 export type RelatedTitleResearchResult = {
   titles: string[];
   successfulSearches: number;
+  sourcesChecked: string[];
+  queryCount: number;
+  errors: string[];
 };
 
 export function normalizeTitleForOriginality(title: string): string {
@@ -46,14 +51,45 @@ function wordSet(normalized: string): Set<string> {
   return new Set(normalized.split(" ").filter((w) => w.length > 2));
 }
 
-function classifyMatch(ours: string, theirs: string): "exact" | "near" | null {
+const COMMON_TITLE_WORDS = new Set([
+  "a", "an", "and", "at", "by", "for", "from", "in", "into", "of", "on",
+  "or", "the", "to", "with", "your",
+]);
+
+function hasSharedSignaturePhrase(a: string, b: string): boolean {
+  const signatureTerms = (value: string) =>
+    normalizeTitleForOriginality(value)
+      .split(" ")
+      .filter((word) => word.length > 2 && !COMMON_TITLE_WORDS.has(word));
+  const left = signatureTerms(a);
+  const right = signatureTerms(b);
+  if (left.length < 3 || right.length < 3) return false;
+
+  const rightTrigrams = new Set(
+    right.slice(0, -2).map((_, index) => right.slice(index, index + 3).join(" ")),
+  );
+  for (let index = 0; index <= left.length - 3; index++) {
+    const phrase = left.slice(index, index + 3);
+    if (
+      phrase.join("").length >= 18 &&
+      phrase.some((word) => word.length >= 7) &&
+      rightTrigrams.has(phrase.join(" "))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function classifyTitleMatch(ours: string, theirs: string): "exact" | "near" | null {
   const a = normalizeTitleForOriginality(ours);
   const b = normalizeTitleForOriginality(theirs);
   if (!a || !b) return null;
   if (a === b) return "exact";
   // Plural / tiny variant: "star whale" vs "star whales"
   if (a.replace(/s\b/g, "") === b.replace(/s\b/g, "") && a.length >= 10) return "near";
-  if (a.length >= 12 && (b.includes(a) || a.includes(b))) return "near";
+  if (a.length >= 10 && (b.includes(a) || a.includes(b))) return "near";
+  if (hasSharedSignaturePhrase(a, b)) return "near";
   const aw = wordSet(a);
   const bw = [...wordSet(b)];
   if (aw.size < 3) return null;
@@ -66,15 +102,15 @@ async function searchOpenLibrary(title: string): Promise<ExternalTitleHit[]> {
   const url =
     "https://openlibrary.org/search.json?title=" +
     encodeURIComponent(title) +
-    "&limit=8";
+    "&limit=25";
   const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
-  if (!r.ok) return [];
+  if (!r.ok) throw new Error(`Open Library returned HTTP ${r.status}`);
   const j = (await r.json()) as {
     docs?: Array<{ title?: string; author_name?: string[]; first_publish_year?: number }>;
   };
   const hits: ExternalTitleHit[] = [];
   for (const d of j.docs || []) {
-    const kind = classifyMatch(title, d.title || "");
+    const kind = classifyTitleMatch(title, d.title || "");
     if (!kind) continue;
     hits.push({
       source: "openlibrary",
@@ -91,9 +127,9 @@ async function searchGoogleBooks(title: string): Promise<ExternalTitleHit[]> {
   const url =
     "https://www.googleapis.com/books/v1/volumes?q=intitle:" +
     encodeURIComponent(title) +
-    "&maxResults=8";
+    "&maxResults=40";
   const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
-  if (!r.ok) return [];
+  if (!r.ok) throw new Error(`Google Books returned HTTP ${r.status}`);
   const j = (await r.json()) as {
     items?: Array<{
       volumeInfo?: { title?: string; authors?: string[]; publishedDate?: string };
@@ -102,7 +138,7 @@ async function searchGoogleBooks(title: string): Promise<ExternalTitleHit[]> {
   const hits: ExternalTitleHit[] = [];
   for (const item of j.items || []) {
     const info = item.volumeInfo || {};
-    const kind = classifyMatch(title, info.title || "");
+    const kind = classifyTitleMatch(title, info.title || "");
     if (!kind) continue;
     const year = info.publishedDate ? parseInt(info.publishedDate.slice(0, 4), 10) : null;
     hits.push({
@@ -160,16 +196,20 @@ export async function researchRelatedBookTitles(
 
   const titles = new Set<string>();
   let successfulSearches = 0;
+  const sourcesChecked = new Set<string>();
   const errors: string[] = [];
-  for (const result of results) {
+  for (let index = 0; index < results.length; index++) {
+    const result = results[index];
+    const request = requests[index];
     if (result.status === "fulfilled") {
       successfulSearches++;
+      sourcesChecked.add(request.source);
       for (const title of result.value) {
         const cleaned = title.trim();
         if (cleaned) titles.add(cleaned);
       }
     } else {
-      errors.push(result.reason?.message || String(result.reason));
+      errors.push(`${request.source}: ${result.reason?.message || String(result.reason)}`);
     }
   }
 
@@ -182,7 +222,13 @@ export async function researchRelatedBookTitles(
     console.warn(`[TitleOriginality] Some presearches failed: ${errors.join("; ")}`);
   }
 
-  return { titles: [...titles], successfulSearches };
+  return {
+    titles: [...titles],
+    successfulSearches,
+    sourcesChecked: [...sourcesChecked],
+    queryCount: cleanQueries.length,
+    errors,
+  };
 }
 
 /**
@@ -207,8 +253,32 @@ export async function checkTitleOriginality(
   }
 
   try {
-    const [ol, gb] = await Promise.all([searchOpenLibrary(cleaned), searchGoogleBooks(cleaned)]);
-    const collisions = [...ol, ...gb];
+    const results = await Promise.allSettled([
+      searchOpenLibrary(cleaned),
+      searchGoogleBooks(cleaned),
+    ]);
+    const collisions = results.flatMap((result) => result.status === "fulfilled" ? result.value : []);
+    const sourcesChecked = results.flatMap((result, index) =>
+      result.status === "fulfilled" ? [index === 0 ? "Open Library" : "Google Books"] : [],
+    );
+    const sourceErrors = results.flatMap((result, index) =>
+      result.status === "rejected"
+        ? [`${index === 0 ? "Open Library" : "Google Books"}: ${result.reason?.message || String(result.reason)}`]
+        : [],
+    );
+    if (sourcesChecked.length === 0) {
+      const error = sourceErrors.join("; ") || "All public catalog searches failed";
+      return {
+        ok: !opts?.failClosedOnNetworkError,
+        title: cleaned,
+        normalized,
+        collisions: [],
+        checkedAt,
+        sourcesChecked,
+        sourceErrors,
+        error,
+      };
+    }
     // Prefer exact hits; near matches also block for AI-authored books
     const blocking = collisions.filter((c) => c.matchKind === "exact" || c.matchKind === "near");
     return {
@@ -217,6 +287,9 @@ export async function checkTitleOriginality(
       normalized,
       collisions: blocking,
       checkedAt,
+      sourcesChecked,
+      sourceErrors,
+      error: sourceErrors.length > 0 ? sourceErrors.join("; ") : undefined,
     };
   } catch (e: any) {
     const error = e?.message || String(e);
@@ -230,12 +303,17 @@ export async function checkTitleOriginality(
 
 /** Short human summary for logs / toasts. */
 export function formatTitleCollisions(result: TitleOriginalityResult): string {
-  if (result.ok) return "OK — no external title match";
-  return result.collisions
+  const collisionSummary = result.collisions
     .slice(0, 5)
     .map(
       (c) =>
         `${c.matchKind.toUpperCase()} "${c.title}" (${c.authors.slice(0, 2).join(", ") || "unknown"}, ${c.source})`,
     )
     .join("; ");
+  if (collisionSummary) {
+    return result.error ? `${collisionSummary}; partial catalog outage: ${result.error}` : collisionSummary;
+  }
+  if (result.error && !result.ok) return `Could not verify against public catalogs: ${result.error}`;
+  if (result.error) return `No match in reachable catalogs; incomplete check: ${result.error}`;
+  return result.ok ? "No external title match found in the catalogs checked" : "Title could not be verified";
 }

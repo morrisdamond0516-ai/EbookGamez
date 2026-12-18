@@ -1,5 +1,6 @@
 import OpenAI, { toFile } from "openai";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { randomUUID } from "node:crypto";
 import { db } from "./storage";
 import { draftEbooks, generationJobs, books, bookRequests, type BookRequest } from "@shared/schema";
 import { eq, sql, inArray, and, desc } from "drizzle-orm";
@@ -1506,7 +1507,7 @@ async function updateDraftDuringGeneration(
 
 async function callAIProvider(prompt: string, temperature: number, maxTokens: number): Promise<string> {
   const response = await getContentClient().chat.completions.create({
-    model: "gpt-4o-mini",
+    model: "gpt-6.1-sol",
     messages: [{ role: "user", content: prompt }],
     temperature,
     max_tokens: maxTokens,
@@ -11902,6 +11903,7 @@ export type ResearchedTitleIdea = {
   genre: string;
   topic: string;
   description: string;
+  outline: string;
   source: "trending" | "customer_request";
   requestId?: number;
   rationale: string;
@@ -11916,6 +11918,8 @@ export type ResearchWritingBrief = {
   characterVoices: string[];
   narrativeBeats: string[];
   themes: string[];
+  /** Research-generated outline seed passed into the existing writing pipeline. */
+  outlineGuidance?: string;
   /** Educational books: grade band (e.g. "Kindergarten", "Grade 5", "College", "Trade"). */
   gradeBand?: string;
   /** Educational books: subject area (e.g. "Mathematics", "HVAC"). */
@@ -11964,6 +11968,9 @@ export function getCreativeDirectionForDraft(draft: {
     `Why this book now: ${brief.marketRationale}`,
     `Tone & narrative voice: ${brief.toneAndVoice}`,
     `Dialogue guidance: ${brief.dialogueGuidance}`,
+    brief.outlineGuidance
+      ? `RESEARCHED BOOK OUTLINE (preserve these distinctive choices while expanding into the full outline):\n${brief.outlineGuidance}`
+      : "",
     brief.gradeBand ? `Grade / level: ${brief.gradeBand}` : "",
     brief.subjectArea ? `Subject area: ${brief.subjectArea}` : "",
     brief.standardsFocus?.length
@@ -12021,6 +12028,13 @@ export type ResearchTitlesResult = {
   usedRequestIds: number[];
   skippedDuplicates: number;
   skippedIdeas: Array<{ title: string; reason: string }>;
+  researchSummary: {
+    sourcesChecked: string[];
+    successfulSearches: number;
+    queryCount: number;
+    catalogTitlesFound: number;
+    errors: string[];
+  };
   replacementError?: string;
 };
 
@@ -12078,6 +12092,9 @@ function parseResearchedTitleIdeas(raw: string): ResearchedTitleIdea[] {
     genre: idea.genre || "Fiction",
     topic: idea.topic || idea.description || idea.title,
     description: idea.description || idea.topic || "",
+    outline: Array.isArray(idea.outline)
+      ? idea.outline.map((item) => String(item || "").trim()).filter(Boolean).join("\n")
+      : String(idea.outline || "").trim(),
     source: idea.source === "customer_request" ? "customer_request" : "trending",
     requestId: idea.requestId ?? undefined,
     rationale: idea.rationale || "",
@@ -12090,6 +12107,7 @@ function parseResearchedTitleIdeas(raw: string): ResearchedTitleIdea[] {
           characterVoices: Array.isArray(idea.writingBrief.characterVoices) ? idea.writingBrief.characterVoices : [],
           narrativeBeats: Array.isArray(idea.writingBrief.narrativeBeats) ? idea.writingBrief.narrativeBeats : [],
           themes: Array.isArray(idea.writingBrief.themes) ? idea.writingBrief.themes : [],
+          outlineGuidance: idea.writingBrief.outlineGuidance || idea.outline || "",
         }
       : {
           targetAudience: idea.rationale || "Today's ebook readers",
@@ -12099,6 +12117,7 @@ function parseResearchedTitleIdeas(raw: string): ResearchedTitleIdea[] {
           characterVoices: [],
           narrativeBeats: [idea.topic || idea.description].filter(Boolean),
           themes: [],
+          outlineGuidance: idea.outline || "",
         },
   }));
 }
@@ -12109,11 +12128,11 @@ async function generateReplacementTitleIdeas(
   focusNotes: string,
 ): Promise<ResearchedTitleIdea[]> {
   const response = await getContentClient().chat.completions.create({
-    model: "gpt-4o-mini",
+    model: "gpt-6.1-sol",
     messages: [
       {
         role: "system",
-        content: `Generate exactly ${count} replacement ebook ideas as valid JSON using the same ideas schema: {"ideas":[{"title":"...","genre":"...","topic":"...","description":"...","source":"trending","requestId":null,"rationale":"...","writingBrief":{"targetAudience":"...","marketRationale":"...","toneAndVoice":"...","dialogueGuidance":"...","characterVoices":[],"narrativeBeats":[],"themes":[]}}]}. Do not use any title that appears in the excluded list or a close variant. Use genres from: ${getAvailableGenres().join(", ")}. Make each title distinct and suitable for a real ebook.`,
+        content: `Generate exactly ${count} replacement ebook ideas as valid JSON using the same ideas schema: {"ideas":[{"title":"...","genre":"...","topic":"...","description":"...","outline":"...","source":"trending","requestId":null,"rationale":"...","writingBrief":{"targetAudience":"...","marketRationale":"...","toneAndVoice":"...","dialogueGuidance":"...","characterVoices":[],"narrativeBeats":[],"themes":[],"outlineGuidance":"..."}}]}. Do not use any title that appears in the excluded list or a close variant. Vary title structure and avoid generic formulas. Each outline must be a useful fiction plot outline or nonfiction teaching progression. Use genres from: ${getAvailableGenres().join(", ")}. Make each idea distinct and suitable for a real ebook.`,
       },
       {
         role: "user",
@@ -12121,7 +12140,7 @@ async function generateReplacementTitleIdeas(
       },
     ],
     temperature: 0.85,
-    max_tokens: 4000,
+    max_completion_tokens: 10000,
     response_format: { type: "json_object" },
   });
   return parseResearchedTitleIdeas(response.choices[0]?.message?.content?.trim() || "{}");
@@ -12217,7 +12236,7 @@ export async function researchAndCreateTitlePlacers(options: ResearchTitlesOptio
         role: "system",
         content: `You are an expert ebook market researcher and acquisitions editor for EbookGamez (fiction, nonfiction, kids, YA). Today is ${today}.
 
-Use the supplied public-catalog presearch as real evidence of titles already in circulation. Do not claim live sales or social-media trend data unless it is present in the prompt. Develop timely, reader-focused ideas from the date, editor focus, and available request context.
+Use the supplied public-catalog presearch as evidence of titles already indexed by those catalogs. Public catalog results are incomplete; do not claim worldwide title uniqueness, live sales, bestseller rank, or social-media trend data. Develop reader-focused ideas using the date, editor focus, approved customer requests, and catalog evidence provided.
 
 Return ONLY valid JSON:
 {
@@ -12227,6 +12246,7 @@ Return ONLY valid JSON:
       "genre": "one of our genres",
       "topic": "One-line hook for cover/content",
       "description": "2-3 sentence catalog blurb for the storefront",
+      "outline": "A useful, distinctive fiction plot outline or nonfiction teaching progression, with enough structure to guide a full book",
       "source": "trending" or "customer_request",
       "requestId": number or null,
       "rationale": "Why this fits today's audience",
@@ -12237,7 +12257,8 @@ Return ONLY valid JSON:
         "dialogueGuidance": "How characters should speak — register, subtext, banter vs sparse, etc.",
         "characterVoices": ["Name/role: speech pattern hint", "..."],
         "narrativeBeats": ["Key plot/teaching beat 1", "beat 2", "..."],
-        "themes": ["theme 1", "theme 2"]
+        "themes": ["theme 1", "theme 2"],
+        "outlineGuidance": "The premise-specific choices and progression the full writing outline must preserve"
       }
     }
   ]
@@ -12246,13 +12267,14 @@ Return ONLY valid JSON:
 Rules:
 - Generate exactly ${count} unique ideas (${requestSlots} from approved customer requests if provided, ${trendingSlots} trending originals).
 - Genres must be from: ${genres.join(", ")}
-- Titles must be original — do NOT duplicate or closely resemble existing catalog titles.
-- Titles must NOT match any book already published on the internet, Amazon, Google Books, libraries, or anywhere in the world. Invent fresh names. If a title sounds familiar, pick a different one.
-- Before proposing a title, compare it against the PUBLIC CATALOG PRESEARCH list below and avoid exact titles, close variants, and distinctive shared phrases.
+- Titles must be distinctive and must not duplicate, closely resemble, or reuse a distinctive multi-word phrase from the existing EbookGamez list or PUBLIC CATALOG PRESEARCH below.
+- Vary title structure across the batch. Avoid repetitive templates, generic phrases, and predictable "The [Noun] of [Noun]" constructions unless the wording is genuinely distinctive.
+- Treat catalog searches as a screening step, not proof of worldwide uniqueness. Never state that a title is guaranteed unused.
 - No trademarked IP (Marvel, Harry Potter, Forgotten Realms, etc.).
 - Mix fiction, nonfiction, and children's when trending slots allow.
 - Cover-first pipeline: ideas need strong visual cover potential and clear genre signals.
-- writingBrief is CRITICAL — it will guide the full Story Architect pipeline (outline, dialogue, multi-author chapter writing). Be specific about dialogue style and distinct character voices for fiction; for nonfiction, specify teaching voice and example dialogue if used.`,
+- The outline must fit the actual genre and premise: fiction should have a clear hook, escalating conflict, meaningful turn, and satisfying resolution; nonfiction should progress from audience need through clear teaching sections, examples, and practical outcomes. Do not invent sales or search-volume statistics.
+- writingBrief is CRITICAL — it will guide the full Story Architect pipeline (outline, dialogue, multi-author chapter writing). Be specific about dialogue style and distinct character voices for fiction; for nonfiction, specify teaching voice, scope, and measurable reader outcomes.`,
       },
       {
         role: "user",
@@ -12263,7 +12285,7 @@ ${existingSample.length ? `\nAVOID titles similar to these existing EbookGamez t
       },
     ],
     temperature: 0.85,
-    max_tokens: 4000,
+    max_completion_tokens: 12000,
     response_format: { type: "json_object" },
   });
 
@@ -12288,6 +12310,13 @@ ${existingSample.length ? `\nAVOID titles similar to these existing EbookGamez t
   const placeIdeas = async (ideas: ResearchedTitleIdea[]) => {
     for (const idea of ideas) {
       if (!idea.title || idea.title.length < 3) continue;
+      if (!idea.outline || idea.outline.trim().length < 40) {
+        skippedIdeas.push({
+          title: idea.title || "(untitled)",
+          reason: "The generated book outline was missing or too short, so this idea was not saved.",
+        });
+        continue;
+      }
       const key = idea.title.trim().toLowerCase();
       if (seenThisBatch.has(key)) continue;
       if (isDuplicateTitle(idea.title, existingTitles)) {
@@ -12310,7 +12339,10 @@ ${existingSample.length ? `\nAVOID titles similar to these existing EbookGamez t
       existingTitles.add(key);
 
       const topic = idea.topic.includes(idea.title) ? idea.topic : `${idea.title}: ${idea.topic}`;
-      const brief = idea.writingBrief!;
+      const brief = {
+        ...idea.writingBrief!,
+        outlineGuidance: idea.outline,
+      };
       const storedDescription = formatDescriptionWithWritingBrief(brief, idea.description || idea.topic);
 
       const [draft] = await db
@@ -12367,6 +12399,13 @@ ${existingSample.length ? `\nAVOID titles similar to these existing EbookGamez t
     usedRequestIds,
     skippedDuplicates,
     skippedIdeas,
+    researchSummary: {
+      sourcesChecked: presearch.sourcesChecked,
+      successfulSearches: presearch.successfulSearches,
+      queryCount: presearch.queryCount,
+      catalogTitlesFound: presearch.titles.length,
+      errors: presearch.errors,
+    },
     replacementError,
   };
 }
@@ -18654,6 +18693,185 @@ COMPOSITION RULES (critical):
 // "vivid-painterly-pro" - Enhanced DALL-E 3 with proven vivid elements from covers 239-242
 // "atmospheric-cinema" - Enhanced gpt-image-1 with proven cinematic elements from covers 243-253
 export type ModelStyleId = "replit-cinematic" | "dalle3-vivid" | "cinematic-openai" | "artistic-painterly" | "artistic-compact" | "vivid-atmospheric" | "standalone-scenes" | "reference-inspired" | "vivid-painterly-pro" | "atmospheric-cinema" | "experimental-239" | "classic-239" | "classic-library-239" | "test-style-a" | "test-style-b" | "test-style-c" | "test-style-d" | "test-style-e" | "test-style-f" | "test-style-g" | "test-style-h";
+
+const ORIGINAL_ART_PREVIEW_STYLES = new Set<ModelStyleId>([
+  "replit-cinematic",
+  "dalle3-vivid",
+  "cinematic-openai",
+  "artistic-painterly",
+  "artistic-compact",
+  "vivid-atmospheric",
+  "standalone-scenes",
+  "reference-inspired",
+  "vivid-painterly-pro",
+  "atmospheric-cinema",
+  "classic-239",
+  "classic-library-239",
+]);
+
+type PendingOriginalArtPreview = {
+  draftId: number;
+  styleId: ModelStyleId;
+  title: string;
+  originalTitle: string;
+  originalCoverUrl: string | null;
+  originalBackgroundUrl: string | null;
+  backgroundBuffer: Buffer;
+  expiresAt: number;
+};
+
+const pendingOriginalArtPreviews = new Map<string, PendingOriginalArtPreview>();
+const ORIGINAL_ART_PREVIEW_TTL_MS = 20 * 60 * 1000;
+const ORIGINAL_ART_PREVIEW_LIMIT = 8;
+
+export function isOriginalArtPreviewStyle(value: unknown): value is ModelStyleId {
+  return typeof value === "string" && ORIGINAL_ART_PREVIEW_STYLES.has(value as ModelStyleId);
+}
+
+function pruneOriginalArtPreviews() {
+  const now = Date.now();
+  for (const [token, preview] of pendingOriginalArtPreviews) {
+    if (preview.expiresAt <= now) pendingOriginalArtPreviews.delete(token);
+  }
+  while (pendingOriginalArtPreviews.size >= ORIGINAL_ART_PREVIEW_LIMIT) {
+    const oldestToken = pendingOriginalArtPreviews.keys().next().value;
+    if (!oldestToken) break;
+    pendingOriginalArtPreviews.delete(oldestToken);
+  }
+}
+
+async function generateOriginalArtBackground(
+  styleId: ModelStyleId,
+  title: string,
+  genre: string,
+  draftId: number,
+  description: string,
+): Promise<Buffer> {
+  switch (styleId) {
+    case "replit-cinematic":
+      return generateAIBackgroundOriginalStyle(title, genre, draftId, description);
+    case "cinematic-openai":
+      return generateAIBackgroundCinematicOpenAI(title, genre, draftId, description);
+    case "artistic-painterly":
+      return generateAIBackgroundArtisticPainterly(title, genre, draftId, description);
+    case "artistic-compact":
+      return generateAIBackgroundArtisticCompact(title, genre, draftId, description);
+    case "vivid-atmospheric":
+      return generateAIBackgroundVividAtmospheric(title, genre, draftId, description);
+    case "standalone-scenes":
+      return generateAIBackgroundStandaloneScenes(title, genre, draftId, description);
+    case "reference-inspired": {
+      const reference = getStoredReferenceAnalysis();
+      if (!reference) throw new Error("Upload a reference image before choosing Reference Inspired.");
+      return generateCoverFromReference(title, genre, reference, draftId, description);
+    }
+    case "vivid-painterly-pro":
+      return generateAIBackgroundVividPainterlyPro(title, genre, draftId, description);
+    case "atmospheric-cinema":
+      return generateAIBackgroundAtmosphericCinema(title, genre, draftId, description);
+    case "classic-library-239":
+      return generateAIBackgroundClassicLibrary239(title, genre, draftId);
+    case "classic-239":
+    case "dalle3-vivid":
+      return generateAIBackgroundOnly(title, genre, draftId, description);
+    default:
+      throw new Error(`Style "${styleId}" is not supported for opt-in original art previews.`);
+  }
+}
+
+export async function createOriginalArtPreview(draftId: number, styleId: ModelStyleId) {
+  if (!isOriginalArtPreviewStyle(styleId)) {
+    throw new Error("Choose a supported, text-free cover style for the art preview.");
+  }
+  const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
+  if (!draft) throw new Error("Draft not found");
+
+  const title = extractCleanTitle(draft.title || draft.topic || "Untitled");
+  const genre = draft.genre || "Fiction";
+  const creativeBrief = getCoverCreativeBriefForDraft(draft);
+  const backgroundBuffer = await generateOriginalArtBackground(
+    styleId,
+    title,
+    genre,
+    draftId,
+    creativeBrief,
+  );
+  const previewCover = await addTextOverlayToCover(
+    backgroundBuffer,
+    title,
+    "EbookGamez",
+    genre,
+    draftId,
+  );
+
+  pruneOriginalArtPreviews();
+  const previewId = randomUUID();
+  pendingOriginalArtPreviews.set(previewId, {
+    draftId,
+    styleId,
+    title,
+    originalTitle: draft.title,
+    originalCoverUrl: draft.coverUrl,
+    originalBackgroundUrl: draft.backgroundUrl,
+    backgroundBuffer,
+    expiresAt: Date.now() + ORIGINAL_ART_PREVIEW_TTL_MS,
+  });
+
+  return {
+    previewId,
+    previewImage: `data:image/png;base64,${previewCover.toString("base64")}`,
+    title,
+    styleId,
+  };
+}
+
+export async function applyOriginalArtPreview(draftId: number, previewId: string) {
+  const preview = pendingOriginalArtPreviews.get(previewId);
+  if (!preview || preview.expiresAt <= Date.now()) {
+    pendingOriginalArtPreviews.delete(previewId);
+    throw new Error("This cover preview expired. Generate a new preview before applying it.");
+  }
+  if (preview.draftId !== draftId) throw new Error("This preview belongs to a different draft.");
+
+  const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
+  if (!draft) throw new Error("Draft not found");
+  if (
+    draft.title !== preview.originalTitle ||
+    draft.coverUrl !== preview.originalCoverUrl ||
+    draft.backgroundUrl !== preview.originalBackgroundUrl
+  ) {
+    pendingOriginalArtPreviews.delete(previewId);
+    throw new Error("This book changed after the preview was made. Generate a fresh preview before applying it.");
+  }
+
+  const coverBuffer = await addTextOverlayToCover(
+    preview.backgroundBuffer,
+    preview.title,
+    "EbookGamez",
+    draft.genre || "Fiction",
+    draftId,
+  );
+  const timestamp = Date.now();
+  const backgroundUrl = await saveCoverFile(
+    preview.backgroundBuffer,
+    `opt-in-ai-bg-${draftId}-${timestamp}.png`,
+  );
+  const coverUrl = await saveCoverFile(
+    coverBuffer,
+    `opt-in-ai-cover-${draftId}-${timestamp}.png`,
+  );
+  await db.update(draftEbooks)
+    .set({
+      backgroundUrl,
+      coverUrl,
+      coverStyleId: preview.styleId,
+      overlayApproved: true,
+    })
+    .where(eq(draftEbooks.id, draftId));
+
+  pendingOriginalArtPreviews.delete(previewId);
+  return { backgroundUrl, coverUrl, styleId: preview.styleId };
+}
 
 // Regenerate backgrounds for selected ebooks with style option.
 // Pass a single ModelStyleId to use that style for every draft, or an array to let AI pick the best style per draft from that pool.
