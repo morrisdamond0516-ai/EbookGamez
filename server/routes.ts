@@ -8108,6 +8108,44 @@ Respond in JSON format only:
     }
   });
 
+  // POST /api/content-studio/photo-to-cover - Upload a portrait photo to create a custom book cover (and optional new book placer)
+  app.post("/api/content-studio/photo-to-cover", uploadReferenceImage.single("image"), async (req, res) => {
+    if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    let tempFilePath: string | null = null;
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "Please upload a photo image (JPG, PNG, or WebP)." });
+      }
+      tempFilePath = req.file.path;
+      const photoBuffer = fs.readFileSync(tempFilePath);
+      const targetDraftIdRaw = req.body?.targetDraftId ? parseInt(String(req.body.targetDraftId), 10) : null;
+      const result = await contentStudio.generatePhotoPortraitBookCover({
+        photoBuffer,
+        filename: req.file.originalname || "portrait.png",
+        mimeType: req.file.mimetype || "image/png",
+        personName: typeof req.body?.personName === "string" ? req.body.personName : "",
+        customTitle: typeof req.body?.customTitle === "string" ? req.body.customTitle : "",
+        genre: typeof req.body?.genre === "string" ? req.body.genre : "Fiction",
+        portraitStyle: typeof req.body?.portraitStyle === "string" ? req.body.portraitStyle : "radiant-painterly",
+        stylingNotes: typeof req.body?.stylingNotes === "string" ? req.body.stylingNotes : "",
+        embedTitle: req.body?.embedTitle === "true" || req.body?.embedTitle === true,
+        targetDraftId: targetDraftIdRaw && Number.isFinite(targetDraftIdRaw) ? targetDraftIdRaw : null,
+      });
+      res.json({ success: true, ...result });
+    } catch (error: any) {
+      console.error("[Photo-to-Cover] Error:", error?.message || error);
+      res.status(500).json({ error: error?.message || "Failed to generate photo cover" });
+    } finally {
+      if (tempFilePath && fs.existsSync(tempFilePath)) {
+        try {
+          fs.unlinkSync(tempFilePath);
+        } catch (e) {
+          console.error("Failed to clean up temp photo file:", e);
+        }
+      }
+    }
+  });
+
   // POST /api/content-studio/upload-reference-image - Upload a reference image for inspiration
   app.post("/api/content-studio/upload-reference-image", uploadReferenceImage.single('image'), async (req, res) => {
     if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });

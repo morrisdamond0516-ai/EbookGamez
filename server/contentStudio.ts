@@ -15593,8 +15593,12 @@ DO NOT add any other text, author names, or decorative elements. ONLY add the ti
  * Image edit with the primary model, falling back to gpt-image-1 when the primary model is not available
  * on this OpenAI project ("The model 'gpt-image-1.5' does not exist"). A rejected call is not billed.
  */
-async function editImageWithModelFallback(image: any, prompt: string) {
-  const base = { image, prompt, n: 1, size: "1024x1024" } as const;
+async function editImageWithModelFallback(
+  image: any,
+  prompt: string,
+  size: "1024x1024" | "1024x1536" = "1024x1024",
+) {
+  const base = { image, prompt, n: 1, size } as const;
   try {
     return await openaiDirectForImages.images.edit({ model: IMAGE_MODEL_PRIMARY, ...base } as any);
   } catch (err: any) {
@@ -15603,6 +15607,225 @@ async function editImageWithModelFallback(image: any, prompt: string) {
     console.warn(`[Image Edit] ${IMAGE_MODEL_PRIMARY} unavailable on this OpenAI project (${String(err?.message).slice(0, 120)}) — trying ${IMAGE_MODEL_FALLBACK}`);
     return await openaiDirectForImages.images.edit({ model: IMAGE_MODEL_FALLBACK, ...base } as any);
   }
+}
+
+export const PHOTO_PORTRAIT_STYLE_PRESETS = {
+  "radiant-painterly": {
+    label: "Radiant & Youthful Painterly Portrait",
+    prompt:
+      "Luminous, gallery-quality painterly book cover portrait with soft flattering golden lighting, gently rejuvenated radiant skin, warm expressive eyes, rich natural brushwork, and a dreamy atmospheric background.",
+  },
+  "cinematic-golden": {
+    label: "Cinematic Golden-Hour Portrait",
+    prompt:
+      "Bestselling hardcover cinematic portrait bathed in warm golden-hour sunlight, shallow depth of field, soft flattering youthful glow, graceful poise, and rich filmic color grading.",
+  },
+  "classic-oil": {
+    label: "Classic Fine-Art Oil Painting",
+    prompt:
+      "Timeless museum-grade oil painting portrait with velvety brushwork, warm candlelight highlights, graceful flattering elegance, and rich classic library tones.",
+  },
+  "fairytale-magic": {
+    label: "Magical Storybook Illustration",
+    prompt:
+      "Enchanting, luminous storybook cover illustration with soft twilight glow, delicate botanicals and subtle sparkles of light, flattering radiant portrait warmth, and imaginative wonder.",
+  },
+  "watercolor-literary": {
+    label: "Soft Literary Watercolor",
+    prompt:
+      "Poetic fine-art watercolor and gouache portrait with delicate luminous washes, serene blooming background, soft flattering warmth, and refined literary cover composition.",
+  },
+} as const;
+
+export type PhotoPortraitStyleId = keyof typeof PHOTO_PORTRAIT_STYLE_PRESETS;
+
+export async function generatePhotoPortraitBookCover(options: {
+  photoBuffer: Buffer;
+  filename: string;
+  mimeType: string;
+  personName?: string;
+  customTitle?: string;
+  genre?: string;
+  portraitStyle?: string;
+  stylingNotes?: string;
+  embedTitle?: boolean;
+  targetDraftId?: number | null;
+}): Promise<{
+  draftId: number;
+  title: string;
+  genre: string;
+  coverUrl: string;
+  backgroundUrl: string | null;
+  description: string;
+  outline: string;
+  embedTitle: boolean;
+}> {
+  if (!options.photoBuffer || options.photoBuffer.length === 0) {
+    throw new Error("Please upload a photo image first.");
+  }
+
+  const personName = (options.personName || "").trim();
+  const customTitle = (options.customTitle || "").trim();
+  const stylingNotes = (options.stylingNotes || "").trim();
+  const embedTitle = options.embedTitle === true;
+  const styleKey: PhotoPortraitStyleId =
+    options.portraitStyle && options.portraitStyle in PHOTO_PORTRAIT_STYLE_PRESETS
+      ? (options.portraitStyle as PhotoPortraitStyleId)
+      : "radiant-painterly";
+  const stylePreset = PHOTO_PORTRAIT_STYLE_PRESETS[styleKey];
+
+  let existingDraft: typeof draftEbooks.$inferSelect | null = null;
+  if (options.targetDraftId && Number.isFinite(options.targetDraftId)) {
+    const [found] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, options.targetDraftId));
+    if (!found) throw new Error(`Draft #${options.targetDraftId} was not found.`);
+    existingDraft = found;
+  }
+
+  const genre = (options.genre || existingDraft?.genre || "Fiction").trim() || "Fiction";
+  let finalTitle = customTitle || existingDraft?.title || "";
+  let finalDescription = existingDraft?.description || "";
+  let finalOutline = existingDraft?.outline || "";
+
+  // When creating a new placer (or when no title was supplied), craft a warm, original
+  // book title (featuring the person's name if provided) plus a matching blurb and outline.
+  if (!existingDraft || !finalTitle) {
+    const titleCraftGuide = buildTitleCraftPromptGuide(genre, null);
+    const conceptResp = await getContentClient().chat.completions.create({
+      model: getResearchChatModel(),
+      messages: [
+        {
+          role: "system",
+          content: `You are a bestselling acquisitions editor creating a heartfelt, original ${genre} book concept for a custom portrait cover.
+
+${titleCraftGuide}
+
+Return ONLY valid JSON:
+{"title":"Bookstore-ready original title","description":"2-3 sentence warm, compelling catalog blurb","outline":"A clear 6-8 chapter outline that fits this book and honors the central figure"}`,
+        },
+        {
+          role: "user",
+          content: [
+            `GENRE: ${genre}`,
+            personName ? `PERSON FEATURED ON THE COVER (include their name naturally and gracefully in the title unless a custom title is already given): ${personName}` : "",
+            customTitle ? `EXACT TITLE REQUESTED BY USER (keep this exact title): ${customTitle}` : "",
+            stylingNotes ? `VISUAL & STORY MOOD NOTES FROM USER: ${stylingNotes}` : "",
+            `PORTRAIT COVER STYLE: ${stylePreset.label}`,
+          ]
+            .filter(Boolean)
+            .join("\n"),
+        },
+      ],
+      max_completion_tokens: 2200,
+      response_format: { type: "json_object" },
+    });
+
+    try {
+      const parsed = JSON.parse(conceptResp.choices[0]?.message?.content?.trim() || "{}");
+      if (!customTitle && parsed.title) {
+        finalTitle = extractCleanTitle(String(parsed.title));
+      }
+      if (!existingDraft) {
+        finalDescription = String(parsed.description || "").trim() || `A heartfelt ${genre} book featuring ${personName || "an unforgettable portrait"}.`;
+        finalOutline = String(parsed.outline || "").trim();
+      }
+    } catch {
+      if (!finalTitle) {
+        finalTitle = personName ? `The Golden Light of ${personName}` : `A Portrait in Golden Light`;
+      }
+    }
+  }
+
+  if (!finalTitle) {
+    finalTitle = personName ? `The Golden Light of ${personName}` : `A Portrait in Golden Light`;
+  }
+
+  const titleWords = finalTitle.split(/\s+/);
+  const spelledOut = titleWords.map((w) => `"${w}"`).join(", ");
+  const textDirective = embedTitle
+    ? `TITLE TYPOGRAPHY: Place the book title "${finalTitle}" elegantly on the cover with generous breathing room at the top or lower third, never covering the person's face. Spell every single word letter-perfect: ${spelledOut}. Use refined serif or calligraphic gold-ivory book-cover lettering with subtle soft contrast against the artwork.`
+    : `CRITICAL NO-TEXT RULE: Pure artwork only — ZERO text, ZERO letters, ZERO words, ZERO title, ZERO watermarks anywhere on the image. Leave clean, uncluttered atmospheric space near the top third so a book title can be overlaid cleanly later.`;
+
+  const coverPrompt = [
+    `Transform the person in the provided photo into the central portrait subject of a stunning, bestselling ${genre} book cover.`,
+    `LIKENESS & FLATTERING ENHANCEMENT: Keep the person's genuine, recognizable facial features, smile, and warmth clearly identifiable from the uploaded photo, while rendering them in a flattering, radiant, luminous, gracefully refreshed and youthful portrait style.`,
+    `ARTISTIC DIRECTION: ${stylePreset.prompt}`,
+    stylingNotes ? `USER STYLING & SCENE NOTES: ${stylingNotes}` : "",
+    `COMPOSITION: Vertical 2:3 full-bleed book cover filling the entire canvas edge-to-edge — NO picture frame, NO white border, NO matte margin, NO black bars. Center the subject gracefully with balanced headroom for a published book cover.`,
+    textDirective,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  console.log(`[Photo-to-Cover] Generating portrait cover (${styleKey}, embedTitle=${embedTitle}) for "${finalTitle}"...`);
+  const { toFile } = await import("openai");
+  const safeExt = options.mimeType === "image/webp" ? "webp" : options.mimeType === "image/jpeg" ? "jpg" : "png";
+  const imageFile = await toFile(options.photoBuffer, `portrait-source.${safeExt}`, {
+    type: options.mimeType || "image/png",
+  });
+
+  const editResp = await editImageWithModelFallback(imageFile, coverPrompt, "1024x1536");
+  const b64 = editResp.data?.[0]?.b64_json;
+  if (!b64) {
+    throw new Error("Image model did not return a cover image. Please try again.");
+  }
+
+  const resultBuffer = Buffer.from(b64, "base64");
+  const tempTag = existingDraft ? existingDraft.id : "new";
+  const savedFilename = `photo-portrait-${tempTag}-${Date.now()}.png`;
+  const savedCoverUrl = await saveCoverFile(resultBuffer, savedFilename);
+  const savedBackgroundUrl = embedTitle ? null : savedCoverUrl;
+
+  if (existingDraft) {
+    const updateFields: Record<string, any> = {
+      coverUrl: savedCoverUrl,
+      backgroundUrl: savedBackgroundUrl,
+      coverStyleId: "photo-portrait",
+      overlayApproved: false,
+    };
+    if (customTitle && customTitle !== existingDraft.title) {
+      updateFields.title = finalTitle;
+    }
+    await db.update(draftEbooks).set(updateFields).where(eq(draftEbooks.id, existingDraft.id));
+    console.log(`[Photo-to-Cover] Attached portrait cover to existing draft #${existingDraft.id} ("${finalTitle}")`);
+    return {
+      draftId: existingDraft.id,
+      title: finalTitle,
+      genre,
+      coverUrl: savedCoverUrl,
+      backgroundUrl: savedBackgroundUrl,
+      description: finalDescription,
+      outline: finalOutline,
+      embedTitle,
+    };
+  }
+
+  const [created] = await db
+    .insert(draftEbooks)
+    .values({
+      title: finalTitle,
+      genre,
+      topic: `${finalTitle}${personName ? ` — Custom portrait book featuring ${personName}` : ""}`,
+      description: finalDescription,
+      outline: finalOutline || null,
+      coverUrl: savedCoverUrl,
+      backgroundUrl: savedBackgroundUrl,
+      coverStyleId: "photo-portrait",
+      suggestedPrice: "12.99",
+      status: "draft",
+    })
+    .returning();
+
+  console.log(`[Photo-to-Cover] Created new draft #${created.id} ("${finalTitle}") with portrait cover ${savedCoverUrl}`);
+  return {
+    draftId: created.id,
+    title: finalTitle,
+    genre,
+    coverUrl: savedCoverUrl,
+    backgroundUrl: savedBackgroundUrl,
+    description: finalDescription,
+    outline: finalOutline,
+    embedTitle,
+  };
 }
 
 /**

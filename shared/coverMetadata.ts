@@ -17,6 +17,7 @@ export const COVER_STYLE_ID_PATTERNS = [
   "cinematic-openai",
   "replit-cinematic",
   "experimental-239",
+  "photo-portrait",
   "dalle3-vivid",
   "classic-239",
   "test-style-a",

@@ -449,6 +449,25 @@ export default function BatchCoverReview() {
 
   // AI market research → new title placers (cover-first workflow)
   const [showResearchDialog, setShowResearchDialog] = useState(false);
+
+  // Photo-to-Cover custom portrait book cover generator
+  const [showPhotoCoverDialog, setShowPhotoCoverDialog] = useState(false);
+  const [photoCoverFile, setPhotoCoverFile] = useState<File | null>(null);
+  const [photoCoverPreviewUrl, setPhotoCoverPreviewUrl] = useState<string | null>(null);
+  const [photoPersonName, setPhotoPersonName] = useState("");
+  const [photoCustomTitle, setPhotoCustomTitle] = useState("");
+  const [photoGenre, setPhotoGenre] = useState("Fiction");
+  const [photoPortraitStyle, setPhotoPortraitStyle] = useState("radiant-painterly");
+  const [photoStylingNotes, setPhotoStylingNotes] = useState("");
+  const [photoEmbedTitle, setPhotoEmbedTitle] = useState(false);
+  const [photoCoverSubmitting, setPhotoCoverSubmitting] = useState(false);
+  const [photoCoverResult, setPhotoCoverResult] = useState<{
+    draftId: number;
+    title: string;
+    genre: string;
+    coverUrl: string;
+    description: string;
+  } | null>(null);
   const [showRequestPool, setShowRequestPool] = useState(false);
   const [researchCount, setResearchCount] = useState(8);
   const [researchFocusNotes, setResearchFocusNotes] = useState("");
@@ -2114,6 +2133,7 @@ export default function BatchCoverReview() {
     "vivid-atmospheric": "Vivid Atmospheric",
     "standalone-scenes": "Standalone Scenes",
     "reference-inspired": "Reference Inspired",
+    "photo-portrait": "Photo Portrait",
     "vivid-painterly-pro": "Vivid Painterly Pro",
     "atmospheric-cinema": "Atmospheric Cinema",
     "experimental-239": "Experimental 239",
@@ -2142,6 +2162,7 @@ export default function BatchCoverReview() {
     { id: "vivid-painterly-pro", emoji: "🎨", gradient: "from-yellow-600 to-amber-800", color: "yellow" },
     { id: "atmospheric-cinema", emoji: "🎬", gradient: "from-orange-600 to-red-800", color: "orange" },
     { id: "classic-239", emoji: "★", gradient: "from-amber-600 to-orange-800", color: "amber" },
+    { id: "photo-portrait", emoji: "🖼️", gradient: "from-rose-700 to-amber-900", color: "amber" },
     { id: "experimental-239", emoji: "🔬", gradient: "from-indigo-600 to-violet-800", color: "indigo" },
     // Test styles for identifying original 239-253 cover code
     { id: "test-style-a", emoji: "🅰️", gradient: "from-slate-600 to-slate-800", color: "slate" },
@@ -2314,6 +2335,19 @@ export default function BatchCoverReview() {
             >
               <Lightbulb className="w-4 h-4 mr-1" />
               AI Research Titles
+            </Button>
+            <Button
+              variant="default"
+              size="sm"
+              onClick={() => {
+                setShowPhotoCoverDialog(true);
+                setPhotoCoverResult(null);
+              }}
+              className="bg-rose-600 hover:bg-rose-700"
+              data-testid="button-photo-to-cover"
+            >
+              <Upload className="w-4 h-4 mr-1" />
+              Photo to Cover
             </Button>
             {titlePlacerCount > 0 && !showMissingCovers && (
               <Button
@@ -5629,6 +5663,240 @@ export default function BatchCoverReview() {
                 <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Researching...</>
               ) : (
                 <><Sparkles className="h-4 w-4 mr-2" /> Research &amp; Create {researchCount} Titles</>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={showPhotoCoverDialog}
+        onOpenChange={(open) => {
+          setShowPhotoCoverDialog(open);
+          if (!open && photoCoverPreviewUrl) {
+            URL.revokeObjectURL(photoCoverPreviewUrl);
+            setPhotoCoverPreviewUrl(null);
+            setPhotoCoverFile(null);
+          }
+        }}
+      >
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto bg-gray-900 border-gray-700 text-white">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-rose-300">
+              <Sparkles className="h-5 w-5" />
+              Photo to Custom Book Cover
+            </DialogTitle>
+            <DialogDescription className="text-gray-400">
+              Upload a portrait photo to create a flattering, book-cover illustration and custom title featuring their name.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div>
+              <Label htmlFor="photo-cover-upload" className="text-gray-200">
+                Upload Portrait Photo (JPG, PNG, or WebP)
+              </Label>
+              <div className="mt-1.5 flex items-center gap-3">
+                <Input
+                  id="photo-cover-upload"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="bg-gray-800 border-gray-600 text-gray-200 file:text-rose-200 file:bg-rose-900/40 file:border-0 file:rounded file:px-2 file:py-1"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    if (photoCoverPreviewUrl) URL.revokeObjectURL(photoCoverPreviewUrl);
+                    setPhotoCoverFile(file);
+                    setPhotoCoverPreviewUrl(file ? URL.createObjectURL(file) : null);
+                    setPhotoCoverResult(null);
+                  }}
+                  data-testid="input-photo-cover-file"
+                />
+                {photoCoverPreviewUrl && (
+                  <img
+                    src={photoCoverPreviewUrl}
+                    alt="Uploaded portrait preview"
+                    className="h-16 w-12 rounded object-cover border border-gray-600 shrink-0"
+                  />
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <Label htmlFor="photo-person-name" className="text-gray-200">
+                  Person&apos;s Name
+                </Label>
+                <Input
+                  id="photo-person-name"
+                  value={photoPersonName}
+                  onChange={(e) => setPhotoPersonName(e.target.value)}
+                  placeholder="e.g., Evelyn"
+                  className="mt-1 bg-gray-800 border-gray-600"
+                  data-testid="input-photo-person-name"
+                />
+              </div>
+              <div>
+                <Label htmlFor="photo-genre" className="text-gray-200">
+                  Book Genre
+                </Label>
+                <select
+                  id="photo-genre"
+                  value={photoGenre}
+                  onChange={(e) => setPhotoGenre(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-gray-600 bg-gray-800 px-3 py-2 text-sm text-white"
+                  data-testid="select-photo-genre"
+                >
+                  <option value="Fiction">Fiction</option>
+                  <option value="Memoir">Memoir</option>
+                  <option value="Biography">Biography</option>
+                  <option value="Romance">Romance</option>
+                  <option value="Fantasy">Fantasy</option>
+                  <option value="Historical Fiction">Historical Fiction</option>
+                  <option value="Children's Fiction">Children&apos;s Fiction</option>
+                  <option value="Poetry">Poetry</option>
+                  <option value="Inspiration & Faith">Inspiration &amp; Faith</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="photo-custom-title" className="text-gray-200">
+                Book Title (optional)
+              </Label>
+              <Input
+                id="photo-custom-title"
+                value={photoCustomTitle}
+                onChange={(e) => setPhotoCustomTitle(e.target.value)}
+                placeholder="Leave blank to create an original title with her name"
+                className="mt-1 bg-gray-800 border-gray-600"
+                data-testid="input-photo-custom-title"
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="photo-portrait-style" className="text-gray-200">
+                Portrait Art Style
+              </Label>
+              <select
+                id="photo-portrait-style"
+                value={photoPortraitStyle}
+                onChange={(e) => setPhotoPortraitStyle(e.target.value)}
+                className="mt-1 w-full rounded-md border border-gray-600 bg-gray-800 px-3 py-2 text-sm text-white"
+                data-testid="select-photo-portrait-style"
+              >
+                <option value="radiant-painterly">Radiant &amp; Youthful Painterly Portrait</option>
+                <option value="cinematic-golden">Cinematic Golden-Hour Portrait</option>
+                <option value="classic-oil">Classic Fine-Art Oil Painting</option>
+                <option value="fairytale-magic">Magical Storybook Illustration</option>
+                <option value="watercolor-literary">Soft Literary Watercolor</option>
+              </select>
+            </div>
+
+            <div>
+              <Label htmlFor="photo-styling-notes" className="text-gray-200">
+                Look, Setting &amp; Styling Notes (optional)
+              </Label>
+              <textarea
+                id="photo-styling-notes"
+                rows={3}
+                value={photoStylingNotes}
+                onChange={(e) => setPhotoStylingNotes(e.target.value)}
+                placeholder="e.g., Make her look younger and radiant, wearing a warm emerald dress in a sunlit rose garden at golden hour"
+                className="mt-1 w-full rounded-md border border-gray-600 bg-gray-800 px-3 py-2 text-sm text-white placeholder:text-gray-500"
+                data-testid="textarea-photo-styling-notes"
+              />
+            </div>
+
+            <label className="flex items-start gap-2 text-xs text-gray-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={photoEmbedTitle}
+                onChange={(e) => setPhotoEmbedTitle(e.target.checked)}
+                className="mt-0.5 rounded border-gray-600"
+                data-testid="checkbox-photo-embed-title"
+              />
+              <span>
+                Paint the title directly onto the cover artwork (leave unchecked for clean art so you can customize the title overlay in Cover Review)
+              </span>
+            </label>
+
+            {photoCoverResult && (
+              <div className="rounded-lg border border-emerald-500/40 bg-emerald-950/30 p-3 flex gap-3 items-start">
+                <img
+                  src={photoCoverResult.coverUrl}
+                  alt={photoCoverResult.title}
+                  className="w-24 aspect-[2/3] rounded object-cover border border-emerald-500/40 shrink-0"
+                />
+                <div className="space-y-1 text-xs">
+                  <p className="font-semibold text-emerald-200 text-sm">{photoCoverResult.title}</p>
+                  <p className="text-gray-400">Draft ID {photoCoverResult.draftId} · {photoCoverResult.genre}</p>
+                  {photoCoverResult.description && (
+                    <p className="text-gray-300 line-clamp-3">{photoCoverResult.description}</p>
+                  )}
+                  <p className="text-emerald-300 pt-1">Added to Cover Review under Photo Portrait.</p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setShowPhotoCoverDialog(false)} className="border-gray-600">
+              Close
+            </Button>
+            <Button
+              disabled={!photoCoverFile || photoCoverSubmitting}
+              onClick={async () => {
+                if (!photoCoverFile) return;
+                setPhotoCoverSubmitting(true);
+                try {
+                  const formData = new FormData();
+                  formData.append("image", photoCoverFile);
+                  formData.append("personName", photoPersonName);
+                  formData.append("customTitle", photoCustomTitle);
+                  formData.append("genre", photoGenre);
+                  formData.append("portraitStyle", photoPortraitStyle);
+                  formData.append("stylingNotes", photoStylingNotes);
+                  formData.append("embedTitle", String(photoEmbedTitle));
+
+                  const response = await fetch("/api/content-studio/photo-to-cover", {
+                    method: "POST",
+                    headers: { "x-admin-token": localStorage.getItem("ebgz_admin_token") || "" },
+                    body: formData,
+                  });
+                  const data = await response.json();
+                  if (!response.ok) throw new Error(data.error || "Could not create the photo cover.");
+
+                  setPhotoCoverResult({
+                    draftId: data.draftId,
+                    title: data.title,
+                    genre: data.genre,
+                    coverUrl: data.coverUrl,
+                    description: data.description,
+                  });
+                  setExpandedSections((prev) => new Set([...prev, "photo-portrait"]));
+                  queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
+                  queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts"] });
+                  toast({
+                    title: "Photo cover created!",
+                    description: `Created “${data.title}” (Draft ID ${data.draftId}).`,
+                  });
+                } catch (error) {
+                  toast({
+                    title: "Could not create photo cover",
+                    description: error instanceof Error ? error.message : "Please try again.",
+                    variant: "destructive",
+                  });
+                } finally {
+                  setPhotoCoverSubmitting(false);
+                }
+              }}
+              className="bg-rose-600 hover:bg-rose-700"
+              data-testid="button-generate-photo-cover"
+            >
+              {photoCoverSubmitting ? (
+                <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Creating Cover...</>
+              ) : (
+                <><Sparkles className="h-4 w-4 mr-2" /> Create Portrait Cover &amp; Title</>
               )}
             </Button>
           </DialogFooter>
