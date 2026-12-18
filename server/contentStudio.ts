@@ -15437,6 +15437,101 @@ export async function applyTwoToneTitleBar(imageBuffer: Buffer, title: string): 
 
 // AI Title Overlay: Takes an existing cover background and sends it to gpt-image-1
 // to artistically add the title on top without altering the original artwork.
+export function buildAiTitleOverlayPrompt(options: {
+  mainTitle: string;
+  subtitle?: string;
+  mode?: "main-only" | "full-shrink";
+  titleSizePercent?: number;
+  selectedFont: string;
+}): { shortTitle: string; sizePercent: number; overlayPrompt: string } {
+  const { mainTitle, subtitle = "", mode, titleSizePercent, selectedFont } = options;
+  const sizePercent =
+    typeof titleSizePercent === "number" && Number.isFinite(titleSizePercent) && titleSizePercent >= 30 && titleSizePercent <= 150
+      ? Math.round(titleSizePercent)
+      : 100;
+  const scale = sizePercent / 100;
+
+  const mainPxMin = Math.round(76 * scale);
+  const mainPxMax = Math.round(104 * scale);
+  const subPxMin = Math.round(mainPxMin * 0.52);
+  const subPxMax = Math.round(mainPxMax * 0.58);
+  const widthPctMin = Math.min(82, Math.max(28, Math.round(62 * Math.pow(scale, 0.65))));
+  const widthPctMax = Math.min(90, Math.max(38, Math.round(76 * Math.pow(scale, 0.55))));
+  const heightPctMin = Math.min(34, Math.max(6, Math.round(14 * scale)));
+  const heightPctMax = Math.min(40, Math.max(9, Math.round(20 * scale)));
+
+  const sizeDescriptor =
+    sizePercent <= 50
+      ? `DELICATE & SMALL (${sizePercent}%): Render the title in small, compact, understated lettering.`
+      : sizePercent <= 80
+      ? `COMPACT & REFINED (${sizePercent}%): Render the title noticeably smaller and more understated than a standard book-cover headline.`
+      : sizePercent <= 105
+      ? `BOOKSTORE HEADLINE (${sizePercent}%): Render the title as a confident, clearly noticeable published-bestseller headline that enhances the cover and reads effortlessly even at thumbnail size.`
+      : sizePercent <= 125
+      ? `LARGE & PROMINENT (${sizePercent}%): Render the title noticeably LARGER and BOLDER than standard — an eye-catching bestseller display headline that fills the open area with strong visual presence.`
+      : `EXTRA-LARGE COMMANDING DISPLAY (${sizePercent}%): Render the title VERY LARGE, BOLD, and unmistakable — a dramatic marquee book-cover title spanning nearly the full width of the open area.`;
+
+  const openAreaPlacement =
+    `OPEN-AREA PLACEMENT: Inspect the artwork and place the title cleanly in the clearest open area of the cover (such as the upper open sky/backdrop or lower open band) so it frames and enhances the cover without covering faces, characters, or the main focal subject. Keep at least 5-8% margin from the left, right, top, and bottom edges.`;
+
+  const visibilityRule =
+    `VISIBILITY & ENHANCEMENT: The title must enhance the book cover and stay crisp, high-contrast, and immediately readable even at small storefront thumbnail size. Harmonize colors with the artwork and add subtle depth (clean drop shadow, gentle glow, or crisp tonal contrast) so every letter stands out cleanly against the background.`;
+
+  if (mode === "full-shrink" && subtitle) {
+    const shortTitle = `${mainTitle}: ${subtitle}`;
+    const mainWords = mainTitle.split(/\s+/).filter(Boolean);
+    const mainSpelled = mainWords.map(w => `"${w}"`).join(", ");
+    const subWords = subtitle.split(/\s+/).filter(Boolean);
+    const subSpelled = subWords.map(w => `"${w}"`).join(", ");
+
+    const mainLinesHint = mainWords.length > 4
+      ? `Arrange the main title across 2 well-balanced lines.`
+      : `Arrange the main title on 1-2 well-balanced lines.`;
+
+    const overlayPrompt = `You are given an existing ebook cover artwork. Your ONLY job is to add a title and subtitle to it. DO NOT change, alter, redraw, or modify the artwork in any way. The background artwork must remain EXACTLY as-is, pixel for pixel.
+
+MAIN TITLE: "${mainTitle}" in ${selectedFont}. Spelled: ${mainSpelled}. ${mainLinesHint}
+SUBTITLE: "${subtitle}" in a smaller, lighter complementary version of the same font style. Spelled: ${subSpelled}. Place it cleanly BELOW the main title with balanced spacing.
+
+TITLE SIZE TARGET (${sizePercent}%): ${sizeDescriptor}
+- Main title letter height: roughly ${mainPxMin}-${mainPxMax} pixels tall on a 1024px cover, spanning roughly ${widthPctMin}-${widthPctMax}% of the cover width and ${heightPctMin}-${heightPctMax}% of the cover height (including line wrapping).
+- Subtitle letter height: roughly ${subPxMin}-${subPxMax} pixels tall (about 50-58% of the main title size), still crisp and legible.
+
+${openAreaPlacement}
+
+${visibilityRule}
+
+DO NOT add any other text, author names, or decorative elements. ONLY add the main title "${mainTitle}" and subtitle "${subtitle}".`;
+
+    return { shortTitle, sizePercent, overlayPrompt };
+  }
+
+  const shortTitle = mainTitle;
+  const titleWords = shortTitle.split(/\s+/).filter(Boolean);
+  const spelledOut = titleWords.map(w => `"${w}"`).join(", ");
+
+  const linesHint = titleWords.length > 6
+    ? `Arrange the title across 3 well-balanced lines so every word stays bold and readable.`
+    : titleWords.length > 3
+    ? `Arrange the title across 2 well-balanced lines.`
+    : `Arrange the title on 1-2 well-balanced lines.`;
+
+  const overlayPrompt = `You are given an existing ebook cover artwork. Your ONLY job is to add a beautiful, bookstore-quality title to it. DO NOT change, alter, redraw, or modify the artwork in any way. The background artwork must remain EXACTLY as-is, pixel for pixel.
+
+TITLE: "${shortTitle}" in ${selectedFont}. Spelled: ${spelledOut}. ${linesHint}
+
+TITLE SIZE TARGET (${sizePercent}%): ${sizeDescriptor}
+- Title letter height: roughly ${mainPxMin}-${mainPxMax} pixels tall on a 1024px cover, spanning roughly ${widthPctMin}-${widthPctMax}% of the cover width and ${heightPctMin}-${heightPctMax}% of the cover height (including line wrapping).
+
+${openAreaPlacement}
+
+${visibilityRule}
+
+DO NOT add any other text, author names, or decorative elements. ONLY add the title "${shortTitle}".`;
+
+  return { shortTitle, sizePercent, overlayPrompt };
+}
+
 // Uses Classic 239's title embedding approach (artistic fonts, smart placement).
 export async function aiTitleOverlay(draftId: number, mode?: "main-only" | "full-shrink", titleSizePercent?: number, customMainTitle?: string, customSubtitle?: string): Promise<string> {
   const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
@@ -15491,9 +15586,6 @@ export async function aiTitleOverlay(draftId: number, mode?: "main-only" | "full
     mainTitle = truncated || words.slice(0, 4).join(" ");
   }
 
-  let shortTitle: string;
-  let overlayPrompt: string;
-
   const titleFonts = [
     "ornate gold serif lettering with subtle metallic sheen",
     "weathered carved stone typography with ancient texture",
@@ -15508,58 +15600,13 @@ export async function aiTitleOverlay(draftId: number, mode?: "main-only" | "full
   ];
   const selectedFont = titleFonts[Math.floor(Math.random() * titleFonts.length)];
 
-  const sizePercent = titleSizePercent && titleSizePercent >= 30 && titleSizePercent <= 150 ? titleSizePercent : 100;
-  const sizeInstruction = sizePercent === 100 ? "" :
-    sizePercent < 100
-      ? `\n\nTITLE SIZE ADJUSTMENT: Scale all title text to ${sizePercent}% of normal size. Make the letters ${Math.round((100 - sizePercent) * 0.6)}% SMALLER than you normally would. ${sizePercent <= 50 ? "The text should be very tiny and delicate — like fine print on a luxury item." : sizePercent <= 70 ? "The text should be noticeably smaller than usual — refined and understated." : "The text should be slightly smaller than usual."}`
-      : `\n\nTITLE SIZE ADJUSTMENT: Scale all title text to ${sizePercent}% of normal size. Make the letters ${Math.round((sizePercent - 100) * 0.6)}% LARGER than you normally would. ${sizePercent >= 140 ? "The title should be bold and prominent — commanding attention." : "The title should be slightly larger than usual."}`;
-
-  if (mode === "full-shrink" && subtitle) {
-    shortTitle = cleanTitle;
-    const mainWords = mainTitle.split(/\s+/);
-    const mainSpelled = mainWords.map(w => `"${w}"`).join(", ");
-    const subWords = subtitle.split(/\s+/);
-    const subSpelled = subWords.map(w => `"${w}"`).join(", ");
-
-    const mainLayout = mainWords.length > 4
-      ? `Main title uses 2 lines of SMALL text in the upper-center area.`
-      : `Main title on 1 line in the upper-center area.`;
-
-    overlayPrompt = `You are given an existing ebook cover artwork. Your ONLY job is to add a title and subtitle to it. DO NOT change, alter, redraw, or modify the artwork in any way. The background artwork must remain EXACTLY as-is, pixel for pixel.
-
-MAIN TITLE: "${mainTitle}" in ${selectedFont}. Spelled: ${mainSpelled}. ${mainLayout}
-SUBTITLE: "${subtitle}" in a MUCH SMALLER, thinner version of the same font style. Spelled: ${subSpelled}. Place it BELOW the main title with some spacing. The subtitle text should be roughly 50-60% the size of the main title text.
-
-LAYOUT: The main title and subtitle together should occupy the CENTER of the image. The main title occupies no more than 8-10% of image height. The subtitle occupies no more than 4-5% of image height. Leave at least 20% blank margin at top and bottom.
-
-CRITICAL SIZE RULE: Make ALL text MUCH SMALLER than your default instinct. The main title letters should be roughly 40-60 pixels tall at most. The subtitle letters should be roughly 20-35 pixels tall. Think of refined lettering on a luxury leather-bound book.
-
-The text must be artistically integrated into the cover - use colors and effects that complement the existing artwork. Use appropriate contrast: light text on dark areas, or add a subtle glow/shadow for readability.
-
-DO NOT add any other text, author names, or decorative elements. ONLY add the main title "${mainTitle}" and subtitle "${subtitle}".${sizeInstruction}`;
-  } else {
-    shortTitle = mainTitle;
-    const titleWords = shortTitle.split(/\s+/);
-    const spelledOut = titleWords.map(w => `"${w}"`).join(", ");
-
-    const titleLayout = titleWords.length > 6
-      ? `This is a long title - use 3-4 lines of VERY SMALL, THIN text, placed in the CENTER of the image. The title must occupy no more than 12-15% of the total image height. Each line should be SHORT. Leave at least 20% blank margin at the top and bottom.`
-      : titleWords.length > 4
-      ? `This is a longer title - use 2-3 lines of SMALL, THIN text, placed in the CENTER of the image. The title must occupy no more than 10-12% of the total image height. Leave at least 25% blank margin at the top and bottom.`
-      : titleWords.length > 2
-      ? `Use 1-2 lines, placed in the CENTER of the image. The title must occupy no more than 8-10% of the total image height. Leave at least 25% blank margin at the top and bottom.`
-      : `Place the title in the CENTER of the image. The title must occupy no more than 7-8% of the total image height. Leave at least 25% blank margin at the top and bottom.`;
-
-    overlayPrompt = `You are given an existing ebook cover artwork. Your ONLY job is to add a beautiful title to it. DO NOT change, alter, redraw, or modify the artwork in any way. The background artwork must remain EXACTLY as-is, pixel for pixel.
-
-TITLE: "${shortTitle}" in ${selectedFont}. Spelled: ${spelledOut}. ${titleLayout}
-
-CRITICAL SIZE RULE: Make the title text MUCH SMALLER than your default instinct. The title should look like subtle, elegant engraving - NOT a large headline. On a 1024x1024 image, the title letters should be roughly 40-60 pixels tall at most. Think of the tiny, refined gold lettering on a luxury leather-bound book. If in doubt, go smaller.
-
-The title must be artistically integrated into the cover - use colors and effects that complement the existing artwork. Use appropriate contrast: light text on dark areas, or add a subtle glow/shadow for readability.
-
-DO NOT add any other text, author names, or decorative elements. ONLY add the title "${shortTitle}".${sizeInstruction}`;
-  }
+  const { shortTitle, sizePercent, overlayPrompt } = buildAiTitleOverlayPrompt({
+    mainTitle,
+    subtitle,
+    mode,
+    titleSizePercent,
+    selectedFont,
+  });
 
   console.log(`[AI-Title-Overlay] Mode: ${mode || "default"}, Size: ${sizePercent}%, Adding title "${shortTitle}" to draft ${draftId} using ${selectedFont}`);
 
