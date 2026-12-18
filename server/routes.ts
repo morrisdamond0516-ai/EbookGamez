@@ -3922,17 +3922,19 @@ Sitemap: https://ebookgamez.com/sitemap.xml
     }
   });
 
-  // POST /api/content-studio/regenerate-title/:id - Regenerate title from stored description
+  // POST /api/content-studio/regenerate-title/:id - Regenerate title (or full concept + outline when replaceConcept=true and no content exists yet)
   app.post("/api/content-studio/regenerate-title/:id", async (req, res) => {
     if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
     try {
       const draftId = parseInt(req.params.id);
       if (isNaN(draftId)) return res.status(400).json({ error: "Invalid draft ID" });
-      const result = await contentStudio.regenerateDraftTitle(draftId);
+      const replaceConcept = req.body?.replaceConcept === true;
+      const result = await contentStudio.regenerateDraftTitle(draftId, { replaceConcept });
       res.json(result);
     } catch (error: any) {
       console.error("Error regenerating title:", error);
-      res.status(500).json({ error: error.message || "Failed to regenerate title" });
+      const status = /already has written chapters/i.test(error?.message || "") ? 400 : 500;
+      res.status(status).json({ error: error.message || "Failed to regenerate title" });
     }
   });
 
@@ -6277,6 +6279,7 @@ Respond in JSON format only:
         coverStyleId: draftEbooks.coverStyleId,
         overlayApproved: draftEbooks.overlayApproved,
         publishedAt: draftEbooks.publishedAt,
+        hasContent: sql<boolean>`LENGTH(COALESCE(${draftEbooks.content}, '')) >= 200`.as("has_content"),
       };
       let drafts;
       if (filter === "unpublished") {
@@ -6311,6 +6314,7 @@ Respond in JSON format only:
         }
         return {
           ...base,
+          hasContent: Boolean(draft.hasContent),
           coverStyleId,
           inCatalog: catalogBook != null,
           publishedBookId: catalogBook?.id ?? null,

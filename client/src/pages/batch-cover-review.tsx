@@ -38,6 +38,8 @@ interface DraftEbook {
   needsCoverRegeneration?: boolean;
   /** Existing production/catalog cover — regen deferred until later (no AI spend now). */
   coverRegenDeferred?: boolean;
+  /** True when the draft already has written chapters/content. */
+  hasContent?: boolean;
 }
 
 interface ColorPreset {
@@ -475,6 +477,7 @@ export default function BatchCoverReview() {
   const [previewTitleSize, setPreviewTitleSize] = useState(100);
   const [previewTitleCutoff, setPreviewTitleCutoff] = useState<number | null>(null);
   const [previewRegeneratingTitle, setPreviewRegeneratingTitle] = useState(false);
+  const [previewRedoingConcept, setPreviewRedoingConcept] = useState(false);
   const [previewGeneratedTitles, setPreviewGeneratedTitles] = useState<string[]>([]);
   const previewAutoSaveTimer = useRef<NodeJS.Timeout | null>(null);
 
@@ -5010,7 +5013,7 @@ export default function BatchCoverReview() {
                 A new title replaces the title on this same placer; it does not create another title row.
               </p>
               <button
-                disabled={previewRegeneratingTitle}
+                disabled={previewRegeneratingTitle || previewRedoingConcept}
                 onClick={async () => {
                   if (!previewDraft) return;
                   setPreviewRegeneratingTitle(true);
@@ -5043,6 +5046,52 @@ export default function BatchCoverReview() {
               >
                 {previewRegeneratingTitle ? <><Loader2 className="h-4 w-4 animate-spin" /> Generating New Title...</> : <><RefreshCw className="h-4 w-4" /> Generate &amp; Apply New Title</>}
               </button>
+
+              {previewDraft && !previewDraft.hasContent && (previewDraft.coverUrl || previewDraft.backgroundUrl) && (
+                <div className="space-y-1.5 pt-1">
+                  <button
+                    type="button"
+                    disabled={previewRedoingConcept || previewRegeneratingTitle}
+                    onClick={async () => {
+                      if (!previewDraft) return;
+                      setPreviewRedoingConcept(true);
+                      try {
+                        const res = await apiRequest(
+                          "POST",
+                          `/api/content-studio/regenerate-title/${previewDraft.id}`,
+                          { replaceConcept: true },
+                        );
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error || "Could not redo the title and outline.");
+                        queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
+                        queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts"] });
+                        setPreviewDraft(null);
+                        toast({
+                          title: "Fresh title & outline created",
+                          description: `Placer ID ${previewDraft.id} is now “${data.title}”. The old cover was cleared so you can generate a matching cover.`,
+                        });
+                      } catch (error) {
+                        toast({
+                          title: "Could not redo title & outline",
+                          description: error instanceof Error ? error.message : "Please try again.",
+                          variant: "destructive",
+                        });
+                      } finally {
+                        setPreviewRedoingConcept(false);
+                      }
+                    }}
+                    className="w-full py-2.5 px-4 rounded border border-violet-500/50 bg-violet-500/15 text-violet-200 hover:bg-violet-500/25 transition-colors text-xs font-medium flex items-center justify-center gap-2 disabled:opacity-50"
+                    data-testid="button-redo-title-and-outline-preview"
+                  >
+                    {previewRedoingConcept
+                      ? <><Loader2 className="h-4 w-4 animate-spin" /> Creating Fresh Title &amp; Outline...</>
+                      : <><Sparkles className="h-4 w-4" /> Redo Title &amp; Outline (Fresh Concept)</>}
+                  </button>
+                  <p className="text-[11px] text-gray-400 text-center">
+                    Replaces the title and outline on this same placer and clears the old cover so you can generate a new one. Only available before chapters are written.
+                  </p>
+                </div>
+              )}
 
               {previewGeneratedTitles.length > 0 && (
                 <div className="bg-gray-900 rounded p-3 border border-amber-700 space-y-2">

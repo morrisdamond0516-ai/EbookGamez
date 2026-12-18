@@ -12862,12 +12862,14 @@ async function regenerateUnstartedPlacerConceptAndTitle(
   draft: typeof draftEbooks.$inferSelect,
   audienceProfile: ChildAudienceProfile | null,
   previousTitles: string[],
+  options?: { clearCover?: boolean },
 ): Promise<{
   title: string;
   why?: string;
   fitPercent?: number;
   craftScore?: number;
   replacedConcept: true;
+  clearedCover?: boolean;
   alternatives?: { title: string; fitPercent: number; craftScore?: number; why: string }[];
 }> {
   const { blockIfTitleNotOriginal } = await import("./titleCollisionRepair");
@@ -13067,20 +13069,28 @@ Return ONLY valid JSON:
   };
   const storedDescription = formatDescriptionWithWritingBrief(brief, idea.description || idea.topic);
 
+  const updatePayload: Record<string, any> = {
+    title: idea.title,
+    genre: idea.genre,
+    topic,
+    description: storedDescription,
+    outline: idea.outline,
+  };
+  if (options?.clearCover) {
+    updatePayload.coverUrl = null;
+    updatePayload.backgroundUrl = null;
+    updatePayload.coverStyleId = null;
+    updatePayload.overlayApproved = false;
+  }
+
   await db
     .update(draftEbooks)
-    .set({
-      title: idea.title,
-      genre: idea.genre,
-      topic,
-      description: storedDescription,
-      outline: idea.outline,
-    })
+    .set(updatePayload)
     .where(eq(draftEbooks.id, draft.id));
 
   recordDraftTitleHistory(draft.id, [draft.title, idea.title]);
   console.log(
-    `[Regenerate Title] Unstarted placer ${draft.id}: "${draft.title}" → "${idea.title}" (fresh concept + outline, craft ${chosen.craftAverage.toFixed(1)}/10)`,
+    `[Regenerate Title] Unstarted placer ${draft.id}: "${draft.title}" → "${idea.title}" (fresh concept + outline${options?.clearCover ? ", old cover cleared" : ""}, craft ${chosen.craftAverage.toFixed(1)}/10)`,
   );
 
   return {
@@ -13089,6 +13099,7 @@ Return ONLY valid JSON:
     fitPercent: 100,
     craftScore: chosen.craftAverage,
     replacedConcept: true,
+    clearedCover: Boolean(options?.clearCover),
     alternatives: lastRanked
       .filter((r) => r.passedCraft && r.title !== idea.title)
       .slice(0, 4)
@@ -13096,12 +13107,16 @@ Return ONLY valid JSON:
   };
 }
 
-export async function regenerateDraftTitle(draftId: number): Promise<{
+export async function regenerateDraftTitle(
+  draftId: number,
+  options?: { replaceConcept?: boolean },
+): Promise<{
   title: string;
   why?: string;
   fitPercent?: number;
   craftScore?: number;
   replacedConcept?: boolean;
+  clearedCover?: boolean;
   alternatives?: { title: string; fitPercent: number; craftScore?: number; why: string }[];
 }> {
   const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
@@ -13111,6 +13126,12 @@ export async function regenerateDraftTitle(draftId: number): Promise<{
 
   const hasWrittenContent = typeof draft.content === "string" && draft.content.trim().length >= 200;
   const hasCover = Boolean(draft.coverUrl || draft.backgroundUrl);
+  if (options?.replaceConcept) {
+    if (hasWrittenContent) {
+      throw new Error("This book already has written chapters, so its outline cannot be replaced from Cover Review.");
+    }
+    return regenerateUnstartedPlacerConceptAndTitle(draft, audienceProfile, previousTitles, { clearCover: hasCover });
+  }
   if (!hasWrittenContent && !hasCover) {
     return regenerateUnstartedPlacerConceptAndTitle(draft, audienceProfile, previousTitles);
   }
