@@ -20,7 +20,7 @@ describe("extractCleanTitle punctuation preservation", () => {
 });
 
 describe("evaluateTitleDeterministically", () => {
-  it("rejects choppy baby-talk mashups, plot spoilers, and generic clichés", () => {
+  it("rejects choppy baby-talk mashups, greeting-card wallpaper, plot spoilers, and generic clichés", () => {
     const toddler = CHILD_AUDIENCE_PROFILES["toddler-2-3"];
     for (const bad of [
       "My Turn Star",
@@ -32,6 +32,11 @@ describe("evaluateTitleDeterministically", () => {
       "A Christmas Story",
       "The Magic of Christmas",
       "The Baker's Secret",
+      "The Softest Star",
+      "Christmas Bells at Our Door",
+      "A Jingle in Ada's Hands",
+      "A Ribbon for the Little Tree",
+      "Red Velvet, Golden Bells",
     ]) {
       const check = evaluateTitleDeterministically(bad, {
         genre: "Children's Fiction",
@@ -41,13 +46,13 @@ describe("evaluateTitleDeterministically", () => {
     }
   });
 
-  it("accepts lyrical, natural, bookstore-ready titles", () => {
+  it("accepts playful, high-concept, imaginative, bookstore-ready titles", () => {
     const toddler = CHILD_AUDIENCE_PROFILES["toddler-2-3"];
     for (const good of [
-      "The Star on the Lowest Bough",
-      "Where the Soft Star Sleeps",
-      "A Pocketful of Winter Light",
-      "Goodnight, Little Pine",
+      "The Penguin Who Sneaked on the Sleigh",
+      "Don't Wake the Gingerbread Bear!",
+      "Captain Whiskers and the Pirate Moon",
+      "Who Borrowed Santa's Left Boot?",
       "Before the Lanterns Fade",
     ]) {
       const check = evaluateTitleDeterministically(good, {
@@ -60,16 +65,16 @@ describe("evaluateTitleDeterministically", () => {
 });
 
 describe("buildTitleCraftPromptGuide", () => {
-  it("gives warm, lyrical picture-book guidance for toddlers without leaking page word-count limits", () => {
+  it("gives playful, high-concept picture-book guidance for toddlers without leaking page word-count limits", () => {
     const guide = buildTitleCraftPromptGuide("Children's Fiction", CHILD_AUDIENCE_PROFILES["toddler-2-3"]);
-    expect(guide).toContain("Goodnight Moon");
-    expect(guide).toContain("NEVER use choppy baby-talk fragments");
+    expect(guide).toContain("Dragons Love Tacos");
+    expect(guide).toContain("GREETING-CARD TEST");
     expect(guide).not.toContain("3–18 words");
   });
 });
 
 describe("critiqueTitleCandidates fail-closed editorial gate", () => {
-  it("rejects titles below the 8/10 sense or poetic threshold even if the model marks verdict as pass", async () => {
+  it("rejects titles below the 8/10 originality/twist or poetic threshold even if the model marks verdict as pass", async () => {
     const mockClient = {
       chat: {
         completions: {
@@ -80,22 +85,22 @@ describe("critiqueTitleCandidates fail-closed editorial gate", () => {
                   content: JSON.stringify({
                     reviews: [
                       {
-                        title: "Flat Winter Book",
-                        senseAndGrammar: 8,
-                        poeticCraft: 6,
-                        emotionalPull: 7,
+                        title: "Winter Bells at the Window",
+                        senseAndGrammar: 9,
+                        poeticCraft: 8,
+                        originalityAndTwist: 5,
                         genreAndCoverFit: 7,
                         verdict: "pass",
-                        reason: "Plain phrasing.",
+                        reason: "Pleasant but sounds like a generic greeting card.",
                       },
                       {
-                        title: "The Star on the Lowest Bough",
+                        title: "Don't Wake the Gingerbread Bear!",
                         senseAndGrammar: 9,
                         poeticCraft: 9,
-                        emotionalPull: 9,
+                        originalityAndTwist: 9,
                         genreAndCoverFit: 9,
                         verdict: "pass",
-                        reason: "Warm, musical, and evocative.",
+                        reason: "Playful twist, instant smile, and strong read-aloud snap.",
                       },
                     ],
                   }),
@@ -111,17 +116,17 @@ describe("critiqueTitleCandidates fail-closed editorial gate", () => {
       client: mockClient,
       model: "gpt-6.1-sol",
       candidates: [
-        { title: "Flat Winter Book" },
-        { title: "The Star on the Lowest Bough" },
+        { title: "Winter Bells at the Window" },
+        { title: "Don't Wake the Gingerbread Bear!" },
       ],
       genre: "Children's Fiction",
-      bookContext: "A cozy toddler picture book about hanging a soft Christmas star on a low branch.",
+      bookContext: "A playful toddler Christmas picture book about a sleepy gingerbread bear.",
       audienceProfile: CHILD_AUDIENCE_PROFILES["toddler-2-3"],
     });
 
-    expect(reviews.get("flat winter book")?.verdict).toBe("reject");
-    expect(reviews.get("the star on the lowest bough")?.verdict).toBe("pass");
-    expect(reviews.get("the star on the lowest bough")?.average).toBe(9);
+    expect(reviews.get("winter bells at the window")?.verdict).toBe("reject");
+    expect(reviews.get("don't wake the gingerbread bear!")?.verdict).toBe("pass");
+    expect(reviews.get("don't wake the gingerbread bear!")?.average).toBe(9);
   });
 
   it("throws when the editorial critic returns empty or unreadable output", async () => {

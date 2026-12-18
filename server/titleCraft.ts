@@ -9,7 +9,7 @@ export type TitleDeterministicCheck = {
 export type TitleCraftScores = {
   senseAndGrammar: number;
   poeticCraft: number;
-  emotionalPull: number;
+  originalityAndTwist: number;
   genreAndCoverFit: number;
   average: number;
   verdict: "pass" | "reject";
@@ -42,8 +42,8 @@ const GENERIC_CLICHE_PATTERNS: Array<{ re: RegExp; reason: string }> = [
     reason: "Overused generic fantasy/fiction template",
   },
   {
-    re: /^the\s+(?:last|forgotten|hidden|secret)\s+\w+$/i,
-    reason: "Overused two-word generic template",
+    re: /^the\s+(?:last|forgotten|hidden|secret|softest|littlest)\s+\w+$/i,
+    reason: "Overused or overly plain two-word generic template",
   },
   {
     re: /\b(?:learns?\s+to\s+|finds?\s+(?:his|her|their)\s+|goes\s+here$)/i,
@@ -52,6 +52,15 @@ const GENERIC_CLICHE_PATTERNS: Array<{ re: RegExp; reason: string }> = [
   {
     re: /^the\s+[a-z]+'s\s+(?:promise|secret|heart|daughter|wife|vow)$/i,
     reason: "Overused crowded bestseller template ('The [Role]'s Secret/Promise/Daughter')",
+  },
+  // Greeting-card / candle-label / static-decor wallpaper patterns
+  {
+    re: /\b(?:at\s+our\s+door|in\s+[a-z]+['’]s\s+hands|for\s+the\s+little\s+\w+)$/i,
+    reason: "Sounds like a static greeting-card phrase rather than an original, high-concept book title",
+  },
+  {
+    re: /^(?:red|green|golden|silver|white|blue)\s+\w+,\s+(?:red|green|golden|silver|white|blue)\s+\w+$/i,
+    reason: "Reads like a color/decor list instead of a story-driven book title",
   },
 ];
 
@@ -96,7 +105,6 @@ export function titleReusesForbiddenWord(title: string, forbiddenWords: string[]
     const normalized = bad.toLowerCase().trim();
     if (!normalized) continue;
     if (words.has(normalized)) return normalized;
-    // Also catch simple plural/singular variants (star vs stars)
     if (words.has(`${normalized}s`) || (normalized.endsWith("s") && words.has(normalized.slice(0, -1)))) {
       return normalized;
     }
@@ -105,9 +113,8 @@ export function titleReusesForbiddenWord(title: string, forbiddenWords: string[]
 }
 
 /**
- * Audience-specific title craft guidance.
- * Deliberately separated from story-page word limits so toddler/early-reader page
- * constraints NEVER turn a book title into choppy baby-talk.
+ * Audience-specific title craft guidance focused on HIGH-CONCEPT ORIGINALITY,
+ * IMAGINATION, TWIST, VOICE, AND UNFORGETTABLE SOUND — never bland greeting cards.
  */
 export function buildAudienceTitleGuidance(
   genre: string,
@@ -121,46 +128,46 @@ export function buildAudienceTitleGuidance(
       case "preschool-3-5":
         return [
           `AUDIENCE TITLE CRAFT (${audienceProfile.label} — Picture Book):`,
-          "- Remember WHO chooses and reads the title aloud: parents, grandparents, and teachers at bedtime or storytime.",
-          "- Classic toddler and preschool titles are warm, lyrical, musical, and poetic — think of the cadence and tenderness of titles like 'Goodnight Moon', 'The Snowy Day', 'Where the Wild Things Are', 'Guess How Much I Love You', 'Bear Snores On', or 'Dream Snow' (match that level of craft and warmth; NEVER copy those titles).",
-          "- Use complete, graceful English with gentle rhythm, alliteration, sensory warmth, or cozy wonder.",
-          "- NEVER use choppy baby-talk fragments, missing-comma command phrases, or stripped-down toddler-page grammar (NEVER write broken phrases like 'My Turn Star', 'You Hold I Hang', or 'Little Hands Soft Star').",
-          "- NEVER give away the ending or state a moral lesson (avoid 'Jo Finds a Low Branch' or 'Jo Learns to Share').",
+          "- Great toddler and preschool titles are JOYFUL, PLAYFUL, IMAGINATIVE, AND MEMORABLE — they pass the 'Shout Test' (a child or parent smiles and remembers it immediately).",
+          "- Think of the playful magic, contrast, humor, and irresistible rhythm of iconic picture books like 'Dragons Love Tacos', 'Bear Snores On', 'Click, Clack, Moo', 'Don't Push the Button!', 'The Night Santa Lost His Glasses', or 'Captain Whiskers and the Pirate Moon' (match that level of delight, twist, and originality — NEVER copy those titles).",
+          "- Pair unexpected elements, give a lovable animal or character a funny or magical predicament, or spark instant curiosity and wonder.",
+          "- STRICTLY FORBIDDEN: Sleepy Hallmark greeting-card wallpaper or plain household-object labels (NEVER write bland titles like 'Christmas Bells at Our Door', 'A Ribbon for the Little Tree', 'A Jingle in Ada's Hands', or 'Snow on the Gingerbread Roof').",
+          "- STRICTLY FORBIDDEN: Choppy baby-talk fragments ('My Turn Star', 'You Hold I Hang') and didactic spoilers ('Jo Learns to Share').",
         ].join("\n");
 
       case "early-reader-5-7":
         return [
           `AUDIENCE TITLE CRAFT (${audienceProfile.label} — Early Reader):`,
-          "- Playful, vivid, rhythmic, and easy to say aloud, with a spark of curiosity, humor, or wonder.",
-          "- Use natural, complete English phrasing — never choppy keyword fragments or didactic 'Learns to...' titles.",
-          "- Keep it cover-friendly (generally 2–6 words) and evoke a clear, delightful picture in the reader's mind.",
+          "- High-concept, playful, mischievous, or wondrous — combining an unforgettable character, funny twist, or magical mystery with snappy read-aloud rhythm.",
+          "- Must pass the 'Shout Test': a kid browsing a shelf immediately smiles and asks 'What happens in THAT book?'",
+          "- Reject flat descriptions, greeting-card phrasing, and 'Learns to...' moralizing.",
         ].join("\n");
 
       case "middle-grade-8-12":
         return [
           `AUDIENCE TITLE CRAFT (${audienceProfile.label} — Middle Grade):`,
-          "- Imaginative, atmospheric, intriguing, and memorable — promising adventure, mystery, humor, or heart.",
-          "- Build around a vivid concrete image, curious place, or evocative phrase rather than a flat plot summary.",
+          "- Bold, imaginative, high-concept, and intriguing — think 'The Secret Library Under the Stairs', 'Captain Whiskers and the Pirate Moon', or 'Luna Ortiz and the Unbuttoning Stars' (style benchmark only, never copy).",
+          "- Promise an unforgettable world, clever mystery, or magical twist in 3–7 punchy words.",
         ].join("\n");
 
       case "young-adult-13-18":
         return [
           `AUDIENCE TITLE CRAFT (${audienceProfile.label} — Young Adult):`,
-          "- Emotionally charged, poetic, sharp, and resonant — using vivid imagery, metaphor, or poignant contrast.",
-          "- Avoid clichés and flat topic labels; make it sound like a standout cover on a bookstore table.",
+          "- Electric, lyrical, emotionally sharp, with an unexpected image, poetic contrast, or undeniable hook.",
+          "- Never generic romance/fantasy wallpaper ('Echoes of...', 'A Snowy Wish'); make it unforgettable on a bookstore table.",
         ].join("\n");
 
       case "adult-18-plus":
         return isNonfiction
           ? [
               `AUDIENCE TITLE CRAFT (${audienceProfile.label} — Adult Nonfiction):`,
-              "- Pair a memorable, crisp main title with an optional clear, purposeful subtitle only when it adds genuine clarity.",
-              "- Avoid dry textbook boilerplate unless the genre itself is Textbooks.",
+              "- Tight high-concept main title with an unexpected hook or memorable metaphor, plus an optional crisp, value-packed subtitle only when it sharpens the promise.",
+              "- Avoid dry generic labels ('A Guide to...', 'Everything About...').",
             ].join("\n")
           : [
               `AUDIENCE TITLE CRAFT (${audienceProfile.label} — Adult Fiction):`,
-              "- Literary and commercial elegance: vivid sensory imagery, emotional tension, crisp rhythm, and an unmistakable genre signal.",
-              "- Avoid worn-out templates ('The [Job]'s Secret', 'Echoes of...', 'The Last...') and flat premise summaries.",
+              "- Scintillating, high-concept, and original: sharp contrast, haunting or witty imagery, undeniable tension, and effortless spoken cadence.",
+              "- Reject tired bestseller clones ('The [Job]'s Secret', 'The Forgotten...', 'Shadows of...') and flat plot summaries.",
             ].join("\n");
     }
   }
@@ -168,15 +175,15 @@ export function buildAudienceTitleGuidance(
   if (isNonfiction) {
     return [
       `GENRE TITLE CRAFT (${genre} — Nonfiction):`,
-      "- Combine an evocative, memorable main title with clear reader promise (and an optional crisp subtitle only if helpful).",
-      "- Avoid generic 'Guide to...' or 'Everything About...' labels unless elevated by a distinctive angle.",
+      "- Combine a fresh, memorable high-concept main title with a clear, compelling reader promise.",
+      "- Avoid generic 'Guide to...' or bland descriptive labels.",
     ].join("\n");
   }
 
   return [
     `GENRE TITLE CRAFT (${genre || "Fiction"}):`,
-    "- Create a poetic, bookstore-ready title with a concrete recurring image, emotional resonance, and natural spoken rhythm.",
-    "- Signal the genre and mood in two seconds without summarizing the plot or spoiling the ending.",
+    "- Create a high-concept, original, bookstore-stopping title with clarity PLUS a twist — pairing vivid imagery, contrast, intrigue, or wit with effortless spoken rhythm.",
+    "- Reject sleepy, generic, or predictable titles that sound like greeting cards or stock templates.",
   ].join("\n");
 }
 
@@ -190,11 +197,11 @@ export function buildTitleCraftPromptGuide(
 ): string {
   return [
     "PUBLISHING TITLE CRAFT STANDARDS (strictly enforced by our editorial gate):",
-    "1. NATURAL, COMPLETE ENGLISH: Every title must make immediate, effortless sense BEFORE someone opens the book. Never output broken fragments, telegraphic word mashups, or missing-punctuation pairs (e.g., NEVER 'My Turn Star', 'You Hold I Hang', 'Up Down Merry Christmas').",
-    "2. POETIC SOUND & RHYTHM: Say every candidate aloud. Favor musical cadence, gentle rhythm, balanced phrasing, sensory imagery, or subtle alliteration that lingers in memory.",
-    "3. EMOTIONAL PULL & WONDER: Act like a billboard for the book's heart and atmosphere — spark curiosity, warmth, or intrigue without explaining the whole plot, spoiling the ending, or preaching a lesson.",
-    "4. SPECIFICITY OVER CLICHÉ: Ground the title in a concrete, evocative image or poetic phrase from the book's world. Reject generic seasonal labels ('A Christmas Story', 'The Magic of Christmas') and tired templates ('The [Job]'s Secret/Daughter/Promise', 'Echoes of...', 'Shadows of the...').",
-    "5. COVER-READY SHAPE: Aim for 2–7 words for fiction and picture books (clear, readable on a cover, easy to spell and remember). Use punctuation (commas, apostrophes, question marks, colons) naturally and sparingly only when it genuinely improves rhythm or clarity.",
+    "1. CLARITY WITH A TWIST (HIGH-CONCEPT HOOK): Never write a plain, static description of an object or scene. Combine two unexpected ideas, a playful contradiction, a vivid character in a surprising predicament, or an irresistible 'Wait — what happens in THAT book?' hook.",
+    "2. PASS THE GREETING-CARD TEST: If a title could sit on a $2 holiday greeting card or a scented candle label (e.g., 'Christmas Bells at Our Door', 'A Ribbon for the Little Tree', 'Snow on the Gingerbread Roof', 'A Jingle in Ada's Hands'), THROW IT AWAY. Every title must feel like an original, standout published book.",
+    "3. PASS THE READ-ALOUD / SHOUT TEST: Say every title out loud. It must have genuine rhythm, musicality, wit, or punchline snap so a reader remembers it an hour later.",
+    "4. NATURAL, COMPLETE ENGLISH: Must make immediate, effortless sense BEFORE opening the book. Never output choppy fragments, missing-comma mashups, or broken phrases.",
+    "5. ZERO CLICHÉS OR SPOILERS: Reject generic seasonal labels ('A Christmas Story', 'The Magic of...'), tired templates ('The [Job]'s Secret', 'Echoes of...'), and plot/lesson spoilers ('Jo Learns to Share').",
     "",
     buildAudienceTitleGuidance(genre, audienceProfile),
   ].join("\n");
@@ -202,7 +209,7 @@ export function buildTitleCraftPromptGuide(
 
 /**
  * Fast, deterministic sanity filter to catch obviously broken, nonsensical,
- * or cliché titles before they ever reach the user.
+ * cliché, or greeting-card wallpaper titles before they ever reach the user.
  */
 export function evaluateTitleDeterministically(
   rawTitle: string,
@@ -238,8 +245,7 @@ export function evaluateTitleDeterministically(
     }
   }
 
-  // Catch missing-punctuation choppy command/clause mashups like:
-  // "You Hold I Hang", "Pat the Branch Hang the Star", "One Soft Star One Big Cuddle"
+  // Catch missing-punctuation choppy command/clause mashups
   if (!/[,:;\-—–?!]/.test(title)) {
     if (/\b(?:you|i|we)\s+[a-z]+\s+(?:i|you|we)\s+[a-z]+/i.test(title)) {
       reasons.push("Choppy unpunctuated clause mashup");
@@ -252,7 +258,6 @@ export function evaluateTitleDeterministically(
     }
   }
 
-  // Catch awkward double-noun / bare imperative collisions like "My Turn Star"
   if (/^my\s+turn\s+[a-z]+$/i.test(title)) {
     reasons.push("Awkward, ungrammatical phrase");
   }
@@ -262,9 +267,8 @@ export function evaluateTitleDeterministically(
 
 /**
  * Fail-closed AI Editorial Title Critic.
- * Evaluates a list of candidate titles against the book's concept, genre, and
- * audience, scoring each on natural English sense, poetic craft, emotional pull,
- * and genre/cover fit.
+ * Ruthlessly rejects generic, bland, greeting-card, or clunky titles and passes
+ * only genuinely original, high-concept, unforgettable titles.
  */
 export async function critiqueTitleCandidates(params: {
   client: OpenAI;
@@ -291,20 +295,24 @@ export async function critiqueTitleCandidates(params: {
     messages: [
       {
         role: "system",
-        content: `You are a senior acquisitions editor and publishing house title director reviewing candidate book titles. Be strict and honest — reject mediocre, clunky, nonsensical, baby-talk, or generic titles.
+        content: `You are a famously tough, award-winning publishing house title director reviewing candidate book titles. Most AI-generated titles are too safe, sleepy, or generic — your job is to REJECT bland titles and pass ONLY truly original, unforgettable, bookstore-stopping titles.
+
+Apply the GREETING-CARD TEST first:
+- If a title sounds like a $2 holiday greeting card, a candle label, or a plain household decoration (for example: "Christmas Bells at Our Door", "A Ribbon for the Little Tree", "A Jingle in Ada's Hands", "Snow on the Gingerbread Roof"), score originalityAndTwist <= 5 and REJECT IT.
+- A GREAT title has clarity WITH A TWIST: a surprising contrast, playful humor, vivid magical/imaginative image, intriguing mystery, or unforgettable character hook that makes a reader smile or ask "Wait — what happens in THAT book?" (benchmark energy: "The Night Santa Lost His Glasses", "Captain Whiskers and the Pirate Moon", "Dragons Love Tacos", "The Secret Library Under the Stairs", "When the Stars Go Dark", "The Midnight Librarian").
 
 Score EACH candidate from 1 to 10 on four criteria:
-- senseAndGrammar: Does it read as natural, grammatical English that makes immediate sense BEFORE reading the book? (Score <= 5 for choppy fragments, missing-comma mashups, awkward word order, or nonsense like "My Turn Star".)
-- poeticCraft: Does it have genuine beauty, musical rhythm, imagery, warmth, or lyrical flow when spoken aloud? (Score <= 6 for flat, literal, or prosaic phrasing.)
-- emotionalPull: Does it spark wonder, warmth, or curiosity without spoiling the ending, preaching a lesson, or using tired clichés?
-- genreAndCoverFit: Does it immediately fit the ${genre} genre, ${audienceLabel} audience, and look like a real published book cover?
+- senseAndGrammar: Natural, grammatical English that makes immediate sense BEFORE opening the book. (<= 5 for choppy fragments or awkward phrasing.)
+- poeticCraft: Genuine rhythm, musicality, wit, or vivid phrasing that sounds irresistible spoken aloud (passes the Read-Aloud / Shout Test).
+- originalityAndTwist: Fresh high-concept hook, delightful twist, surprise, imagination, or emotional intrigue that stands out on a bookstore table. (<= 5 for safe, sleepy, literal, or greeting-card phrases.)
+- genreAndCoverFit: Immediately signals the ${genre} genre and ${audienceLabel} appeal and inspires a striking book cover.
 
 Pass/Reject rule:
-- Set verdict to "pass" ONLY if senseAndGrammar >= 8, poeticCraft >= 8, emotionalPull >= 7, genreAndCoverFit >= 7, and you would genuinely be proud to put this title on a bookstore table.
-- Otherwise set verdict to "reject" and explain concisely what is weak.
+- Set verdict to "pass" ONLY if senseAndGrammar >= 8, poeticCraft >= 8, originalityAndTwist >= 8, genreAndCoverFit >= 7, and average >= 8.2.
+- Otherwise set verdict to "reject" with one sharp, specific sentence explaining how to make it far more original and alive.
 
 Return ONLY valid JSON:
-{"reviews":[{"title":"exact candidate title","senseAndGrammar":1-10,"poeticCraft":1-10,"emotionalPull":1-10,"genreAndCoverFit":1-10,"verdict":"pass"|"reject","reason":"one concise editorial sentence"}]}`,
+{"reviews":[{"title":"exact candidate title","senseAndGrammar":1-10,"poeticCraft":1-10,"originalityAndTwist":1-10,"genreAndCoverFit":1-10,"verdict":"pass"|"reject","reason":"one concise editorial sentence"}]}`,
       },
       {
         role: "user",
@@ -342,29 +350,30 @@ Return ONLY valid JSON:
     if (!key) continue;
     const senseAndGrammar = clampScore(item?.senseAndGrammar);
     const poeticCraft = clampScore(item?.poeticCraft);
-    const emotionalPull = clampScore(item?.emotionalPull);
+    const originalityAndTwist = clampScore(item?.originalityAndTwist);
     const genreAndCoverFit = clampScore(item?.genreAndCoverFit);
     const average = Number(
-      ((senseAndGrammar + poeticCraft + emotionalPull + genreAndCoverFit) / 4).toFixed(2),
+      ((senseAndGrammar + poeticCraft + originalityAndTwist + genreAndCoverFit) / 4).toFixed(2),
     );
     const rawVerdict = String(item?.verdict || "").toLowerCase() === "pass" ? "pass" : "reject";
-    // Fail-closed threshold enforcement regardless of model leniency
     const passesThresholds =
       rawVerdict === "pass" &&
       senseAndGrammar >= 8 &&
       poeticCraft >= 8 &&
-      emotionalPull >= 7 &&
+      originalityAndTwist >= 8 &&
       genreAndCoverFit >= 7 &&
-      average >= 8;
+      average >= 8.2;
 
     results.set(key, {
       senseAndGrammar,
       poeticCraft,
-      emotionalPull,
+      originalityAndTwist,
       genreAndCoverFit,
       average,
       verdict: passesThresholds ? "pass" : "reject",
-      reason: String(item?.reason || "").trim() || (passesThresholds ? "Strong editorial fit." : "Below editorial title quality bar."),
+      reason:
+        String(item?.reason || "").trim() ||
+        (passesThresholds ? "Strong original editorial fit." : "Too generic or below editorial title quality bar."),
     });
   }
 

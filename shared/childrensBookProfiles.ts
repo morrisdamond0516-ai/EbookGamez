@@ -32,6 +32,7 @@ export const CHILD_AUDIENCE_PROFILES: Record<ChildAudienceBand, ChildAudiencePro
     illustrationsPerPage: 1,
     requirements: [
       "Create exactly 8 numbered story pages; keep the title outside the story-page count and resolve the story on page 8.",
+      "Build the story around a joyful, playful, imaginative concept (funny animals, whimsical surprises, or delightful discoveries) rather than a dull everyday chore.",
       "Use concrete, familiar objects and actions; limit each story page to 3–18 words and at most 2 short sentences.",
       "Use gentle repetition, rhythm, simple read-aloud language, and large, high-contrast text with generous whitespace.",
       "Give every story page exactly one detailed [ILLUSTRATION:] marker that depicts that page's scene.",
@@ -51,6 +52,7 @@ export const CHILD_AUDIENCE_PROFILES: Record<ChildAudienceBand, ChildAudiencePro
     illustrationsPerPage: 1,
     requirements: [
       "Create exactly 12 numbered story pages; keep the title outside the story-page count and resolve the story on page 12.",
+      "Build the story around a joyful, imaginative, playful concept with charm, humor, or wonder rather than a plain everyday chore.",
       "Use familiar words, short sentences, a clear repeated phrase, and one simple emotional idea.",
       "Keep each story page between 5 and 30 words, normally 1–2 short sentences.",
       "Use large, high-contrast text with generous whitespace.",

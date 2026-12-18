@@ -12547,7 +12547,7 @@ Return ONLY valid JSON:
 
 Rules:
 - Generate exactly ${count} unique ideas (${requestSlots} from approved customer requests if provided, ${trendingSlots} trending originals).
-- TITLE CRAFT: Follow every rule in PUBLISHING TITLE CRAFT STANDARDS above. Every title will be graded by an editorial title critic on natural English sense, poetic craft/sound, emotional pull, and cover fit; weak, literal, choppy, or cliché titles will be rejected.
+- TITLE CRAFT & HIGH-CONCEPT ORIGINALITY: Follow every rule in PUBLISHING TITLE CRAFT STANDARDS above. Start from a genuinely imaginative, surprising, joyful, or intriguing premise (never a boring domestic chore or sleepy greeting-card scene). Every title will be graded by a tough editorial title director on natural English sense, poetic sound, and originality/twist; bland or greeting-card titles will be rejected.
 - ${audienceProfile ? `Every idea must target ages ${audienceProfile.ageRange} and satisfy the audience requirements above.` : "Choose an audience that fits each idea and describe it clearly in the writing brief."}
 - ${audienceProfile?.pageCount ? `Each idea's outline must define exactly ${audienceProfile.pageCount} numbered story pages; each page must have exactly one [ILLUSTRATION: ...] marker and follow the per-page word limit.` : ""}
 - Genres must be from: ${genres.join(", ")}
@@ -12917,8 +12917,9 @@ async function regenerateUnstartedPlacerConceptAndTitle(
 ${titleCraftGuide}${audienceStoryRule}
 
 FRESHNESS & SUBJECT DEPTH RULES (CRITICAL):
-- Keep the broad subject/season (for example, if the subject is Christmas, keep the book deeply rooted in the rich traditions, wonder, warmth, imagery, and emotion of Christmas — or whatever broad subject the placer targets).
-- Invent 3 COMPLETELY DIFFERENT stories with 3 completely different settings, character names, and central images (for example, for Christmas: a snowy woodland sleigh journey, a midnight gingerbread kitchen, a red wool mitten in fresh snow, carolers by lantern light, etc.).
+- Keep the broad subject/season (for example, if the subject is Christmas, keep the book deeply rooted in the rich wonder, humor, magic, and joy of Christmas — or whatever broad subject the placer targets).
+- HIGH-CONCEPT IMAGINATION (CRITICAL): Do NOT invent boring domestic chores (hanging a bow, holding a bell, putting a star on a branch). Invent 3 JOYFUL, SURPRISING, IMAGINATIVE concepts with lovable characters, funny mix-ups, playful twists, or magical wonder (for example: a sleepy penguin who sneaks onto Santa's sleigh, a mischievous gingerbread fox racing through a snowy village, a snowman who borrows a polka-dot scarf that won't stop dancing, or for adult genres: an unforgettable high-concept twist, mystery, or emotional dilemma).
+- Invent 3 COMPLETELY DIFFERENT stories with 3 completely different settings, character names, and central images.
 - STRICTLY FORBIDDEN PREVIOUS TITLES (do not reuse or echo): ${previousTitles.join("; ")}.
 - STRICTLY FORBIDDEN MOTIF WORDS & CHARACTER NAMES (MUST NOT appear in any new title or serve as the main character/central object): ${forbiddenWords.length > 0 ? forbiddenWords.join(", ") : "none"}.
 
