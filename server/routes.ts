@@ -5600,8 +5600,10 @@ Respond in JSON format only:
       const result = await contentStudio.applyOriginalArtPreview(draftId, previewId);
       res.json({ success: true, ...result });
     } catch (error: any) {
-      console.error(`[Original Art Apply] Draft ${draftId} failed:`, error?.message || error);
-      res.status(409).json({ error: error?.message || "This preview could not be applied." });
+      const message = error?.message || "This preview could not be applied.";
+      console.error(`[Original Art Apply] Draft ${draftId} failed:`, message);
+      const isConflict = /expired|different draft|changed after the preview|Draft not found/i.test(message);
+      res.status(isConflict ? 409 : 500).json({ error: message });
     }
   });
 

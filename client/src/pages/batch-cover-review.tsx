@@ -597,6 +597,10 @@ export default function BatchCoverReview() {
   const [originalArtPreview, setOriginalArtPreview] = useState<OriginalArtPreview | null>(null);
   const [isCreatingOriginalArtPreview, setIsCreatingOriginalArtPreview] = useState(false);
   const [isApplyingOriginalArt, setIsApplyingOriginalArt] = useState(false);
+
+  useEffect(() => {
+    setOriginalArtPreview((prev) => (prev && prev.draftId !== selectedDraftId ? null : prev));
+  }, [selectedDraftId]);
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(["__first__"]));
   const [expandedSectionsInitialized, setExpandedSectionsInitialized] = useState(false);
   const selectedModelStyleId = selectedModelStyleIds.size === 1 ? Array.from(selectedModelStyleIds)[0] : Array.from(selectedModelStyleIds)[0] || "cinematic-openai";
@@ -2627,6 +2631,48 @@ export default function BatchCoverReview() {
                           <><Image className="w-4 h-4 mr-2" /> Generate Original Art Preview</>
                         )}
                       </Button>
+                      {originalArtPreview && originalArtPreview.draftId === selectedDraftId && (
+                        <div className="space-y-2 rounded-md border border-emerald-300 bg-emerald-50/80 p-2" data-testid="original-art-preview-panel">
+                          <p className="text-xs font-medium text-emerald-950">
+                            Text-free art preview ({originalArtPreview.styleId})
+                          </p>
+                          <img
+                            src={originalArtPreview.previewImage}
+                            alt={`Preview for ${originalArtPreview.title}`}
+                            className="w-full rounded border border-emerald-200 object-cover aspect-[2/3]"
+                            data-testid="img-original-art-preview"
+                          />
+                          <p className="text-[11px] text-emerald-900/80">
+                            Your current cover is unchanged until you approve and apply this background.
+                          </p>
+                          <div className="flex gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white"
+                              onClick={applyOriginalArtPreview}
+                              disabled={isApplyingOriginalArt}
+                              data-testid="button-original-art-apply"
+                            >
+                              {isApplyingOriginalArt ? (
+                                <><Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> Applying...</>
+                              ) : (
+                                <><Check className="w-3.5 h-3.5 mr-1" /> Approve &amp; Apply</>
+                              )}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setOriginalArtPreview(null)}
+                              disabled={isApplyingOriginalArt}
+                              data-testid="button-original-art-discard"
+                            >
+                              Discard
+                            </Button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -3536,7 +3582,8 @@ export default function BatchCoverReview() {
                     <Button 
                       variant={textPreviewIds.size > 0 ? "default" : "outline"}
                       size="sm" 
-                      disabled={isAnalyzing}
+                      disabled={isAnalyzing || !originalTypographyEnabled}
+                      title={originalTypographyEnabled ? "Generate AI-selected typography options" : "Turn on AI-designed title typography first"}
                       onClick={() => {
                         const targetIds = selectedDraftIds.size > 0 
                           ? Array.from(selectedDraftIds) 
@@ -3555,7 +3602,8 @@ export default function BatchCoverReview() {
                     <Button 
                       variant="outline"
                       size="sm" 
-                      disabled={isAnalyzing}
+                      disabled={isAnalyzing || !originalTypographyEnabled}
+                      title={originalTypographyEnabled ? "Generate Replit AI typography options" : "Turn on AI-designed title typography first"}
                       onClick={() => {
                         const targetIds = selectedDraftIds.size > 0 
                           ? Array.from(selectedDraftIds) 
@@ -5324,19 +5372,44 @@ export default function BatchCoverReview() {
               )}
             </div>
 
+            {lastResearchResult?.researchSummary && (
+              <div className="rounded-lg border border-gray-700 bg-gray-900/70 p-3 space-y-1 text-xs text-gray-300" data-testid="research-summary">
+                <p className="font-medium text-gray-100">
+                  Catalog screening: {lastResearchResult.researchSummary.sourcesChecked.join(", ") || "None"} ({lastResearchResult.researchSummary.catalogTitlesFound} related titles scanned across {lastResearchResult.researchSummary.queryCount} topic{lastResearchResult.researchSummary.queryCount === 1 ? "" : "s"})
+                </p>
+                <p className="text-gray-400">
+                  Public catalogs help screen out close matches, but cannot guarantee worldwide uniqueness.
+                </p>
+                {lastResearchResult.researchSummary.errors.length > 0 && (
+                  <p className="text-amber-300">
+                    Partial catalog outage: {lastResearchResult.researchSummary.errors.join("; ")}
+                  </p>
+                )}
+              </div>
+            )}
+
             {lastResearchResult && lastResearchResult.ideas.length > 0 && (
               <div className="rounded-lg border border-violet-500/30 bg-violet-500/10 p-3 space-y-2">
                 <p className="text-sm font-medium text-violet-200 flex items-center gap-2">
                   <TrendingUp className="h-4 w-4" />
                   Latest batch ({lastResearchResult.createdDraftIds.length} of {lastResearchResult.requestedCount} requested)
                 </p>
-                <ul className="space-y-1 max-h-40 overflow-y-auto text-xs">
+                <ul className="space-y-2 max-h-56 overflow-y-auto text-xs">
                   {lastResearchResult.ideas.slice(0, 12).map((idea, i) => (
-                    <li key={i} className="text-gray-300">
-                      <span className="text-white font-medium">{idea.title}</span>
-                      <span className="text-gray-500"> — {idea.genre}</span>
-                      {idea.source === "customer_request" && (
-                        <span className="text-amber-400 ml-1">(customer)</span>
+                    <li key={i} className="rounded border border-violet-500/20 bg-gray-950/60 p-2 text-gray-300 space-y-1">
+                      <div>
+                        <span className="text-white font-medium">{idea.title}</span>
+                        <span className="text-gray-500"> — {idea.genre}</span>
+                        {idea.source === "customer_request" && (
+                          <span className="text-amber-400 ml-1">(customer)</span>
+                        )}
+                      </div>
+                      {idea.rationale && <p className="text-gray-400">{idea.rationale}</p>}
+                      {idea.outline && (
+                        <details className="text-gray-400">
+                          <summary className="cursor-pointer text-violet-300 hover:text-violet-200">View saved outline</summary>
+                          <p className="mt-1 whitespace-pre-wrap text-[11px] text-gray-300">{idea.outline}</p>
+                        </details>
                       )}
                     </li>
                   ))}

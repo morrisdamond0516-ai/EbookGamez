@@ -96,6 +96,7 @@ import {
   ChapterWritingReviewBlockedError,
   requirePassingChapterReview,
 } from "./chapterWritingGate";
+import { classifyTitleMatch } from "./titleOriginality";
 
 export { BatchOperationGuardError, assessDraftCompleteness, preflightActivityLineRepair } from "./batchOperationGuards";
 export {
@@ -1505,9 +1506,13 @@ async function updateDraftDuringGeneration(
   await db.update(draftEbooks).set(patch).where(eq(draftEbooks.id, draftId));
 }
 
+function getResearchChatModel(): string {
+  return contentAIProvider === "replit" ? "gpt-6-luna" : "gpt-6.1-sol";
+}
+
 async function callAIProvider(prompt: string, temperature: number, maxTokens: number): Promise<string> {
   const response = await getContentClient().chat.completions.create({
-    model: "gpt-6.1-sol",
+    model: "gpt-4o-mini",
     messages: [{ role: "user", content: prompt }],
     temperature,
     max_tokens: maxTokens,
@@ -5375,6 +5380,26 @@ export async function addIllustrationMarkersBatch(draftId: number): Promise<void
   console.log(`[Batch Add Markers] Completed for "${title}"`);
 }
 
+export function isCompletedMultiAuthorOutline(
+  outline: string | null | undefined,
+  content?: string | null,
+): boolean {
+  if (!outline || outline.trim().length <= 100) return false;
+  const hasExplicitMarker =
+    outline.includes("<!-- Story Architect Multi-Author Pipeline -->") ||
+    outline.includes("Story Architect") ||
+    outline.includes("Technique Map");
+  if (hasExplicitMarker) return true;
+
+  const outlineHasStructure =
+    outline.trim().length > 200 && /##\s*(Title|Premise|Hook|Chapter)/i.test(outline);
+  const rawContent = content && content.trim().length > 500 ? content : null;
+  const rawChapterCount = rawContent ? (rawContent.match(/##\s*Chapter\s+\d+/gi) || []).length : 0;
+  const rawWords = rawContent ? rawContent.split(/\s+/).length : 0;
+  const contentLooksMultiAuthor = Boolean(rawContent && rawChapterCount >= 5 && rawWords >= 10000);
+  return Boolean(outlineHasStructure && contentLooksMultiAuthor);
+}
+
 async function generateContentForDraftInternal(draftId: number): Promise<string> {
   const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
   if (!draft) throw new Error("Draft not found");
@@ -5408,12 +5433,7 @@ async function generateContentForDraftInternal(draftId: number): Promise<string>
   const rawChapterCount = rawContent ? (rawContent.match(/##\s*Chapter\s+\d+/gi) || []).length : 0;
   const rawWords = rawContent ? rawContent.split(/\s+/).length : 0;
 
-  const outlineHasMarkers = draft.outline && 
-    (draft.outline.includes('Story Architect') || draft.outline.includes('technique') || draft.outline.includes('Technique'));
-  const outlineHasStructure = draft.outline && draft.outline.trim().length > 200 && 
-    (/##\s*(Title|Premise|Hook|Chapter)/i.test(draft.outline));
-  const contentLooksMultiAuthor = rawContent && rawChapterCount >= 5 && rawWords >= 10000;
-  const hasMultiAuthorOutline = outlineHasMarkers || (outlineHasStructure && contentLooksMultiAuthor);
+  const hasMultiAuthorOutline = isCompletedMultiAuthorOutline(draft.outline, draft.content);
 
   const canResumeContent = hasMultiAuthorOutline && rawContent && rawChapterCount >= 2 && rawWords >= 3000;
 
@@ -12076,50 +12096,58 @@ async function getExistingTitleSet(): Promise<Set<string>> {
   return titles;
 }
 
-function isDuplicateTitle(candidate: string, existing: Set<string>): boolean {
+export function isDuplicateTitle(candidate: string, existing: Set<string>): boolean {
   const normalized = candidate.trim().toLowerCase();
   if (existing.has(normalized)) return true;
   for (const existingTitle of Array.from(existing)) {
     if (areTitlesSimilar(candidate, existingTitle).similar) return true;
+    if (classifyTitleMatch(candidate, existingTitle) !== null) return true;
   }
   return false;
 }
 
-function parseResearchedTitleIdeas(raw: string): ResearchedTitleIdea[] {
+export function parseResearchedTitleIdeas(raw: string): ResearchedTitleIdea[] {
   const parsed = JSON.parse(raw || "{}");
-  return (parsed.ideas || []).map((idea: ResearchedTitleIdea) => ({
-    title: extractCleanTitle(idea.title || ""),
-    genre: idea.genre || "Fiction",
-    topic: idea.topic || idea.description || idea.title,
-    description: idea.description || idea.topic || "",
-    outline: Array.isArray(idea.outline)
+  return (parsed.ideas || []).map((idea: ResearchedTitleIdea) => {
+    const outline = Array.isArray(idea.outline)
       ? idea.outline.map((item) => String(item || "").trim()).filter(Boolean).join("\n")
-      : String(idea.outline || "").trim(),
-    source: idea.source === "customer_request" ? "customer_request" : "trending",
-    requestId: idea.requestId ?? undefined,
-    rationale: idea.rationale || "",
-    writingBrief: idea.writingBrief
-      ? {
-          targetAudience: idea.writingBrief.targetAudience || idea.rationale || "General readers",
-          marketRationale: idea.writingBrief.marketRationale || idea.rationale || "",
-          toneAndVoice: idea.writingBrief.toneAndVoice || "",
-          dialogueGuidance: idea.writingBrief.dialogueGuidance || "",
-          characterVoices: Array.isArray(idea.writingBrief.characterVoices) ? idea.writingBrief.characterVoices : [],
-          narrativeBeats: Array.isArray(idea.writingBrief.narrativeBeats) ? idea.writingBrief.narrativeBeats : [],
-          themes: Array.isArray(idea.writingBrief.themes) ? idea.writingBrief.themes : [],
-          outlineGuidance: idea.writingBrief.outlineGuidance || idea.outline || "",
-        }
-      : {
-          targetAudience: idea.rationale || "Today's ebook readers",
-          marketRationale: idea.rationale || "",
-          toneAndVoice: `Compelling ${idea.genre || "fiction"} voice suited for digital readers`,
-          dialogueGuidance: "Natural, distinct character voices; dialogue reveals personality and advances plot",
-          characterVoices: [],
-          narrativeBeats: [idea.topic || idea.description].filter(Boolean),
-          themes: [],
-          outlineGuidance: idea.outline || "",
-        },
-  }));
+      : String(idea.outline || "").trim();
+    const rawGuidance = idea.writingBrief?.outlineGuidance;
+    const outlineGuidance = Array.isArray(rawGuidance)
+      ? rawGuidance.map((item) => String(item || "").trim()).filter(Boolean).join("\n")
+      : String(rawGuidance || "").trim() || outline;
+    return {
+      title: extractCleanTitle(idea.title || ""),
+      genre: idea.genre || "Fiction",
+      topic: idea.topic || idea.description || idea.title,
+      description: idea.description || idea.topic || "",
+      outline,
+      source: idea.source === "customer_request" ? "customer_request" : "trending",
+      requestId: idea.requestId ?? undefined,
+      rationale: idea.rationale || "",
+      writingBrief: idea.writingBrief
+        ? {
+            targetAudience: idea.writingBrief.targetAudience || idea.rationale || "General readers",
+            marketRationale: idea.writingBrief.marketRationale || idea.rationale || "",
+            toneAndVoice: idea.writingBrief.toneAndVoice || "",
+            dialogueGuidance: idea.writingBrief.dialogueGuidance || "",
+            characterVoices: Array.isArray(idea.writingBrief.characterVoices) ? idea.writingBrief.characterVoices : [],
+            narrativeBeats: Array.isArray(idea.writingBrief.narrativeBeats) ? idea.writingBrief.narrativeBeats : [],
+            themes: Array.isArray(idea.writingBrief.themes) ? idea.writingBrief.themes : [],
+            outlineGuidance,
+          }
+        : {
+            targetAudience: idea.rationale || "Today's ebook readers",
+            marketRationale: idea.rationale || "",
+            toneAndVoice: `Compelling ${idea.genre || "fiction"} voice suited for digital readers`,
+            dialogueGuidance: "Natural, distinct character voices; dialogue reveals personality and advances plot",
+            characterVoices: [],
+            narrativeBeats: [idea.topic || idea.description].filter(Boolean),
+            themes: [],
+            outlineGuidance: outline,
+          },
+    };
+  });
 }
 
 async function generateReplacementTitleIdeas(
@@ -12128,7 +12156,7 @@ async function generateReplacementTitleIdeas(
   focusNotes: string,
 ): Promise<ResearchedTitleIdea[]> {
   const response = await getContentClient().chat.completions.create({
-    model: "gpt-6.1-sol",
+    model: getResearchChatModel(),
     messages: [
       {
         role: "system",
@@ -12230,7 +12258,7 @@ export async function researchAndCreateTitlePlacers(options: ResearchTitlesOptio
       : "";
 
   const response = await getContentClient().chat.completions.create({
-    model: "gpt-4o-mini",
+    model: getResearchChatModel(),
     messages: [
       {
         role: "system",
@@ -12352,6 +12380,7 @@ ${existingSample.length ? `\nAVOID titles similar to these existing EbookGamez t
           genre: idea.genre,
           topic,
           description: storedDescription,
+          outline: idea.outline,
           suggestedPrice: "12.99",
           status: "draft",
         })
@@ -18796,13 +18825,6 @@ export async function createOriginalArtPreview(draftId: number, styleId: ModelSt
     draftId,
     creativeBrief,
   );
-  const previewCover = await addTextOverlayToCover(
-    backgroundBuffer,
-    title,
-    "EbookGamez",
-    genre,
-    draftId,
-  );
 
   pruneOriginalArtPreviews();
   const previewId = randomUUID();
@@ -18819,7 +18841,7 @@ export async function createOriginalArtPreview(draftId: number, styleId: ModelSt
 
   return {
     previewId,
-    previewImage: `data:image/png;base64,${previewCover.toString("base64")}`,
+    previewImage: `data:image/png;base64,${backgroundBuffer.toString("base64")}`,
     title,
     styleId,
   };
@@ -18844,33 +18866,22 @@ export async function applyOriginalArtPreview(draftId: number, previewId: string
     throw new Error("This book changed after the preview was made. Generate a fresh preview before applying it.");
   }
 
-  const coverBuffer = await addTextOverlayToCover(
-    preview.backgroundBuffer,
-    preview.title,
-    "EbookGamez",
-    draft.genre || "Fiction",
-    draftId,
-  );
   const timestamp = Date.now();
   const backgroundUrl = await saveCoverFile(
     preview.backgroundBuffer,
     `opt-in-ai-bg-${draftId}-${timestamp}.png`,
   );
-  const coverUrl = await saveCoverFile(
-    coverBuffer,
-    `opt-in-ai-cover-${draftId}-${timestamp}.png`,
-  );
   await db.update(draftEbooks)
     .set({
       backgroundUrl,
-      coverUrl,
+      coverUrl: null,
       coverStyleId: preview.styleId,
-      overlayApproved: true,
+      overlayApproved: false,
     })
     .where(eq(draftEbooks.id, draftId));
 
   pendingOriginalArtPreviews.delete(previewId);
-  return { backgroundUrl, coverUrl, styleId: preview.styleId };
+  return { backgroundUrl, coverUrl: null, styleId: preview.styleId };
 }
 
 // Regenerate backgrounds for selected ebooks with style option.
