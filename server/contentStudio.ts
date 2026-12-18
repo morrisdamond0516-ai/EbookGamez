@@ -61,7 +61,9 @@ import {
   outlineDescriptionKey,
   findIllegalAdjacentIllustrations,
   injectOutlineIllustrationSlots,
+  insertIllustrationMarkerInChapter,
   prunePendingMarkersNotInOutline,
+  resolveChapterIllustrationPolicy,
 } from "@shared/outlineIllustrations";
 import {
   isEducationalGenre,
@@ -6375,7 +6377,7 @@ Format: Start with "## Chapter ${chapterNum}: [Chapter Title]" then write the fu
     let hasRepairIllustrationIssues = false;
     if (isVisualEnhancedGenre(genre)) {
       const repairChMatches = [...currentContent.matchAll(/##\s*Chapter\s+(\d+)/gi)];
-      const repairIllQuality = checkIllustrationQuality(currentContent, repairChMatches, genre);
+      const repairIllQuality = checkIllustrationQuality(currentContent, repairChMatches, genre, outline);
       if (repairIllQuality.issues.length > 0) {
         hasRepairIllustrationIssues = repairIllQuality.hasBlockingIssues;
         for (const issue of repairIllQuality.issues) {
@@ -6571,7 +6573,23 @@ export function checkIllustrationQuality(
     const chapterText = content.substring(chapterStart, chapterEnd);
     const chIllustrations = (chapterText.match(/\[ILLUSTRATION:/g) || []).length;
     const chResolved = (chapterText.match(/\[ILLUSTRATION:\s*\/(?:uploads|objstore)\/illustrations\//g) || []).length;
-    // High illustration counts are OK when images match the story — no density cap.
+    const chapterPolicy = resolveChapterIllustrationPolicy(genre, outline, chapterNum, outlineSlots);
+    if (chIllustrations > chapterPolicy.allowedMax) {
+      hasBlockingIssues = true;
+      if (chapterPolicy.reason === "outline") {
+        issues.push(
+          `Ch${chapterNum} has ${chIllustrations} illustration(s), exceeding the ${chapterPolicy.allowedMax} specified by the outline`,
+        );
+      } else if (chapterPolicy.reason === "genre") {
+        issues.push(
+          `Ch${chapterNum} has ${chIllustrations} illustration(s), exceeding the ${chapterPolicy.allowedMax} per-chapter limit for ${genre}`,
+        );
+      } else {
+        issues.push(
+          `Ch${chapterNum} has ${chIllustrations} illustration(s), exceeding the default limit of ${chapterPolicy.allowedMax} per chapter (neither the outline nor the genre called for more)`,
+        );
+      }
+    }
     if (minResolvedPerChapter > 0 && chapterMatches.length > 0 && chResolved < minResolvedPerChapter) {
       if (outlineDriven) {
         const chapterOutlineSlots = outlineSlots.filter((s) => s.chapterNum === chapterNum);
@@ -8639,22 +8657,24 @@ async function injectIllustrationMarkersInternal(
   if (chapters.length === 0) return content;
 
   const GLOBAL_MAX = 30;
-  const maxTotal = Math.min(chapters.length * 3, GLOBAL_MAX);
-  const basePerChapter = Math.floor(maxTotal / chapters.length);
-  let remainder = maxTotal - (basePerChapter * chapters.length);
+  const genreCapPerChapter = Math.max(1, Math.min(getIllustrationCapForGenre(genre), 4));
+  const maxTotal = Math.min(chapters.length * genreCapPerChapter, GLOBAL_MAX);
+  const basePerChapter = Math.min(genreCapPerChapter, Math.max(1, Math.floor(maxTotal / chapters.length)));
+  let remainder = Math.max(0, maxTotal - (basePerChapter * chapters.length));
   const chapterBudgets = chapters.map((_, i) => {
-    const extra = i < remainder ? 1 : 0;
-    return Math.max(1, basePerChapter + extra);
+    const extra = i < remainder && basePerChapter < genreCapPerChapter ? 1 : 0;
+    return Math.min(genreCapPerChapter, Math.max(1, basePerChapter + extra));
   });
   let totalInjected = 0;
   let updatedContent = content;
 
-  console.log(`[Illustration Inject] "${title}" — ${chapters.length} chapters, ${maxTotal} total budget, ~${basePerChapter}-${basePerChapter + 1} per chapter (style: ${visualConfig.illustrationStyle})...`);
+  console.log(`[Illustration Inject] "${title}" — ${chapters.length} chapters, ${maxTotal} total budget, max ${genreCapPerChapter} per chapter (style: ${visualConfig.illustrationStyle})...`);
 
   for (let chapterIdx = 0; chapterIdx < chapters.length; chapterIdx++) {
     const chapter = chapters[chapterIdx];
     if (totalInjected >= maxTotal) break;
-    const chapterTitle = chapter.split('\n')[0].replace(/^##\s*/, '').trim();
+    const chapterHeadingLine = chapter.split('\n')[0];
+    const chapterTitle = chapterHeadingLine.replace(/^##\s*/, '').trim();
     if (!chapterTitle || chapterTitle.length < 3) continue;
 
     const remaining = Math.min(chapterBudgets[chapterIdx], maxTotal - totalInjected);
@@ -8667,7 +8687,7 @@ async function injectIllustrationMarkersInternal(
             role: "system",
             content: `You are an illustration placement specialist for ${genre} books. Your job is to read a chapter and suggest exactly where illustration markers should be placed, and what each illustration should depict.
 
-IMPORTANT: Use as few illustrations as possible while still enhancing the reader's experience. Each illustration costs money to generate, so only place a marker when an image would genuinely help the reader understand something better or when the visual impact is truly worth it. Skip sections where text alone is sufficient. Aim for quality over quantity — most books need 1-2 illustrations per chapter at most. Only place more if this chapter is exceptionally visual (e.g., a step-by-step technique, a key diagram, or a vivid scene that anchors the reader). Return fewer than ${remaining} if the chapter does not warrant that many.
+IMPORTANT: Use as few illustrations as possible while still enhancing the reader's experience. Each illustration costs money to generate, so only place a marker when an image would genuinely help the reader understand something better or when the visual impact is truly worth it. Skip sections where text alone is sufficient. ${genreCapPerChapter === 1 ? "Place at most 1 illustration in this chapter." : `Aim for quality over quantity — place at most ${remaining} illustration(s) in this chapter, and return fewer if the chapter does not warrant that many.`}
 
 NEVER place two illustration markers back-to-back unless the book outline explicitly lists consecutive [ILLUSTRATION:] markers for that chapter. Leave at least one full paragraph of text between markers unless the outline calls for adjacent images.
 
@@ -8690,20 +8710,27 @@ Return up to ${remaining} illustration placements, but return FEWER if the chapt
       const parsed = JSON.parse(raw);
       const placements: { after: string; description: string }[] = Array.isArray(parsed) ? parsed : (parsed.illustrations || parsed.placements || parsed.markers || []);
 
+      let chapterInjected = 0;
       for (const p of placements) {
-        if (totalInjected >= maxTotal) break;
+        if (totalInjected >= maxTotal || chapterInjected >= remaining) break;
         if (!p.after || !p.description) continue;
 
-        const afterIdx = updatedContent.indexOf(p.after);
-        if (afterIdx === -1) continue;
+        // Recompute chapter bounds in updatedContent so insertions never shift into an earlier chapter.
+        const currentHeadings = [...updatedContent.matchAll(/^## .+$/gm)];
+        const headingMatch = currentHeadings.find((m) => m[0].trim() === chapterHeadingLine.trim());
+        if (!headingMatch || headingMatch.index === undefined) continue;
+        const headingIdx = currentHeadings.indexOf(headingMatch);
+        const chStart = headingMatch.index;
+        const chEnd = headingIdx + 1 < currentHeadings.length ? currentHeadings[headingIdx + 1].index! : updatedContent.length;
 
-        const insertPos = afterIdx + p.after.length;
-        const marker = `\n\n[ILLUSTRATION: ${p.description}]\n\n`;
-        updatedContent = updatedContent.substring(0, insertPos) + marker + updatedContent.substring(insertPos);
+        const inserted = insertIllustrationMarkerInChapter(updatedContent, chStart, chEnd, p.after, p.description);
+        if (!inserted.inserted) continue;
+        updatedContent = inserted.content;
         totalInjected++;
+        chapterInjected++;
       }
 
-      console.log(`[Illustration Inject] "${chapterTitle}" — injected ${placements.length} markers`);
+      console.log(`[Illustration Inject] "${chapterTitle}" — injected ${chapterInjected} marker(s)`);
     } catch (err: any) {
       throwIfGenerationCancelled();
       console.error(`[Illustration Inject] Failed for chapter "${chapterTitle}":`, err.message);
@@ -12749,13 +12776,15 @@ async function generateIllustrationsInternal(content: string, genre: string, tit
   if (!visualConfig) return content;
 
   let workingContent = content;
+  let draftOutline: string | null = null;
   if (saveDraftId) {
     const [row] = await db
       .select({ outline: draftEbooks.outline })
       .from(draftEbooks)
       .where(eq(draftEbooks.id, saveDraftId));
-    if (parseOutlineIllustrationSlots(row?.outline).length > 0) {
-      const pruned = prunePendingMarkersNotInOutline(workingContent, row?.outline);
+    draftOutline = row?.outline ?? null;
+    if (parseOutlineIllustrationSlots(draftOutline).length > 0) {
+      const pruned = prunePendingMarkersNotInOutline(workingContent, draftOutline);
       if (pruned.removed > 0) {
         workingContent = pruned.content;
         console.log(`[Illustrations] "${title}" — pruned ${pruned.removed} pending marker(s) not in outline`);
@@ -12765,7 +12794,7 @@ async function generateIllustrationsInternal(content: string, genre: string, tit
       // re-place outline-exact slots so generation can proceed.
       const remaining = (workingContent.match(/\[ILLUSTRATION:/gi) || []).length;
       if (remaining === 0) {
-        const reinjected = injectOutlineIllustrationSlots(workingContent, parseOutlineIllustrationSlots(row?.outline));
+        const reinjected = injectOutlineIllustrationSlots(workingContent, parseOutlineIllustrationSlots(draftOutline));
         if (reinjected.injected > 0) {
           workingContent = reinjected.content;
           console.log(`[Illustrations] "${title}" — re-injected ${reinjected.injected} outline marker(s) after prune wiped content`);
@@ -12816,13 +12845,15 @@ async function generateIllustrationsInternal(content: string, genre: string, tit
     return content;
   }
 
-  const MAX_IMAGES_PER_CHAPTER = getIllustrationCapForGenre(genre);
+  const outlineSlotsForCap = parseOutlineIllustrationSlots(draftOutline);
   const chapterLines = content.split('\n');
-  const chapterBounds: { start: number; end: number }[] = [];
+  const chapterBounds: { start: number; end: number; chapterNum: number }[] = [];
   for (let li = 0; li < chapterLines.length; li++) {
     const trimmed = chapterLines[li].trim();
     if (/^##\s+/.test(trimmed)) {
-      chapterBounds.push({ start: li, end: chapterLines.length });
+      const numMatch = trimmed.match(/^##\s*Chapter\s+(\d+)/i);
+      const chapterNum = numMatch ? parseInt(numMatch[1], 10) : chapterBounds.length + 1;
+      chapterBounds.push({ start: li, end: chapterLines.length, chapterNum });
       if (chapterBounds.length > 1) {
         chapterBounds[chapterBounds.length - 2].end = li;
       }
@@ -12832,19 +12863,23 @@ async function generateIllustrationsInternal(content: string, genre: string, tit
     const markersToRemove: string[] = [];
     const skipCapTrim = isActivityOrWorkbookGenre(genre);
     for (const bound of chapterBounds) {
+      const chapterPolicy = resolveChapterIllustrationPolicy(genre, draftOutline, bound.chapterNum, outlineSlotsForCap);
       const chapterText = chapterLines.slice(bound.start, bound.end).join('\n');
       const allInChapter = [...chapterText.matchAll(/\[ILLUSTRATION:\s*(.+?)\]/gi)];
       const existingImages = allInChapter.filter(m => {
         const src = m[1].trim();
         return src.startsWith("/") || src.startsWith("http");
       }).length;
-      if (!skipCapTrim && existingImages >= MAX_IMAGES_PER_CHAPTER) {
+      if (!skipCapTrim) {
         const pendingInChapter = allInChapter.filter(m => {
           const src = m[1].trim();
           return !(src.startsWith("/") || src.startsWith("http"));
         });
-        for (const pm of pendingInChapter) {
-          markersToRemove.push(pm[0]);
+        const allowedPending = Math.max(0, chapterPolicy.allowedMax - existingImages);
+        if (pendingInChapter.length > allowedPending) {
+          for (const pm of pendingInChapter.slice(allowedPending)) {
+            markersToRemove.push(pm[0]);
+          }
         }
       }
     }
@@ -12854,7 +12889,7 @@ async function generateIllustrationsInternal(content: string, genre: string, tit
         content = content.replace(marker, '');
       }
       matches = matches.filter(m => !markersToRemove.includes(m[0]));
-      console.log(`[Illustrations] Stripped ${markersToRemove.length} pending text markers from chapters already having ${MAX_IMAGES_PER_CHAPTER}+ images in "${title}"`);
+      console.log(`[Illustrations] Stripped ${markersToRemove.length} excess pending text marker(s) beyond per-chapter outline/genre allowance in "${title}"`);
     }
   }
 

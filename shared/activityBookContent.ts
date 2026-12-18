@@ -34,10 +34,49 @@ export function needsInteriorIllustrations(genre: string | null | undefined): bo
   return isActivityOrWorkbookGenre(genre) && !isPlannerGenre(genre);
 }
 
-/** Max generated illustrations per chapter (activity books need more puzzle pages). */
+const MULTI_ILLUSTRATION_GENRES = [
+  "comics",
+  "graphic novel",
+  "photography",
+  "coloring",
+  "art book",
+  "art & design",
+  "education / learning",
+  "textbook",
+  "workbook",
+  "tutorial",
+  "reference book",
+  "activity book",
+  "quote book",
+  "journal",
+  "fashion & beauty",
+  "cookbook",
+  "diy / crafts",
+  "sports & fitness",
+  "travel",
+  "home décor",
+  "home decor",
+  "technical manual",
+  "music",
+  "gaming",
+];
+
+/** Genres whose format inherently calls for multiple illustrations per chapter. */
+export function isMultiIllustrationGenre(genre: string | null | undefined): boolean {
+  if (!genre || isPlannerGenre(genre)) return false;
+  const g = genre.toLowerCase();
+  return MULTI_ILLUSTRATION_GENRES.some((kw) => g.includes(kw));
+}
+
+/**
+ * Default max generated illustrations per chapter when the outline does not specify more.
+ * Novels and standard books default to 1 per chapter; visual/activity genres allow more.
+ */
 export function getIllustrationCapForGenre(genre: string | null | undefined): number {
   if (isPlannerGenre(genre)) return 0;
-  return isActivityOrWorkbookGenre(genre) ? 12 : 2;
+  if (isActivityOrWorkbookGenre(genre)) return 12;
+  if (isMultiIllustrationGenre(genre)) return 4;
+  return 1;
 }
 
 /** Block publish/storefront when puzzle art or markers are incomplete. */

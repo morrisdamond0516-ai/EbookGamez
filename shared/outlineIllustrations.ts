@@ -7,7 +7,84 @@
 import {
   countResolvedIllustrationMarkers,
   countUnprocessedIllustrationMarkers,
+  getIllustrationCapForGenre,
+  isActivityOrWorkbookGenre,
+  isPlannerGenre,
 } from "./activityBookContent";
+
+export type ChapterIllustrationPolicy = {
+  allowedMax: number;
+  outlineSpecified: number;
+  genreDefault: number;
+  reason: "planner" | "outline" | "genre" | "default";
+};
+
+/**
+ * Shared authority for how many illustrations a chapter may have.
+ * Both illustration generation and the Quality Gate consult this so the outline
+ * tells the Quality Gate when more (or fewer) images than the default 1/chapter were requested.
+ */
+export function resolveChapterIllustrationPolicy(
+  genre: string | null | undefined,
+  outline: string | null | undefined,
+  chapterNum: number,
+  preparsedSlots?: OutlineIllustrationSlot[],
+): ChapterIllustrationPolicy {
+  if (isPlannerGenre(genre)) {
+    return { allowedMax: 0, outlineSpecified: 0, genreDefault: 0, reason: "planner" };
+  }
+
+  const genreDefault = getIllustrationCapForGenre(genre);
+  const slots = preparsedSlots ?? parseOutlineIllustrationSlots(outline);
+  const chapterSpecific = slots.filter((s) => s.chapterNum > 0);
+  const reasonableCeiling = isActivityOrWorkbookGenre(genre) ? 12 : 6;
+
+  if (chapterSpecific.length > 0) {
+    const chapterCount = chapterSpecific.filter((s) => s.chapterNum === chapterNum).length;
+    return {
+      allowedMax: Math.min(chapterCount, reasonableCeiling),
+      outlineSpecified: chapterCount,
+      genreDefault,
+      reason: "outline",
+    };
+  }
+
+  return {
+    allowedMax: genreDefault,
+    outlineSpecified: 0,
+    genreDefault,
+    reason: genreDefault > 1 ? "genre" : "default",
+  };
+}
+
+/**
+ * Insert a backup illustration marker strictly inside [chStart, chEnd) so a phrase
+ * that also appears in an earlier chapter can never pull the image backwards.
+ */
+export function insertIllustrationMarkerInChapter(
+  content: string,
+  chStart: number,
+  chEnd: number,
+  afterSnippet: string,
+  description: string,
+): { content: string; inserted: boolean } {
+  if (!afterSnippet || !description) return { content, inserted: false };
+  const safeStart = Math.max(0, chStart);
+  const safeEnd = Math.min(content.length, chEnd);
+  if (safeStart >= safeEnd) return { content, inserted: false };
+
+  const afterIdx = content.indexOf(afterSnippet, safeStart);
+  if (afterIdx === -1 || afterIdx + afterSnippet.length > safeEnd) {
+    return { content, inserted: false };
+  }
+
+  const insertPos = afterIdx + afterSnippet.length;
+  const marker = `\n\n[ILLUSTRATION: ${description}]\n\n`;
+  return {
+    content: content.substring(0, insertPos) + marker + content.substring(insertPos),
+    inserted: true,
+  };
+}
 
 export type OutlineIllustrationSlot = {
   chapterNum: number;
