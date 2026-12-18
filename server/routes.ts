@@ -4165,7 +4165,8 @@ Sitemap: https://ebookgamez.com/sitemap.xml
       const genre = draft.genre || "General";
       const words = content.split(/\s+/).length;
       const isColoringBook = genre.toLowerCase().includes("coloring");
-      const minWords = isColoringBook ? 100 : 5000;
+      const isPictureBook = isChildrensPictureBookContent(content, genre);
+      const minWords = isColoringBook ? 100 : isPictureBook ? 24 : 5000;
       if (words < minWords) {
         return res.status(400).json({ error: `Word count ${words} is below minimum ${minWords}. Cannot publish.` });
       }
@@ -4226,7 +4227,8 @@ Sitemap: https://ebookgamez.com/sitemap.xml
       const genre = draftAfterReset.genre || "General";
       const words = content.split(/\s+/).length;
       const isColoringBook = genre.toLowerCase().includes("coloring");
-      const minWords = isColoringBook ? 100 : 5000;
+      const isPictureBook = isChildrensPictureBookContent(content, genre);
+      const minWords = isColoringBook ? 100 : isPictureBook ? 24 : 5000;
       if (words < minWords) {
         return res.status(400).json({ error: `Word count ${words} is below minimum ${minWords}. Cannot publish.` });
       }
