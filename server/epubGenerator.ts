@@ -14,6 +14,11 @@ import { draftEbooks, books } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { downloadBufferFromObjStore } from "./objectStorage";
 import { loadCoverBuffer } from "./bookExportPack";
+import { cleanCatalogDescription } from "@shared/catalogDescription";
+import { isChildrensPictureBookContent } from "@shared/childrensBookProfiles";
+
+/** "Chapter 3: Page 3 — Ah... Ah..." → picture-book story page. */
+const PICTURE_PAGE_TITLE = /^(?:Chapter\s+\d+\s*:\s*)?Page\s+\d+\s*(?:[—–:\-]\s*)?/i;
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -79,27 +84,48 @@ function parseIllustrationMarker(inner: string): { url: string | null; caption: 
   return { url: null, caption: inner.trim() };
 }
 
+/** True when a ## heading should start a new spine chapter (not a section). */
+function isSpineChapterTitle(title: string): boolean {
+  return /^(Chapter\s+\d+|Part\s+\d+|Day\s+\d+|Unit\s+\d+|Lesson\s+\d+|About\b|Introduction\b|Conclusion\b|Prologue\b|Epilogue\b|Foreword\b|Afterword\b|Appendix\b|Preface\b|Disclaimer\b)/i.test(
+    title.trim(),
+  );
+}
+
 /**
- * Parse the full Markdown content string into chapters.
- * Handles: # Chapter N, ## Heading, plain "Chapter N" prefixes.
- * `imageMap` maps source URL → embedded filename under images/.
+ * Parse the full Markdown content string into spine chapters.
+ *
+ * Spine breaks on `# …`, `## Chapter/Part/About/…`, or plain "Chapter N" lines.
+ * Other `##` section headers and all `###` stay inside the chapter as <h2>/<h3>.
+ * (Splitting every ##/### produced 400–500 files — D2D/Kobo reject those.)
  */
-function parseChapters(content: string, imageMap: Map<string, string> = new Map()): ParsedChapter[] {
+export function parseChapters(
+  content: string,
+  imageMap: Map<string, string> = new Map(),
+  opts?: { pictureBook?: boolean },
+): ParsedChapter[] {
   const paragraphs = content.split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
-  const chapterPattern = /^#{1,3}\s+(.*)/;
+  const mdHeading = /^(#{1,3})\s+(.+)/;
   const plainPattern = /^(Chapter\s+[\dIVXLCDM]+(?:\s*[.:\-—]\s*.*)?|Part\s+[\dIVXLCDM]+(?:\s*[.:\-—]\s*.*)?|Prologue|Epilogue|Foreword|Introduction|Conclusion|Afterword)/i;
 
   const rawChapters: { title: string; paras: string[] }[] = [];
   let current: { title: string; paras: string[] } = { title: "Introduction", paras: [] };
 
   for (const para of paragraphs) {
-    const mdMatch = para.match(chapterPattern);
-    const plainMatch = !mdMatch ? para.match(plainPattern) : null;
+    const mdMatch = para.match(mdHeading);
+    const hashes = mdMatch?.[1] || "";
+    const mdTitle = (mdMatch?.[2] || "").trim();
+    const isSpineMd =
+      !!mdMatch &&
+      (hashes === "#" || (hashes === "##" && isSpineChapterTitle(mdTitle)));
+    const plainMatch = !isSpineMd ? para.match(plainPattern) : null;
 
-    if (mdMatch || (plainMatch && para.split(/\s+/).length <= 8)) {
+    if (isSpineMd || (plainMatch && para.split(/\s+/).length <= 8)) {
       if (current.paras.length > 0) rawChapters.push(current);
-      const rawTitle = mdMatch ? mdMatch[1] : para;
-      current = { title: rawTitle.replace(/^#{1,3}\s*/, "").trim(), paras: [] };
+      const rawTitle = isSpineMd ? mdTitle : para;
+      current = { title: String(rawTitle).replace(/^#{1,3}\s*/, "").trim(), paras: [] };
+      // Heading followed by body on the next line (single newline) — keep the body.
+      const rest = isSpineMd ? para.split("\n").slice(1).join("\n").trim() : "";
+      if (rest) current.paras.push(rest);
     } else {
       current.paras.push(para);
     }
@@ -108,8 +134,23 @@ function parseChapters(content: string, imageMap: Map<string, string> = new Map(
     rawChapters.push(current);
   }
 
-  return rawChapters.map((ch, idx) => {
+  // Drop empty title-only shells (e.g. `# Book Title` with no body before ## Chapter 1)
+  const isSceneBreak = (p: string) =>
+    /^(\*{3,}|-{3,}|_{3,}|\*\s*\*\s*\*|—\s*—\s*—)$/.test(p);
+  const chaptersWithBody = rawChapters.filter(
+    (ch) => ch.paras.some((p) => !isSceneBreak(p)),
+  );
+  const usable = (chaptersWithBody.length > 0 ? chaptersWithBody : rawChapters).map((ch) => {
+    const paras = [...ch.paras];
+    while (paras.length > 1 && isSceneBreak(paras[paras.length - 1])) paras.pop();
+    return { ...ch, paras };
+  });
+
+  return usable.map((ch, idx) => {
     const chId = slugify(ch.title, idx + 1);
+    if (opts?.pictureBook && PICTURE_PAGE_TITLE.test(ch.title)) {
+      return buildPictureBookPage(ch, chId, imageMap);
+    }
     const bodyLines: string[] = [];
 
     for (const para of ch.paras) {
@@ -150,8 +191,19 @@ function parseChapters(content: string, imageMap: Map<string, string> = new Map(
         continue;
       }
       // Scene break
-      if (/^(\*{3,}|-{3,}|_{3,}|\*\s*\*\s*\*|—\s*—\s*—)$/.test(para)) {
+      if (isSceneBreak(para)) {
         bodyLines.push(`<p class="scene-break">* * *</p>`);
+        continue;
+      }
+      // In-chapter ## / ### (section headers that are not spine breaks)
+      const h2Match = para.match(/^##\s+(.+)/);
+      if (h2Match) {
+        bodyLines.push(`<h2>${xmlEscape(h2Match[1].trim())}</h2>`);
+        continue;
+      }
+      const h3Match = para.match(/^###\s+(.+)/);
+      if (h3Match) {
+        bodyLines.push(`<h3>${xmlEscape(h3Match[1].trim())}</h3>`);
         continue;
       }
       // Sub-heading inside chapter (bold-only line or short all-caps)
@@ -191,6 +243,57 @@ function parseChapters(content: string, imageMap: Map<string, string> = new Map(
   });
 }
 
+/**
+ * Picture-book story page — matches the flipbook reader: big bold story text, the
+ * illustration on its own page, no "Chapter N: Page N" heading and no visible caption
+ * (the caption stays as image alt text for accessibility).
+ */
+function buildPictureBookPage(
+  ch: { title: string; paras: string[] },
+  chId: string,
+  imageMap: Map<string, string>,
+): ParsedChapter {
+  const shortTitle = ch.title.replace(PICTURE_PAGE_TITLE, "").trim() || ch.title;
+  const textLines: string[] = [];
+  const art: string[] = [];
+  for (const para of ch.paras) {
+    for (const raw of para.split("\n")) {
+      const line = raw.trim();
+      if (!line || /^(\*{3,}|-{3,}|_{3,})$/.test(line)) continue;
+      const illust = line.match(/^\[ILLUSTRATION:\s*(.*?)\]$/i);
+      if (illust) {
+        const { url, caption } = parseIllustrationMarker(illust[1]);
+        const embedded = url ? imageMap.get(url) : undefined;
+        if (embedded) {
+          art.push(
+            `<div class="pb-illustration"><img src="../images/${xmlEscape(embedded)}" alt="${xmlEscape(caption)}"/></div>`,
+          );
+        }
+        continue;
+      }
+      textLines.push(`<p>${paraToXhtml(line)}</p>`);
+    }
+  }
+  const xhtml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="en" lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>${xmlEscape(shortTitle)}</title>
+  <link rel="stylesheet" type="text/css" href="../stylesheet.css"/>
+</head>
+<body>
+  <section epub:type="chapter" class="pb-page">
+    <div class="pb-text">
+      ${textLines.join("\n      ")}
+    </div>
+    ${art.join("\n    ")}
+  </section>
+</body>
+</html>`;
+  return { id: chId, filename: `chapters/${chId}.xhtml`, title: shortTitle, xhtml };
+}
+
 /** Collect unique illustration / markdown image URLs from manuscript. */
 function collectImageUrls(content: string): string[] {
   const urls = new Set<string>();
@@ -207,7 +310,11 @@ function collectImageUrls(content: string): string[] {
 async function loadIllustrationBuffer(url: string): Promise<Buffer | null> {
   try {
     if (url.startsWith("/objstore/")) {
-      const buf = await downloadBufferFromObjStore(url);
+      const localMirror = path.join(process.cwd(), "uploads", url.replace(/^\/objstore\//, ""));
+      if (fs.existsSync(localMirror) && fs.statSync(localMirror).size > 500) {
+        return fs.readFileSync(localMirror);
+      }
+      const buf = await downloadBufferFromObjStore(url).catch(() => null);
       if (buf?.length) return buf;
     }
     if (url.startsWith("/uploads/")) {
@@ -295,6 +402,27 @@ p.caption {
   break-after: page;
 }
 .cover-page img { max-width: 100%; height: auto; }
+.pb-page { margin: 0; padding: 0; page-break-before: always; break-before: page; }
+.pb-text {
+  font-family: "Libre Baskerville", Georgia, serif;
+  text-align: center;
+  padding: 3em 1em 2em;
+}
+.pb-text p {
+  font-size: 1.7em;
+  font-weight: bold;
+  line-height: 1.5;
+  text-indent: 0;
+  margin: 0 0 0.6em;
+}
+.pb-illustration {
+  text-align: center;
+  margin: 0;
+  page-break-before: always;
+  break-before: page;
+  page-break-inside: avoid;
+}
+.pb-illustration img { width: 100%; max-height: 95vh; height: auto; }
 code { font-family: monospace; }
 strong { font-weight: bold; }
 em { font-style: italic; }`;
@@ -402,8 +530,9 @@ function buildNcx(meta: EpubMeta, chapters: ParsedChapter[]): string {
     <content src="${ch.filename}"/>
   </navPoint>`).join("\n");
 
+  // EPUB 3 forbids external identifiers in DOCTYPE (epubcheck OPF-073).
+  // D2D validates with Epubcheck — keep NCX but omit the Daisy DTD line.
   return `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE ncx PUBLIC "-//NISO//DTD ncx 2005-1//EN" "http://www.daisy.org/z3986/2005/ncx-2005-1.dtd">
 <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1" xml:lang="en">
   <head>
     <meta name="dtb:uid" content="urn:uuid:${meta.uuid}"/>
@@ -442,10 +571,9 @@ ${tocItems}
 </html>`;
 }
 
-/** Strip URLs / sync junk from author & description for KDP metadata. */
+/** Strip URLs / sync junk / writing briefs from author & description for store metadata. */
 export function sanitizeKdpMetadataText(s: string): string {
-  return (s || "")
-    .replace(/---PROD_SYNC---[\s\S]*?---END_PROD_SYNC---/gi, "")
+  return cleanCatalogDescription(s || "")
     .replace(/https?:\/\/\S+/gi, "")
     .replace(/\bEBOOKGAMEZ\.COM\b/gi, "EbookGamez")
     .replace(/\s+/g, " ")
@@ -485,7 +613,10 @@ async function fetchCoverBuffer(coverUrl: string | null | undefined): Promise<Bu
 
 // ─── Main export ─────────────────────────────────────────────────────────────
 
-export async function generateDistributionEpub(draftId: number): Promise<Buffer> {
+export async function generateDistributionEpub(
+  draftId: number,
+  opts?: { appendMarkdown?: string; authorName?: string; contentOverride?: string },
+): Promise<Buffer> {
   // Fetch draft
   const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
   if (!draft) throw new Error(`Draft ${draftId} not found`);
@@ -500,6 +631,7 @@ export async function generateDistributionEpub(draftId: number): Promise<Buffer>
   } catch {}
   authorName = sanitizeKdpMetadataText(authorName) || "EbookGamez";
   if (/replit|http|www\.|\.com\/|\.app/i.test(authorName)) authorName = "EbookGamez";
+  if (opts?.authorName) authorName = sanitizeKdpMetadataText(opts.authorName) || authorName;
 
   const title = draft.title || "Untitled";
   let description = sanitizeKdpMetadataText(
@@ -509,7 +641,10 @@ export async function generateDistributionEpub(draftId: number): Promise<Buffer>
     description = `A ${draft.genre || "fiction"} novel by ${authorName}.`;
   }
   const genre = draft.genre || "Fiction";
-  const content = draft.content || draft.outline || "";
+  const baseContent = opts?.contentOverride || draft.content || draft.outline || "";
+  const content = opts?.appendMarkdown
+    ? `${baseContent.trimEnd()}\n\n${opts.appendMarkdown.trim()}\n`
+    : baseContent;
 
   const meta: EpubMeta = {
     uuid: crypto.randomUUID(),
@@ -541,7 +676,9 @@ export async function generateDistributionEpub(draftId: number): Promise<Buffer>
     }
   }
 
-  const chapters = parseChapters(content, imageMap);
+  const chapters = parseChapters(content, imageMap, {
+    pictureBook: isChildrensPictureBookContent(baseContent, genre),
+  });
 
   // Fetch cover — always store as real JPEG (fixes PNG-bytes labelled as JPEG)
   const coverUrl = draft.coverUrl || draft.backgroundUrl;
@@ -556,40 +693,32 @@ export async function generateDistributionEpub(draftId: number): Promise<Buffer>
   const hasCover = coverBuffer !== null;
 
   // ── Build ZIP ──
+  // Avoid empty directory entries (META-INF/, OEBPS/) — some store parsers choke.
   const zip = new JSZip();
 
-  // mimetype — MUST be first and uncompressed (STORE)
+  // mimetype — MUST be first and uncompressed (STORE), no extra fields
   zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
-
-  // META-INF
-  zip.folder("META-INF")!.file("container.xml", buildContainerXml());
-
-  // OEBPS root
-  const oebps = zip.folder("OEBPS")!;
-  oebps.file("content.opf", buildContentOpf(meta, chapters, hasCover, imageAssets));
-  oebps.file("toc.ncx", buildNcx(meta, chapters));
-  oebps.file("nav.xhtml", buildNavXhtml(meta, chapters));
-  oebps.file("stylesheet.css", buildStylesheet());
+  zip.file("META-INF/container.xml", buildContainerXml());
+  zip.file("OEBPS/content.opf", buildContentOpf(meta, chapters, hasCover, imageAssets));
+  zip.file("OEBPS/toc.ncx", buildNcx(meta, chapters));
+  zip.file("OEBPS/nav.xhtml", buildNavXhtml(meta, chapters));
+  zip.file("OEBPS/stylesheet.css", buildStylesheet());
   // KDP: do NOT add cover.xhtml HTML page — marketing cover is a separate KDP upload;
   // internal cover is the JPEG declared with properties="cover-image" only.
 
-  const imagesFolder = oebps.folder("images")!;
   if (hasCover && coverBuffer) {
-    imagesFolder.file("cover.jpg", coverBuffer);
+    zip.file("OEBPS/images/cover.jpg", coverBuffer);
   }
   for (const img of imageAssets) {
-    imagesFolder.file(img.filename, img.buffer);
+    zip.file(`OEBPS/images/${img.filename}`, img.buffer);
   }
-
-  // Chapters
-  const chaptersFolder = oebps.folder("chapters")!;
   for (const ch of chapters) {
-    chaptersFolder.file(`${ch.id}.xhtml`, ch.xhtml);
+    zip.file(`OEBPS/chapters/${ch.id}.xhtml`, ch.xhtml);
   }
 
-  // Generate ZIP buffer
   const buffer = await zip.generateAsync({
     type: "nodebuffer",
+    mimeType: "application/epub+zip",
     compression: "DEFLATE",
     compressionOptions: { level: 9 },
   });

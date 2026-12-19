@@ -18,6 +18,9 @@ import {
 import { usesSchoolbookPageLayout } from "@shared/educationalBookQuality";
 import {
   isChildrensPictureBookContent,
+  parsePictureBookBackMatter,
+  selectPictureBookChildActivities,
+  splitPictureBookBackMatter,
   splitPictureBookPageContent,
 } from "@shared/childrensBookProfiles";
 import {
@@ -153,6 +156,105 @@ function parseChapters(content: string): Chapter[] {
   }
 
   return chapters;
+}
+
+type ReaderIndexEntry = {
+  title: string;
+  pageIndex: number;
+  kind: "section" | "item";
+  section?: "story" | "activities";
+  pageLabel?: string;
+};
+
+function formatReaderPageRange(startIdx: number, endIdx: number): string {
+  const start = startIdx + 1;
+  const end = endIdx + 1;
+  return start === end ? `page ${start}` : `pages ${start}–${end}`;
+}
+
+function pictureBookIndexTitle(title: string, pageNumber: number): string {
+  const cleaned = title
+    .replace(/^Chapter\s+\d+[:\s—–-]*/i, "")
+    .replace(/^Page\s+\d+\s*[—–\-:]\s*/i, "")
+    .trim();
+  return cleaned || `Page ${pageNumber}`;
+}
+
+function buildReaderIndex(
+  pages: { type: string; content: any }[],
+  isPictureBook: boolean,
+): ReaderIndexEntry[] {
+  const result: ReaderIndexEntry[] = [];
+  if (isPictureBook) {
+    let storyStart = -1;
+    let storyEnd = -1;
+    let activitiesStart = -1;
+    let activitiesEnd = -1;
+    const activityItems: ReaderIndexEntry[] = [];
+
+    pages.forEach((page, idx) => {
+      if (page.type === "content" && page.content?.isPictureBook) {
+        if (storyStart < 0) storyStart = idx;
+        storyEnd = idx;
+      }
+      if (page.type === "end" && page.content?.storyComplete) {
+        storyEnd = idx;
+      }
+      if (page.type === "activities-intro") {
+        activitiesStart = idx;
+        activitiesEnd = idx;
+      }
+      if (page.type === "chapter-title" && page.content?.kicker === "Activity") {
+        if (activitiesStart < 0) activitiesStart = idx;
+        activitiesEnd = idx;
+        activityItems.push({
+          kind: "item",
+          title: page.content.title,
+          pageIndex: idx,
+          section: "activities",
+          pageLabel: `page ${idx + 1}`,
+        });
+      }
+      if (
+        activitiesStart >= 0 &&
+        page.type === "content" &&
+        !page.content?.isPictureBook
+      ) {
+        activitiesEnd = idx;
+      }
+    });
+
+    if (storyStart >= 0) {
+      result.push({
+        kind: "item",
+        title: "The Story",
+        pageIndex: storyStart,
+        section: "story",
+        pageLabel: formatReaderPageRange(storyStart, storyEnd),
+      });
+    }
+    if (activitiesStart >= 0) {
+      result.push({
+        kind: "section",
+        title: "Activities for Children",
+        pageIndex: activitiesStart,
+        section: "activities",
+        pageLabel: formatReaderPageRange(activitiesStart, activitiesEnd),
+      });
+      result.push(...activityItems);
+    }
+    return result;
+  }
+
+  pages.forEach((page, idx) => {
+    if (page.type === "chapter-title") {
+      result.push({ kind: "item", title: page.content.title, pageIndex: idx });
+    }
+    if (page.type === "activities-intro") {
+      result.push({ kind: "item", title: "Activities for Children", pageIndex: idx });
+    }
+  });
+  return result;
 }
 
 // Layout constants live in @shared/readerPageSplit (single source for reader + quality gate).
@@ -676,13 +778,30 @@ export default function BookReader() {
   }, [isClassicBook, draft?.topic]);
   const publisherLabel = "EbookGamez.com";
   const authorLabel = isClassicBook && classicAuthor ? classicAuthor : publisherLabel;
+  const pictureBookParts = useMemo(() => {
+    if (!draft?.content) return { story: "", backMatter: "", isPictureBook: false };
+    const split = splitPictureBookBackMatter(draft.content);
+    return {
+      ...split,
+      isPictureBook: isChildrensPictureBookContent(split.story || draft.content, draft.genre),
+    };
+  }, [draft?.content, draft?.genre]);
+
   const chapters = useMemo(() => {
     if (!draft?.content) return [];
+    const source = pictureBookParts.isPictureBook ? pictureBookParts.story : draft.content;
     const content = isActivityOrWorkbookGenre(draft.genre)
-      ? normalizeActivityBookContent(draft.content)
-      : draft.content;
+      ? normalizeActivityBookContent(source)
+      : source;
     return parseChapters(content);
-  }, [draft?.content, draft?.genre]);
+  }, [draft?.content, draft?.genre, pictureBookParts]);
+
+  const backMatterSections = useMemo(
+    () => (pictureBookParts.isPictureBook
+      ? selectPictureBookChildActivities(parsePictureBookBackMatter(pictureBookParts.backMatter))
+      : []),
+    [pictureBookParts],
+  );
 
   const allPages = useMemo(() => {
     if (!draft) return [];
@@ -731,7 +850,7 @@ export default function BookReader() {
         }
       }
     } else {
-      const isPictureBook = isChildrensPictureBookContent(draft.content, draft.genre);
+      const isPictureBook = pictureBookParts.isPictureBook;
 
       if (!isPictureBook) {
         const chapterTitles = chapters.map(c => c.title);
@@ -792,6 +911,13 @@ export default function BookReader() {
       const useInlineIllustrations = isWorkbookGenre || isSchoolbookGenre || layoutPreset.smallIllustrations;
 
       if (isPictureBook) {
+        pages.push({ type: "toc", content: { pictureBookIndex: true, entries: [] } });
+        if (pages.length % 2 === 0) {
+          pages.push({ type: "picture-book-start", content: {} });
+        }
+      }
+
+      if (isPictureBook) {
         for (const chapter of chapters) {
           const { textLines, illustrationLines } = splitPictureBookPageContent(chapter.content);
           if (textLines.length === 0 && illustrationLines.length === 0) continue;
@@ -804,6 +930,7 @@ export default function BookReader() {
             pages.push({ type: "blank", content: {} });
           }
 
+          let taggedStoryPage = false;
           if (textLines.length > 0) {
             pages.push({
               type: "content",
@@ -811,8 +938,11 @@ export default function BookReader() {
                 lines: textLines,
                 chapterTitle: undefined,
                 isPictureBook: true,
+                storyPage: chapter.number,
+                storyTitle: chapter.title,
               },
             });
+            taggedStoryPage = true;
           }
 
           for (const illustLine of illustrationLines) {
@@ -822,6 +952,40 @@ export default function BookReader() {
                 lines: [illustLine],
                 chapterTitle: undefined,
                 isPictureBook: true,
+                ...(taggedStoryPage ? {} : { storyPage: chapter.number, storyTitle: chapter.title }),
+              },
+            });
+            taggedStoryPage = true;
+          }
+        }
+
+        if (backMatterSections.length > 0) {
+          pages.push({
+            type: "end",
+            content: { title: draft.title, storyComplete: true, hasActivities: true },
+          });
+          pages.push({
+            type: "activities-intro",
+            content: { title: draft.title },
+          });
+        }
+
+        for (const section of backMatterSections) {
+          pages.push({
+            type: "chapter-title",
+            content: { number: pages.length, title: section.title, kicker: "Activity" },
+          });
+          const contentPages = splitIntoPages(section.content, 0, {
+            smallIllustrations: useInlineIllustrations,
+            maxLines: layoutPreset.maxLines,
+          });
+          for (const pageLinesArr of contentPages) {
+            pages.push({
+              type: "content",
+              content: {
+                lines: pageLinesArr,
+                chapterTitle: section.title,
+                isPictureBook: false,
               },
             });
           }
@@ -848,7 +1012,11 @@ export default function BookReader() {
       }
     }
 
-    pages.push({ type: "end", content: { title: draft.title } });
+    if (!(pictureBookParts.isPictureBook && backMatterSections.length > 0)) {
+      pages.push({ type: "end", content: { title: draft.title } });
+    } else {
+      pages.push({ type: "end", content: { title: draft.title, afterActivities: true } });
+    }
 
     pages.push({ type: "inner-back", content: {} });
 
@@ -858,8 +1026,13 @@ export default function BookReader() {
       pages.splice(pages.length - 1, 0, { type: "blank", content: {} });
     }
 
+    const pictureBookToc = pages.find((page) => page.type === "toc" && page.content?.pictureBookIndex);
+    if (pictureBookToc) {
+      pictureBookToc.content.entries = buildReaderIndex(pages, true);
+    }
+
     return pages;
-  }, [draft, chapters, isColoringBook]);
+  }, [draft, chapters, isColoringBook, pictureBookParts.isPictureBook, backMatterSections]);
 
   const wordCount = useMemo(() => {
     if (!draft?.content) return 0;
@@ -872,22 +1045,21 @@ export default function BookReader() {
 
   const goToPage = useCallback((pageIndex: number) => {
     if (bookRef.current) {
-      bookRef.current.pageFlip().flip(pageIndex);
+      const flip = bookRef.current.pageFlip();
+      if (typeof flip.turnToPage === "function") {
+        flip.turnToPage(pageIndex);
+      } else {
+        flip.flip(pageIndex);
+      }
+      setCurrentPage(pageIndex);
     }
     setShowToc(false);
   }, []);
 
-  const tocChapterPages = useMemo(() => {
-    const result: { title: string; pageIndex: number }[] = [];
-    let idx = 0;
-    for (const page of allPages) {
-      if (page.type === "chapter-title") {
-        result.push({ title: page.content.title, pageIndex: idx });
-      }
-      idx++;
-    }
-    return result;
-  }, [allPages]);
+  const tocChapterPages = useMemo(
+    () => buildReaderIndex(allPages, pictureBookParts.isPictureBook),
+    [allPages, pictureBookParts.isPictureBook],
+  );
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -1029,7 +1201,9 @@ export default function BookReader() {
         </div>
         <div className="flex items-center gap-3">
           <span className="text-stone-500 text-xs hidden md:inline">
-            {wordCount.toLocaleString()} words | {chapters.length} chapters
+            {pictureBookParts.isPictureBook
+              ? `${chapters.length} story pages${backMatterSections.length > 0 ? ` | ${backMatterSections.length} activities` : ""}`
+              : `${wordCount.toLocaleString()} words | ${chapters.length} chapters`}
           </span>
           <span className="text-stone-500 text-sm font-mono" data-testid="text-page-number">
             {currentPage + 1} / {allPages.length}
@@ -1084,7 +1258,37 @@ export default function BookReader() {
             </p>
             <div style={{ height: 1, background: "rgba(139,115,85,0.2)", marginBottom: 12 }} />
             <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
-              {tocChapterPages.map((ch, idx) => (
+              {tocChapterPages.map((ch, idx) => {
+                if (ch.kind === "section") {
+                  return (
+                    <button
+                      key={`section-${idx}`}
+                      style={{
+                        textAlign: "left",
+                        width: "100%",
+                        padding: "12px 12px 6px",
+                        borderRadius: 6,
+                        fontSize: 11,
+                        letterSpacing: 1.4,
+                        textTransform: "uppercase",
+                        fontFamily: "'Cinzel', serif",
+                        background: "transparent",
+                        color: PAGE_ACCENT,
+                        fontWeight: 600,
+                        border: "none",
+                        cursor: "pointer",
+                      }}
+                      onClick={() => goToPage(ch.pageIndex)}
+                      data-testid={`toc-section-${idx}`}
+                    >
+                      {ch.pageLabel ? `${ch.title} · ${ch.pageLabel}` : ch.title}
+                    </button>
+                  );
+                }
+                const itemNumber = tocChapterPages.slice(0, idx + 1).filter((entry) => entry.kind === "item" && entry.section === ch.section).length
+                  || tocChapterPages.slice(0, idx + 1).filter((entry) => entry.kind === "item").length;
+                const hideNumber = pictureBookParts.isPictureBook && ch.section === "story";
+                return (
                 <button
                   key={idx}
                   style={{
@@ -1106,14 +1310,22 @@ export default function BookReader() {
                   onClick={() => goToPage(ch.pageIndex)}
                   data-testid={`toc-chapter-${idx}`}
                 >
-                  <span style={{ fontSize: 11, color: PAGE_ACCENT, minWidth: 18 }}>
-                    {idx + 1}.
-                  </span>
+                  {!hideNumber && (
+                    <span style={{ fontSize: 11, color: PAGE_ACCENT, minWidth: 18 }}>
+                      {itemNumber}.
+                    </span>
+                  )}
                   <span style={{ flex: 1 }}>
                     {ch.title.replace(/^Chapter\s+\d+[:\s-]*/i, "").trim() || ch.title}
                   </span>
+                  {ch.pageLabel && (
+                    <span style={{ fontSize: 11, color: PAGE_ACCENT }}>
+                      {ch.pageLabel}
+                    </span>
+                  )}
                 </button>
-              ))}
+                );
+              })}
             </div>
           </div>
         </>
@@ -1394,7 +1606,9 @@ export default function BookReader() {
                         A {page.content.genre} Book
                       </span>
                       <span style={{ fontSize: 10, color: PAGE_ACCENT, opacity: 0.6 }}>
-                        {chapters.length} chapters | {wordCount.toLocaleString()} words
+                        {pictureBookParts.isPictureBook
+                          ? `${chapters.length} story pages${backMatterSections.length > 0 ? ` · then ${backMatterSections.length} activities` : ""}`
+                          : `${chapters.length} chapters | ${wordCount.toLocaleString()} words`}
                       </span>
                     </div>
                     <div style={{ width: 60, height: 1, backgroundColor: PAGE_ACCENT, opacity: 0.3, marginTop: 40 }} />
@@ -1406,9 +1620,10 @@ export default function BookReader() {
             if (page.type === "toc") {
               const startIdx = page.content.startIndex || 0;
               const isFirst = page.content.isFirst !== false;
+              const pictureBookEntries = (page.content.entries || []) as ReaderIndexEntry[];
               return (
                 <BookPage key={pageIndex} pageNum={pageIndex} totalPages={allPages.length}>
-                  <div style={{ padding: "32px 24px", height: "100%", overflow: "hidden" }}>
+                  <div style={{ padding: "28px 22px", height: "100%", overflow: "hidden" }}>
                     {isFirst && (
                       <>
                         <h2 style={{
@@ -1421,11 +1636,94 @@ export default function BookReader() {
                         }}>
                           Table of Contents
                         </h2>
-                        <div style={{ width: 40, height: 1, backgroundColor: PAGE_ACCENT, opacity: 0.25, margin: "10px auto 18px" }} />
+                        {page.content.pictureBookIndex && (
+                          <p style={{
+                            fontFamily: "'Libre Baskerville', Georgia, serif",
+                            fontSize: 11,
+                            color: PAGE_TEXT,
+                            opacity: 0.7,
+                            textAlign: "center",
+                            margin: "0 0 8px",
+                          }}>
+                            The story comes first. Then there are activities for the children.
+                          </p>
+                        )}
+                        <div style={{ width: 40, height: 1, backgroundColor: PAGE_ACCENT, opacity: 0.25, margin: "10px auto 14px" }} />
                       </>
                     )}
                     <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-                      {page.content.chapters.map((title: string, idx: number) => {
+                      {page.content.pictureBookIndex
+                        ? pictureBookEntries.map((entry, idx) => {
+                            if (entry.kind === "section") {
+                              return (
+                                <div
+                                  key={`section-${idx}`}
+                                  onClick={() => goToPage(entry.pageIndex)}
+                                  style={{
+                                    fontFamily: "'Cinzel', serif",
+                                    fontSize: 11,
+                                    letterSpacing: 1.6,
+                                    textTransform: "uppercase",
+                                    color: PAGE_ACCENT,
+                                    fontWeight: 600,
+                                    padding: idx === 0 ? "2px 0 6px" : "12px 0 6px",
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  {entry.pageLabel ? `${entry.title} · ${entry.pageLabel}` : entry.title}
+                                </div>
+                              );
+                            }
+                            const hideNumber = entry.section === "story";
+                            const itemNumber = pictureBookEntries
+                              .slice(0, idx + 1)
+                              .filter((item) => item.kind === "item" && item.section === entry.section).length;
+                            return (
+                              <div
+                                key={idx}
+                                style={{
+                                  display: "flex",
+                                  alignItems: "baseline",
+                                  gap: 8,
+                                  padding: entry.section === "story" ? "8px 0 10px" : "3px 0",
+                                  borderBottom: "1px dotted rgba(139,115,85,0.2)",
+                                  cursor: "pointer",
+                                }}
+                                onClick={() => goToPage(entry.pageIndex)}
+                              >
+                                {!hideNumber && (
+                                  <span style={{
+                                    fontFamily: "'Cinzel', serif",
+                                    fontSize: 11,
+                                    color: PAGE_ACCENT,
+                                    minWidth: 18,
+                                    fontWeight: 600,
+                                  }}>
+                                    {itemNumber}
+                                  </span>
+                                )}
+                                <span style={{
+                                  fontFamily: "'Libre Baskerville', Georgia, serif",
+                                  fontSize: entry.section === "story" ? 14 : 12,
+                                  color: PAGE_TEXT,
+                                  flex: 1,
+                                  lineHeight: 1.35,
+                                  fontWeight: entry.section === "story" ? 700 : 400,
+                                }}>
+                                  {entry.title}
+                                </span>
+                                <span style={{
+                                  fontFamily: "'Cinzel', serif",
+                                  fontSize: 10,
+                                  color: PAGE_ACCENT,
+                                  opacity: 0.7,
+                                }}>
+                                  {entry.pageLabel || entry.pageIndex + 1}
+                                </span>
+                              </div>
+                            );
+                          })
+                        : page.content.chapters.map((title: string, idx: number) => {
                         const globalIdx = startIdx + idx;
                         return (
                           <div
@@ -1465,6 +1763,46 @@ export default function BookReader() {
                         );
                       })}
                     </div>
+                  </div>
+                </BookPage>
+              );
+            }
+
+            if (page.type === "picture-book-start") {
+              return (
+                <BookPage key={pageIndex} pageNum={pageIndex} totalPages={allPages.length}>
+                  <div style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    height: "100%",
+                    padding: "40px 28px",
+                    textAlign: "center",
+                  }}>
+                    <div style={{ width: 50, height: 1, backgroundColor: PAGE_ACCENT, opacity: 0.2, marginBottom: 24 }} />
+                    <p style={{
+                      fontFamily: "'Cinzel', serif",
+                      fontSize: 13,
+                      letterSpacing: 4,
+                      textTransform: "uppercase",
+                      color: PAGE_ACCENT,
+                    }}>
+                      Begin the story
+                    </p>
+                    <p style={{
+                      fontFamily: "'Libre Baskerville', serif",
+                      fontSize: 14,
+                      color: PAGE_TEXT,
+                      marginTop: 18,
+                      maxWidth: 280,
+                      lineHeight: 1.55,
+                    }}>
+                      {backMatterSections.length > 0
+                        ? "The story comes first. When it ends, the book has activities for the children."
+                        : "Turn the page to begin the story."}
+                    </p>
+                    <div style={{ width: 50, height: 1, backgroundColor: PAGE_ACCENT, opacity: 0.2, marginTop: 24 }} />
                   </div>
                 </BookPage>
               );
@@ -1645,7 +1983,7 @@ export default function BookReader() {
                       marginBottom: 20,
                       fontFamily: "'Cinzel', serif",
                     }}>
-                      Chapter {page.content.number}
+                      {page.content.kicker || `Chapter ${page.content.number}`}
                     </span>
                     <div style={{ width: 50, height: 1, backgroundColor: PAGE_ACCENT, opacity: 0.4, marginBottom: 20 }} />
                     <h2 style={{
@@ -1666,6 +2004,8 @@ export default function BookReader() {
             }
 
             if (page.type === "end") {
+              const storyComplete = !!page.content.storyComplete;
+              const afterActivities = !!page.content.afterActivities;
               return (
                 <BookPage key={pageIndex}>
                   <div style={{
@@ -1685,7 +2025,7 @@ export default function BookReader() {
                       textTransform: "uppercase",
                       color: PAGE_ACCENT,
                     }}>
-                      The End
+                      {afterActivities ? "Thank you" : "The End"}
                     </p>
                     <p style={{
                       fontFamily: "'Libre Baskerville', serif",
@@ -1695,8 +2035,20 @@ export default function BookReader() {
                       marginTop: 20,
                       fontStyle: "italic",
                     }}>
-                      Thank you for reading
+                      {storyComplete ? "The story is finished." : "Thank you for reading"}
                     </p>
+                    {storyComplete && page.content.hasActivities && (
+                      <p style={{
+                        fontFamily: "'Libre Baskerville', serif",
+                        fontSize: 13,
+                        color: PAGE_TEXT,
+                        marginTop: 18,
+                        maxWidth: 280,
+                        lineHeight: 1.5,
+                      }}>
+                        Turn the page for activities for the children.
+                      </p>
+                    )}
                     <div style={{ width: 50, height: 1, backgroundColor: PAGE_ACCENT, opacity: 0.2, marginTop: 30 }} />
                     <p style={{
                       fontFamily: "'Cinzel', serif",
@@ -1709,6 +2061,58 @@ export default function BookReader() {
                     }}>
                       {publisherLabel}
                     </p>
+                  </div>
+                </BookPage>
+              );
+            }
+
+            if (page.type === "activities-intro") {
+              return (
+                <BookPage key={pageIndex}>
+                  <div style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    height: "100%",
+                    padding: "40px 28px",
+                    textAlign: "center",
+                  }}>
+                    <div style={{ flex: 1 }} />
+                    <span style={{
+                      fontSize: 13,
+                      color: PAGE_ACCENT,
+                      fontWeight: 600,
+                      letterSpacing: 5,
+                      textTransform: "uppercase",
+                      marginBottom: 20,
+                      fontFamily: "'Cinzel', serif",
+                    }}>
+                      After the story
+                    </span>
+                    <div style={{ width: 50, height: 1, backgroundColor: PAGE_ACCENT, opacity: 0.4, marginBottom: 20 }} />
+                    <h2 style={{
+                      fontFamily: "'Playfair Display', Georgia, serif",
+                      fontSize: 22,
+                      fontWeight: 700,
+                      color: PAGE_HEADING,
+                      lineHeight: 1.4,
+                      maxWidth: 350,
+                    }}>
+                      Activities for Children
+                    </h2>
+                    <p style={{
+                      fontFamily: "'Libre Baskerville', serif",
+                      fontSize: 14,
+                      color: PAGE_TEXT,
+                      marginTop: 18,
+                      maxWidth: 300,
+                      lineHeight: 1.55,
+                    }}>
+                      Games, rhymes, drawing, and things to make together.
+                    </p>
+                    <div style={{ width: 30, height: 1, backgroundColor: PAGE_ACCENT, opacity: 0.2, marginTop: 20 }} />
+                    <div style={{ flex: 1 }} />
                   </div>
                 </BookPage>
               );
@@ -2045,16 +2449,47 @@ export default function BookReader() {
               {draft.title}
             </h1>
             <p style={{ textAlign: "center", color: "#8a7a60", fontSize: 13, marginBottom: 32 }}>
-              {draft.genre} &nbsp;·&nbsp; {wordCount.toLocaleString()} words &nbsp;·&nbsp; {chapters.length} chapters
+              {draft.genre} &nbsp;·&nbsp; {pictureBookParts.isPictureBook
+                ? `${chapters.length} story pages${backMatterSections.length > 0 ? ` · ${backMatterSections.length} activities` : ""}`
+                : `${wordCount.toLocaleString()} words · ${chapters.length} chapters`}
             </p>
             {chapters.map((ch) => (
               <div key={ch.number} style={{ marginBottom: 32 }}>
                 <h2 style={{ color: "#c4975a", borderBottom: "1px solid #3a3020", paddingBottom: 6, marginBottom: 16, fontSize: 17, fontFamily: "'Playfair Display', serif" }}>
-                  Chapter {ch.number}: {ch.title}
+                  {pictureBookParts.isPictureBook
+                    ? pictureBookIndexTitle(ch.title, ch.number)
+                    : `Chapter ${ch.number}: ${ch.title}`}
                 </h2>
                 {ch.content
                   .replace(/\[ILLUSTRATION:[^\]]*\]/gi, "")
                   .replace(/\[IMAGE:[^\]]*\]/gi, "")
+                  .split("\n")
+                  .map((line, i) => {
+                    const t = line.trim();
+                    if (!t) return <div key={i} style={{ height: 8 }} />;
+                    if (t.startsWith("## ") || t.startsWith("### ")) {
+                      return <h3 key={i} style={{ color: "#c4975a", fontSize: 15, margin: "20px 0 8px", fontFamily: "'Playfair Display', serif" }}>{t.replace(/^#{2,}\s*/, "")}</h3>;
+                    }
+                    return <p key={i} style={{ margin: "10px 0", textIndent: 24, textAlign: "justify" }}>{t.replace(/\*\*(.+?)\*\*/g, "$1").replace(/\*(.+?)\*/g, "$1")}</p>;
+                  })}
+              </div>
+            ))}
+            {backMatterSections.length > 0 && (
+              <div style={{ marginBottom: 32, textAlign: "center" }}>
+                <p style={{ color: "#c4975a", letterSpacing: 4, textTransform: "uppercase", fontSize: 13, marginBottom: 8 }}>The End</p>
+                <p style={{ color: "#8a7a60", fontStyle: "italic", marginBottom: 20 }}>The story is finished.</p>
+                <h2 style={{ color: "#c4975a", borderBottom: "1px solid #3a3020", paddingBottom: 6, marginBottom: 16, fontSize: 17, fontFamily: "'Playfair Display', serif" }}>
+                  Activities for Children
+                </h2>
+                <p style={{ margin: "10px 0" }}>Turn the page for games, rhymes, drawing, and things to make together.</p>
+              </div>
+            )}
+            {backMatterSections.map((section) => (
+              <div key={section.title} style={{ marginBottom: 32 }}>
+                <h2 style={{ color: "#c4975a", borderBottom: "1px solid #3a3020", paddingBottom: 6, marginBottom: 16, fontSize: 17, fontFamily: "'Playfair Display', serif" }}>
+                  {section.title}
+                </h2>
+                {section.content
                   .split("\n")
                   .map((line, i) => {
                     const t = line.trim();

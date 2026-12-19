@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   CHILD_AUDIENCE_PROFILES,
   normalizeChildPictureBookOutline,
+  parsePictureBookBackMatter,
+  selectPictureBookChildActivities,
+  splitPictureBookBackMatter,
   splitPictureBookPageContent,
   validateChildPictureBookContent,
 } from "../shared/childrensBookProfiles";
@@ -113,6 +116,86 @@ Popcorn pops from every branch!`;
     expect(spread.textLines).toEqual(["“CHOO!”", "Popcorn pops from every branch!"]);
     expect(spread.illustrationLines).toEqual([
       "[ILLUSTRATION: /objstore/illustrations/popcorn.png | Popcorn sprays from the tree]",
+    ]);
+  });
+
+  it("keeps activity back matter off the last story page so picture-book word limits still pass", () => {
+    const profile = CHILD_AUDIENCE_PROFILES["toddler-2-3"];
+    const story = createPages(8);
+    const withActivities = `${story}\n\n# Read-Aloud Tips\n\nSay CHOO loudly and happily with the children.\n\n## Use the Sound Words\n\nPat, pat should sound soft.`;
+    const split = splitPictureBookBackMatter(withActivities);
+
+    expect(split.story).toBe(story);
+    expect(split.backMatter.startsWith("# Read-Aloud Tips")).toBe(true);
+    expect(validateChildPictureBookContent(withActivities, profile)).toEqual([]);
+    expect(parsePictureBookBackMatter(split.backMatter).map((section) => section.title)).toEqual([
+      "Read-Aloud Tips",
+    ]);
+  });
+
+  it("keeps a short set of child activities and drops grown-up notes for picture books", () => {
+    const sections = parsePictureBookBackMatter(`
+# For Grown-Ups: Reading This Book Together
+
+Read together.
+
+# Read-Aloud Tips
+
+Say CHOO.
+
+# Let's Talk About the Story
+
+Ask questions.
+
+# Count the Popcorn
+
+Count the puffs.
+
+# The Sound Word Game
+
+Find the sounds.
+
+# Tickle-Tree Wiggle: A Movement Rhyme
+
+Wiggle.
+
+# Draw Your Own Magic Tree
+
+Draw.
+
+# Make a Popcorn Garland
+
+String popcorn.
+
+# Pip's Christmas Kindness Challenge
+
+Be kind.
+
+# Pip's Bedtime Countdown
+
+Count down.
+
+# Little Words to Learn
+
+Tree.
+
+# Extra Bonus Puzzle
+
+Too many.
+
+# A Note From the Author
+
+Thank you.
+`);
+    expect(selectPictureBookChildActivities(sections).map((section) => section.title)).toEqual([
+      "Count the Popcorn",
+      "The Sound Word Game",
+      "Tickle-Tree Wiggle: A Movement Rhyme",
+      "Draw Your Own Magic Tree",
+      "Make a Popcorn Garland",
+      "Pip's Christmas Kindness Challenge",
+      "Pip's Bedtime Countdown",
+      "Little Words to Learn",
     ]);
   });
 });

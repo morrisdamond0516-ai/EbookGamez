@@ -174,7 +174,8 @@ export function validateChildPictureBookContent(
   profile: ChildAudienceProfile,
 ): string[] {
   if (!profile.pageCount || !profile.minWordsPerPage || !profile.maxWordsPerPage) return [];
-  const headings = [...content.matchAll(/^##\s*Chapter\s+(\d+)\s*:\s*Page\s+(\d+)\b[^\n]*/gim)];
+  const story = splitPictureBookBackMatter(content).story;
+  const headings = [...story.matchAll(/^##\s*Chapter\s+(\d+)\s*:\s*Page\s+(\d+)\b[^\n]*/gim)];
   const issues: string[] = [];
 
   if (headings.length !== profile.pageCount) {
@@ -188,8 +189,8 @@ export function validateChildPictureBookContent(
     const match = headings[i];
     const pageNumber = Number(match[2]);
     const pageStart = match.index! + match[0].length;
-    const pageEnd = i + 1 < headings.length ? headings[i + 1].index! : content.length;
-    const pageBody = content.slice(pageStart, pageEnd).trim();
+    const pageEnd = i + 1 < headings.length ? headings[i + 1].index! : story.length;
+    const pageBody = story.slice(pageStart, pageEnd).trim();
     const prose = pageBody.replace(/\[ILLUSTRATION:[^\]]*\]/gi, "").trim();
     const wordCount = prose.split(/\s+/).filter(Boolean).length;
     const illustrationCount = [...pageBody.matchAll(/\[ILLUSTRATION:/gi)].length;
@@ -254,6 +255,91 @@ export function isChildrensPictureBookContent(
   }
 
   return false;
+}
+
+export interface PictureBookBackMatterSplit {
+  story: string;
+  backMatter: string;
+}
+
+export interface PictureBookBackMatterSection {
+  title: string;
+  content: string;
+}
+
+/**
+ * Picture-book activity pages live after the last numbered story page and start
+ * with a `#` heading. Keep them out of the story-page validator and the
+ * large-type picture-book layout.
+ */
+export function splitPictureBookBackMatter(
+  content: string | null | undefined,
+): PictureBookBackMatterSplit {
+  const raw = content || "";
+  if (!raw.trim()) return { story: "", backMatter: "" };
+
+  const pageHeadings = [...raw.matchAll(/^##\s*Chapter\s+\d+\s*:\s*Page\s+\d+\b[^\n]*/gim)];
+  if (pageHeadings.length < 4) return { story: raw, backMatter: "" };
+
+  const last = pageHeadings[pageHeadings.length - 1];
+  const afterLastStart = last.index! + last[0].length;
+  const afterLast = raw.slice(afterLastStart);
+  const backMatch = afterLast.match(/\n#\s+\S/);
+  if (backMatch?.index == null) return { story: raw, backMatter: "" };
+
+  const splitAt = afterLastStart + backMatch.index + 1;
+  return {
+    story: raw.slice(0, splitAt).trimEnd(),
+    backMatter: raw.slice(splitAt).trim(),
+  };
+}
+
+export function parsePictureBookBackMatter(
+  backMatter: string | null | undefined,
+): PictureBookBackMatterSection[] {
+  const raw = (backMatter || "").trim();
+  if (!raw) return [];
+
+  const sections: PictureBookBackMatterSection[] = [];
+  let current: PictureBookBackMatterSection | null = null;
+  let buffer: string[] = [];
+
+  for (const line of raw.split("\n")) {
+    const heading = line.trim().match(/^#\s+(.+)$/);
+    if (heading && !line.trim().startsWith("##")) {
+      if (current) {
+        current.content = buffer.join("\n").trim();
+        sections.push(current);
+      }
+      current = { title: heading[1].replace(/\*+/g, "").trim(), content: "" };
+      buffer = [];
+      continue;
+    }
+    buffer.push(line);
+  }
+
+  if (current) {
+    current.content = buffer.join("\n").trim();
+    sections.push(current);
+  } else if (buffer.join("\n").trim()) {
+    sections.push({ title: "Activities", content: buffer.join("\n").trim() });
+  }
+
+  return sections.filter((section) => section.title || section.content);
+}
+
+/** Picture books for ages 2–7 keep a short set of child activities, not a long grown-up packet. */
+export const PICTURE_BOOK_MAX_CHILD_ACTIVITIES = 8;
+
+const PICTURE_BOOK_SKIP_BACK_MATTER =
+  /grown-?ups|reading this book together|read-?aloud|let'?s talk about|talk about the story|note from the author/i;
+
+export function selectPictureBookChildActivities(
+  sections: PictureBookBackMatterSection[],
+): PictureBookBackMatterSection[] {
+  return sections
+    .filter((section) => section.title && !PICTURE_BOOK_SKIP_BACK_MATTER.test(section.title))
+    .slice(0, PICTURE_BOOK_MAX_CHILD_ACTIVITIES);
 }
 
 export interface PictureBookSpread {

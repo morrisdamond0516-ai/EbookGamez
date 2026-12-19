@@ -32,6 +32,13 @@ If an EbookGamez-authored title matches (or near-matches) a real-world book: ren
 - Do **not** regen for mild beat mismatch, imperfect composition, or “could be more precise.”
 - Going forward: new illustrations must be **outline/pipeline pre-approved** before generation.
 
+## Picture books (ages 2–7)
+
+Keep the picture-book reader simple:
+- The index tells the reader the story page range, then that activities follow. Do **not** present story pages as numbered chapters.
+- After the story, keep a short set of child activities (about 4–8): counting, sounds, movement, drawing, making, kindness, bedtime, story words.
+- Do **not** pad these books with long grown-up packets, read-aloud essays, discussion guides, or author notes.
+
 ## Educational books (school / college / trade)
 
 Same cover-first order, but: instructional outline + blocking educational editorial brief ≥ 6; strict gate uses **instructional materials** check (no climax); pedagogy scan for objectives/examples/practice. Details in `educational-books-pipeline.mdc` and `shared/educationalBookQuality.ts`.
