@@ -354,8 +354,12 @@ export const PICTURE_BOOK_STORE_POLICY = {
   notFor: "middle-grade chapter books and longer children's novels",
   d2dIncident:
     "Draft2Digital Needs Attention / insufficient length when a picture-book EPUB had empty pages or only the short story (~279 words).",
+  d2dEpubReject:
+    "Draft2Digital refused the EPUB as unreadable when container.xml used the wrong namespace or a rezip compressed the mimetype file.",
   storeFix:
     "Ship story text plus every illustration, then 4–8 child activities. Contents list The Story, then the activities.",
+  assemble:
+    "Build every picture-book store EPUB the same way: valid EPUB container, story pages that show only the story sentences and pictures, hidden detector headings for Draft2Digital, contents listing The Story then the activities, and 4–8 child activities after the story.",
 } as const;
 
 const PICTURE_BOOK_SKIP_BACK_MATTER =

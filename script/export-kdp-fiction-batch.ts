@@ -6,7 +6,7 @@ import "./load-env.ts";
 import fs from "fs";
 import path from "path";
 import JSZip from "jszip";
-import { generateDistributionEpub, validateEpubOpf } from "../server/epubGenerator.ts";
+import { generateDistributionEpub, validateDistributionEpub } from "../server/epubGenerator.ts";
 import { loadCoverBuffer } from "../server/bookExportPack.ts";
 import { prepareKdpCovers } from "../server/kdpCoverPrepare.ts";
 import { getKdpListing } from "../shared/kdpBookPack.ts";
@@ -26,17 +26,9 @@ const BOOKS = [
 const outRoot = path.join(process.cwd(), "tmp", "kdp-fiction-ready");
 
 async function validateEpub(buf: Buffer): Promise<string[]> {
-  const issues: string[] = [];
+  const issues = await validateDistributionEpub(buf);
   const zip = await JSZip.loadAsync(buf);
-  const opf = await zip.file("OEBPS/content.opf")?.async("string");
-  if (!opf) {
-    issues.push("Missing OEBPS/content.opf");
-    return issues;
-  }
-  issues.push(...validateEpubOpf(opf));
-  const hasCoverImage = /id="cover-image"/.test(opf);
   const coverJpg = zip.file("OEBPS/images/cover.jpg");
-  if (hasCoverImage && !coverJpg) issues.push("cover-image listed but cover.jpg missing");
   if (coverJpg) {
     const bytes = await coverJpg.async("nodebuffer");
     // JPEG magic FF D8

@@ -213,6 +213,8 @@ Thank you.
     expect(usesPictureBookStoreDesign(createPages(12), "Children's Fiction")).toBe(true);
     expect(usesPictureBookStoreDesign(chapterBook, "Children's Fiction")).toBe(false);
     expect(PICTURE_BOOK_STORE_POLICY.d2dIncident).toMatch(/Needs Attention/);
+    expect(PICTURE_BOOK_STORE_POLICY.assemble).toMatch(/The Story/);
+    expect(PICTURE_BOOK_STORE_POLICY.d2dEpubReject).toMatch(/container\.xml/);
     expect(CHILD_AUDIENCE_PROFILES["middle-grade-8-12"].requirements.join(" ")).not.toMatch(/4–8 short child activities/);
   });
 

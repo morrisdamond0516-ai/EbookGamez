@@ -43,6 +43,12 @@ Keep the picture-book reader and store files simple:
 
 Draft2Digital lesson: a picture-book EPUB was marked Needs Attention for insufficient length when story pages were empty or the file held only the short story (~279 words). KDP/D2D manuscripts must include story text, every illustration, and the 4–8 child activities. Do not chase novel word counts with grown-up padding.
 
+Store EPUB assembly for this book type — same for every picture book / early reader, not one title:
+- Write the file with `generateDistributionEpub` / `writeDistributionEpubZip`. `container.xml` must use `urn:oasis:names:tc:opendocument:xmlns:container`. `mimetype` must be first and uncompressed. Do not reload-and-save the zip with plain JSZip; that compresses `mimetype` and Draft2Digital refuses the file.
+- Story pages in the store file match the app: story sentences and the picture only. No visible page titles. A hidden detector heading may sit in the file so Draft2Digital can see each story page.
+- Store contents list **The Story**, then the 4–8 child activities. Do not list numbered story pages as chapters.
+- Validate with `validateDistributionEpub` before upload. Do not ship a story-only EPUB.
+
 ## Educational books (school / college / trade)
 
 Same cover-first order, but: instructional outline + blocking educational editorial brief ≥ 6; strict gate uses **instructional materials** check (no climax); pedagogy scan for objectives/examples/practice. Details in `educational-books-pipeline.mdc` and `shared/educationalBookQuality.ts`.

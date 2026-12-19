@@ -22,6 +22,7 @@ import path from "path";
 import sharp from "sharp";
 import JSZip from "jszip";
 import { PDFDocument } from "pdf-lib";
+import { writeDistributionEpubZip } from "../server/epubGenerator.ts";
 import { eq } from "drizzle-orm";
 import { db } from "../server/storage";
 import { draftEbooks } from "../shared/schema";
@@ -198,7 +199,7 @@ async function replaceEpubCover(epubPath: string, coverJpg: Buffer): Promise<boo
   const name = Object.keys(zip.files).find((n) => /(^|\/)images\/cover\.(jpe?g|png)$/i.test(n));
   if (!name) return false;
   zip.file(name, coverJpg);
-  const out = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE", mimeType: "application/epub+zip" });
+  const out = await writeDistributionEpubZip(zip);
   fs.writeFileSync(epubPath, out);
   return true;
 }

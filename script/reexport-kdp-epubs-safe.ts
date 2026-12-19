@@ -8,8 +8,7 @@
 import "./load-env.ts";
 import fs from "fs";
 import path from "path";
-import JSZip from "jszip";
-import { generateDistributionEpub, validateEpubOpf } from "../server/epubGenerator.ts";
+import { generateDistributionEpub, validateDistributionEpub } from "../server/epubGenerator.ts";
 import { KDP_UPLOAD_NOW } from "../shared/kdpQueues.ts";
 
 const outRoot = path.join(process.cwd(), "tmp", "kdp-upload-now");
@@ -31,20 +30,7 @@ function slugify(title: string): string {
 }
 
 async function validateEpub(buf: Buffer): Promise<string[]> {
-  const issues: string[] = [];
-  const zip = await JSZip.loadAsync(buf);
-  if (zip.file("OEBPS/cover.xhtml")) {
-    issues.push("cover.xhtml still present — must remove HTML cover page");
-  }
-  const opf = await zip.file("OEBPS/content.opf")?.async("string");
-  if (!opf) return ["missing content.opf"];
-  issues.push(...validateEpubOpf(opf));
-  if (!zip.file("OEBPS/images/cover.jpg")) {
-    issues.push("missing internal cover.jpg image");
-  }
-  // Spine must not reference cover-page
-  if (/idref="cover-page"/.test(opf)) issues.push("spine still references cover-page");
-  return issues;
+  return validateDistributionEpub(buf);
 }
 
 async function main() {

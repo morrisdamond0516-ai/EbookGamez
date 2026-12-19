@@ -6,7 +6,7 @@ import "./load-env.ts";
 import fs from "fs";
 import path from "path";
 import JSZip from "jszip";
-import { generateDistributionEpub, validateEpubOpf } from "../server/epubGenerator.ts";
+import { generateDistributionEpub, validateDistributionEpub } from "../server/epubGenerator.ts";
 import { loadCoverBuffer } from "../server/bookExportPack.ts";
 import { prepareKdpCovers } from "../server/kdpCoverPrepare.ts";
 import { db } from "../server/storage";
@@ -189,11 +189,8 @@ const BOOKS: Listing[] = [
 const outRoot = path.join(process.cwd(), "tmp", "kdp-fiction-ready");
 
 async function validateEpub(buf: Buffer): Promise<string[]> {
-  const issues: string[] = [];
+  const issues = await validateDistributionEpub(buf);
   const zip = await JSZip.loadAsync(buf);
-  const opf = await zip.file("OEBPS/content.opf")?.async("string");
-  if (!opf) return ["Missing content.opf"];
-  issues.push(...validateEpubOpf(opf));
   const coverJpg = zip.file("OEBPS/images/cover.jpg");
   if (coverJpg) {
     const bytes = await coverJpg.async("nodebuffer");

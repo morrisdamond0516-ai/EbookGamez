@@ -7,15 +7,20 @@
 import "./load-env.ts";
 import fs from "fs";
 import path from "path";
-import JSZip from "jszip";
-import { generateDistributionEpub, validateEpubOpf } from "../server/epubGenerator.ts";
+import { generateDistributionEpub, validateDistributionEpub } from "../server/epubGenerator.ts";
 import { loadCoverBuffer } from "../server/bookExportPack.ts";
 import { prepareKdpCovers } from "../server/kdpCoverPrepare.ts";
 import { db } from "../server/storage";
 import { draftEbooks } from "../shared/schema";
 import { eq } from "drizzle-orm";
 import { KDP_KIDS_UPLOAD_NOW, KDP_KIDS_FIX_LATER } from "../shared/kdpQueues.ts";
+import {
+  assessDraftPackQuality,
+  formatPackQualityReport,
+} from "../server/crossPlatformQuality.ts";
+import { usesPictureBookStoreDesign } from "../shared/childrensBookProfiles.ts";
 
+const FORCE = process.argv.includes("--force");
 const outRoot = path.join(process.cwd(), "tmp", "kdp-kids-upload-now");
 
 function slugify(title: string): string {
@@ -27,14 +32,7 @@ function slugify(title: string): string {
 }
 
 async function validateEpub(buf: Buffer): Promise<string[]> {
-  const issues: string[] = [];
-  const zip = await JSZip.loadAsync(buf);
-  if (zip.file("OEBPS/cover.xhtml")) issues.push("HTML cover.xhtml present — remove");
-  const opf = await zip.file("OEBPS/content.opf")?.async("string");
-  if (!opf) return ["missing content.opf"];
-  issues.push(...validateEpubOpf(opf));
-  if (!zip.file("OEBPS/images/cover.jpg")) issues.push("missing internal cover.jpg");
-  return issues;
+  return validateDistributionEpub(buf);
 }
 
 async function main() {
@@ -83,10 +81,35 @@ async function main() {
 
     console.log(`\n[${n}/${KDP_KIDS_UPLOAD_NOW.length}] #${item.draftId} ${listingTitle}`);
 
-    if (!draft?.content || draft.content.length < 5000) {
+    const pictureBook = usesPictureBookStoreDesign(draft?.content, draft?.genre);
+    if (!draft?.content || (!pictureBook && draft.content.length < 5000) || (pictureBook && draft.content.trim().length < 400)) {
       console.log("  FAIL no manuscript");
       fail++;
       continue;
+    }
+
+    const quality = await assessDraftPackQuality(draft);
+    fs.writeFileSync(path.join(folder, "QUALITY-REPORT.txt"), formatPackQualityReport(quality) + "\n", "utf8");
+    console.log(
+      `  quality ${quality.pass ? "PASS" : "FAIL"} art=${quality.resolvedIllustrations}/${quality.pendingIllustrations}`,
+    );
+    if (!quality.pass) {
+      for (const b of quality.blockers) console.log(`    BLOCK: ${b}`);
+      fs.writeFileSync(
+        path.join(folder, "QUALITY-FAIL.txt"),
+        [
+          "DO NOT UPLOAD — kids pack quality failed (usually missing chapter illustrations)",
+          "",
+          formatPackQualityReport(quality),
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      if (!FORCE) {
+        fail++;
+        continue;
+      }
+      console.log("  WARN --force: packaging despite quality FAIL");
     }
 
     const words = draft.content.trim().split(/\s+/).filter(Boolean).length;

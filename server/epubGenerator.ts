@@ -248,8 +248,10 @@ export function parseChapters(
 
 /**
  * Picture-book story page — matches the flipbook reader: big bold story text, the
- * illustration on its own page, no "Chapter N: Page N" heading and no visible caption
+ * illustration on its own page, no visible page title and no visible caption
  * (the caption stays as image alt text for accessibility).
+ * A heading is present for Draft2Digital's content screen, then clipped out of
+ * the page so readers still see only the story text.
  */
 function buildPictureBookPage(
   ch: { title: string; paras: string[] },
@@ -287,6 +289,7 @@ function buildPictureBookPage(
 </head>
 <body>
   <section epub:type="chapter" class="pb-page">
+    <h1 class="d2d-detect" aria-hidden="true">${xmlEscape(shortTitle)}</h1>
     <div class="pb-text">
       ${textLines.join("\n      ")}
     </div>
@@ -372,13 +375,59 @@ async function toJpegBuffer(input: Buffer): Promise<Buffer> {
 
 // ─── File builders ───────────────────────────────────────────────────────────
 
+/** EPUB OCF container namespace. Draft2Digital EpubCheck fails without this exact value. */
+export const EPUB_CONTAINER_NS = "urn:oasis:names:tc:opendocument:xmlns:container";
+
 function buildContainerXml(): string {
+  // EPUB OCF requires this exact namespace. A wrong xmlns makes EpubCheck
+  // report RSC-003, and Draft2Digital then refuses the file as unreadable.
   return `<?xml version="1.0" encoding="UTF-8"?>
-<container version="1.0" xmlns="urn:oasis:schemas:container">
+<container version="1.0" xmlns="${EPUB_CONTAINER_NS}">
   <rootfiles>
     <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
   </rootfiles>
 </container>`;
+}
+
+/**
+ * Rewrite an EPUB so Draft2Digital / EpubCheck can open it:
+ * mimetype first and uncompressed, correct container namespace, no empty folder entries.
+ * Reloading a zip with JSZip and saving again compresses mimetype and breaks D2D.
+ */
+export async function writeDistributionEpubZip(zip: JSZip): Promise<Buffer> {
+  const out = new JSZip();
+  out.file("mimetype", "application/epub+zip", { compression: "STORE", createFolders: false });
+
+  const existingContainer = await zip.file("META-INF/container.xml")?.async("string");
+  const containerXml = existingContainer
+    ? existingContainer.replace(
+        /xmlns="urn:oasis:schemas:container"/g,
+        `xmlns="${EPUB_CONTAINER_NS}"`,
+      )
+    : buildContainerXml();
+  out.file("META-INF/container.xml", containerXml.includes(EPUB_CONTAINER_NS) ? containerXml : buildContainerXml(), {
+    createFolders: false,
+  });
+
+  for (const [name, file] of Object.entries(zip.files)) {
+    if (file.dir) continue;
+    if (name === "mimetype" || name === "META-INF/container.xml") continue;
+    out.file(name, await file.async("nodebuffer"), { createFolders: false });
+  }
+
+  return out.generateAsync({
+    type: "nodebuffer",
+    mimeType: "application/epub+zip",
+    compression: "DEFLATE",
+    compressionOptions: { level: 9 },
+  });
+}
+
+function firstZipEntry(buf: Buffer): { name: string; method: number } | null {
+  if (buf.length < 30 || buf.readUInt32LE(0) !== 0x04034b50) return null;
+  const method = buf.readUInt16LE(8);
+  const nameLen = buf.readUInt16LE(26);
+  return { name: buf.subarray(30, 30 + nameLen).toString("utf8"), method };
 }
 
 function buildStylesheet(): string {
@@ -449,6 +498,18 @@ p.caption {
   text-indent: 0;
   margin: 0 0 0.6em;
 }
+h1.d2d-detect {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+  white-space: nowrap;
+}
+nav#toc a { color: inherit; text-decoration: none; }
 .pb-illustration {
   text-align: center;
   margin: 0;
@@ -481,12 +542,51 @@ function buildCoverXhtml(hasCover: boolean, title: string): string {
 }
 
 /**
- * KDP EPUB package checks.
+ * Full distribution EPUB checks used before KDP / Draft2Digital upload.
  * Amazon: marketing cover is uploaded SEPARATELY; manuscript may declare an
  * internal cover IMAGE in OPF, but must NOT add an HTML cover page in the spine
  * (that doubles the cover / can fail conversion).
  * @see https://kdp.amazon.com/en_US/help/topic/G6GTK3T3NUHKLEFX
  */
+export async function validateDistributionEpub(buf: Buffer): Promise<string[]> {
+  const issues: string[] = [];
+  const first = firstZipEntry(buf);
+  if (!first || first.name !== "mimetype") issues.push("EPUB mimetype must be the first zip entry");
+  if (first && first.method !== 0) issues.push("EPUB mimetype must be stored uncompressed");
+
+  const zip = await JSZip.loadAsync(buf);
+  if (zip.file("OEBPS/cover.xhtml")) {
+    issues.push("HTML cover.xhtml present — remove");
+  }
+  const container = (await zip.file("META-INF/container.xml")?.async("string")) || "";
+  if (!container.includes(`xmlns="${EPUB_CONTAINER_NS}"`)) {
+    issues.push("META-INF/container.xml must use the EPUB OCF namespace so Draft2Digital can open the package");
+  }
+  if (!/media-type="application\/oebps-package\+xml"/.test(container)) {
+    issues.push("META-INF/container.xml missing OPF rootfile media-type");
+  }
+  const opf = await zip.file("OEBPS/content.opf")?.async("string");
+  if (!opf) return [...issues, "missing content.opf"];
+  issues.push(...validateEpubOpf(opf));
+  if (!zip.file("OEBPS/images/cover.jpg")) issues.push("missing internal cover.jpg");
+
+  const chapterNames = Object.keys(zip.files).filter((name) => /OEBPS\/chapters\/.+\.xhtml$/i.test(name)).sort();
+  const chapterXml = await Promise.all(chapterNames.map(async (name) => [name, await zip.file(name)!.async("string")] as const));
+  const picturePages = chapterXml.filter(([, xml]) => /class="pb-page"/.test(xml));
+  if (picturePages.length) {
+    const nav = (await zip.file("OEBPS/nav.xhtml")?.async("string")) || "";
+    if (!/>The Story</.test(nav)) issues.push("picture-book store contents must list The Story, then the activities");
+    if (/class="pb-title"/.test(picturePages.map(([, xml]) => xml).join("\n"))) {
+      issues.push("picture-book story pages must not show visible page titles");
+    }
+    for (const [name, xml] of picturePages) {
+      if (!/class="d2d-detect"/.test(xml)) issues.push(`${name} missing hidden Draft2Digital detector heading`);
+      if (!/class="pb-text"/.test(xml)) issues.push(`${name} missing picture-book story text`);
+    }
+  }
+  return issues;
+}
+
 export function validateEpubOpf(opf: string): string[] {
   const issues: string[] = [];
   if (/id="cover-page"/.test(opf) || /href="cover\.xhtml"/.test(opf)) {
@@ -508,13 +608,15 @@ function buildContentOpf(
   chapters: ParsedChapter[],
   hasCover: boolean,
   images: EpubImageAsset[] = [],
+  opts?: { navInSpine?: boolean },
 ): string {
   const manifestItems = chapters.map(ch =>
     `    <item id="${ch.id}" href="${ch.filename}" media-type="application/xhtml+xml"/>`
   ).join("\n");
-  const spineItems = chapters.map(ch =>
-    `    <itemref idref="${ch.id}"/>`
-  ).join("\n");
+  const spineItems = [
+    ...(opts?.navInSpine ? [`    <itemref idref="nav"/>`] : []),
+    ...chapters.map(ch => `    <itemref idref="${ch.id}"/>`),
+  ].join("\n");
   // KDP Method 1: cover IMAGE only — no HTML cover.xhtml in manifest/spine
   const coverImageItem = hasCover
     ? `    <item id="cover-image" href="images/cover.jpg" media-type="image/jpeg" properties="cover-image"/>\n`
@@ -736,31 +838,24 @@ export async function generateDistributionEpub(
   const zip = new JSZip();
 
   // mimetype — MUST be first and uncompressed (STORE), no extra fields
-  zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
-  zip.file("META-INF/container.xml", buildContainerXml());
-  zip.file("OEBPS/content.opf", buildContentOpf(meta, chapters, hasCover, imageAssets));
-  zip.file("OEBPS/toc.ncx", buildNcx(meta, tocChapters));
-  zip.file("OEBPS/nav.xhtml", buildNavXhtml(meta, tocChapters));
-  zip.file("OEBPS/stylesheet.css", buildStylesheet());
+  zip.file("mimetype", "application/epub+zip", { compression: "STORE", createFolders: false });
+  zip.file("META-INF/container.xml", buildContainerXml(), { createFolders: false });
+  zip.file("OEBPS/content.opf", buildContentOpf(meta, chapters, hasCover, imageAssets, { navInSpine: pictureBook }), { createFolders: false });
+  zip.file("OEBPS/toc.ncx", buildNcx(meta, tocChapters), { createFolders: false });
+  zip.file("OEBPS/nav.xhtml", buildNavXhtml(meta, tocChapters), { createFolders: false });
+  zip.file("OEBPS/stylesheet.css", buildStylesheet(), { createFolders: false });
   // KDP: do NOT add cover.xhtml HTML page — marketing cover is a separate KDP upload;
   // internal cover is the JPEG declared with properties="cover-image" only.
 
   if (hasCover && coverBuffer) {
-    zip.file("OEBPS/images/cover.jpg", coverBuffer);
+    zip.file("OEBPS/images/cover.jpg", coverBuffer, { createFolders: false });
   }
   for (const img of imageAssets) {
-    zip.file(`OEBPS/images/${img.filename}`, img.buffer);
+    zip.file(`OEBPS/images/${img.filename}`, img.buffer, { createFolders: false });
   }
   for (const ch of chapters) {
-    zip.file(`OEBPS/chapters/${ch.id}.xhtml`, ch.xhtml);
+    zip.file(`OEBPS/chapters/${ch.id}.xhtml`, ch.xhtml, { createFolders: false });
   }
 
-  const buffer = await zip.generateAsync({
-    type: "nodebuffer",
-    mimeType: "application/epub+zip",
-    compression: "DEFLATE",
-    compressionOptions: { level: 9 },
-  });
-
-  return buffer;
+  return writeDistributionEpubZip(zip);
 }

@@ -3,12 +3,16 @@ import {
   parsePictureBookBackMatter,
   splitPictureBookBackMatter,
 } from "@shared/childrensBookProfiles";
+import JSZip from "jszip";
 import {
+  EPUB_CONTAINER_NS,
   parseChapters,
   pictureBookTocChapters,
   preparePictureBookDistributionContent,
   sanitizeKdpMetadataText,
+  validateDistributionEpub,
   validateEpubOpf,
+  writeDistributionEpubZip,
 } from "./epubGenerator";
 
 describe("parseChapters (D2D-safe spine)", () => {
@@ -71,7 +75,7 @@ describe("parseChapters (D2D-safe spine)", () => {
     expect(chapters[1].xhtml).toContain("Pat, pat—bendy and tickly!");
   });
 
-  it("picture-book pages match the reader: big text, art on own page, no heading or visible caption", () => {
+  it("picture-book pages match the reader: big text, art on own page, hidden detector heading, no visible caption", () => {
     const md = [
       "## Chapter 4: Page 4 — CHOO!",
       "“CHOO!”  ",
@@ -87,6 +91,8 @@ describe("parseChapters (D2D-safe spine)", () => {
     const [page, backMatter] = parseChapters(md, map, { pictureBook: true });
     expect(page.title).toBe("CHOO!");
     expect(page.xhtml).toContain('class="pb-text"');
+    expect(page.xhtml).toContain('<h1 class="d2d-detect" aria-hidden="true">CHOO!</h1>');
+    expect(page.xhtml).not.toContain('class="pb-title"');
     expect(page.xhtml).toContain('<div class="pb-illustration"><img src="../images/illust-001.jpg" alt="A joyful burst of popcorn"/>');
     expect(page.xhtml).not.toContain("chapter-title");
     expect(page.xhtml).not.toContain('class="caption"');
@@ -139,6 +145,8 @@ describe("parseChapters (D2D-safe spine)", () => {
       "The Story",
       "Count the Popcorn",
     ]);
+    expect(chapters[0].xhtml).toContain('<h1 class="d2d-detect" aria-hidden="true">Tiny Tree!</h1>');
+    expect(chapters[1].xhtml).toContain('<h1 class="d2d-detect" aria-hidden="true">Pat, Pat</h1>');
   });
 });
 
@@ -158,6 +166,43 @@ describe("NCX EPUB3 rules", () => {
     const src = fs.readFileSync("server/epubGenerator.ts", "utf8");
     expect(src).not.toMatch(/DOCTYPE ncx PUBLIC/);
     expect(src).toMatch(/epubcheck OPF-073/);
+  });
+});
+
+describe("OCF container (D2D EpubCheck)", () => {
+  it("uses the required container.xml namespace so Draft2Digital can open the package", async () => {
+    const fs = await import("fs");
+    const src = fs.readFileSync("server/epubGenerator.ts", "utf8");
+    expect(src).toContain("urn:oasis:names:tc:opendocument:xmlns:container");
+    expect(src).toContain("EPUB_CONTAINER_NS");
+    expect(src).toContain("createFolders: false");
+  });
+
+  it("rewrites a rezipped EPUB so mimetype stays first and uncompressed", async () => {
+    const zip = new JSZip();
+    zip.file("mimetype", "application/epub+zip", { compression: "STORE", createFolders: false });
+    zip.file(
+      "META-INF/container.xml",
+      `<?xml version="1.0" encoding="UTF-8"?>
+<container version="1.0" xmlns="urn:oasis:schemas:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>`,
+      { createFolders: false },
+    );
+    zip.file("OEBPS/content.opf", `<package><manifest><item id="cover-image" href="images/cover.jpg" media-type="image/jpeg" properties="cover-image"/></manifest><spine></spine></package>`, {
+      createFolders: false,
+    });
+    zip.file("OEBPS/images/cover.jpg", Buffer.from([0xff, 0xd8, 0xff, 0xd9]), { createFolders: false });
+    const broken = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE", mimeType: "application/epub+zip" });
+    const repaired = await writeDistributionEpubZip(await JSZip.loadAsync(broken));
+    expect(repaired.subarray(30, 38).toString("utf8")).toBe("mimetype");
+    expect(repaired.readUInt16LE(8)).toBe(0);
+    const repairedZip = await JSZip.loadAsync(repaired);
+    const container = await repairedZip.file("META-INF/container.xml")!.async("string");
+    expect(container).toContain(`xmlns="${EPUB_CONTAINER_NS}"`);
+    expect(await validateDistributionEpub(repaired)).toEqual([]);
   });
 });
 
