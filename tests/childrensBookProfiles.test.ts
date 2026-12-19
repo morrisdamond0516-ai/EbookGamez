@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   CHILD_AUDIENCE_PROFILES,
+  PICTURE_BOOK_STORE_POLICY,
+  ensurePictureBookStoreContent,
   normalizeChildPictureBookOutline,
   parsePictureBookBackMatter,
+  pictureBookStoreIssues,
   selectPictureBookChildActivities,
   splitPictureBookBackMatter,
   splitPictureBookPageContent,
+  usesPictureBookStoreDesign,
   validateChildPictureBookContent,
 } from "../shared/childrensBookProfiles";
 import { checkIllustrationQuality } from "../server/contentStudio";
@@ -197,5 +201,36 @@ Thank you.
       "Pip's Bedtime Countdown",
       "Little Words to Learn",
     ]);
+  });
+
+  it("applies the picture-book store design by book type and age, not by one title or page count", () => {
+    const pictureBook = createPages(8);
+    const chapterBook = Array.from({ length: 12 }, (_, index) => {
+      return `## Chapter ${index + 1}: A longer adventure\n${"The children walked through the forest and talked about the mystery. ".repeat(20)}`;
+    }).join("\n\n");
+
+    expect(usesPictureBookStoreDesign(pictureBook, "Children's Fiction")).toBe(true);
+    expect(usesPictureBookStoreDesign(createPages(12), "Children's Fiction")).toBe(true);
+    expect(usesPictureBookStoreDesign(chapterBook, "Children's Fiction")).toBe(false);
+    expect(PICTURE_BOOK_STORE_POLICY.d2dIncident).toMatch(/Needs Attention/);
+    expect(CHILD_AUDIENCE_PROFILES["middle-grade-8-12"].requirements.join(" ")).not.toMatch(/4–8 short child activities/);
+  });
+
+  it("records the D2D length lesson and fills missing picture-book activities for store files", () => {
+    const storyOnly = createPages(8, "Pip finds a tree.");
+    expect(pictureBookStoreIssues(storyOnly, "Children's Fiction").join(" ")).toMatch(/Draft2Digital/);
+
+    const stored = ensurePictureBookStoreContent(
+      `${storyOnly}\n\n# For Grown-Ups\n\nRead together.\n\n# Count the Pictures\n\nCount the stars.`,
+      "Star Pictures",
+      "Children's Fiction",
+    );
+    const kept = selectPictureBookChildActivities(
+      parsePictureBookBackMatter(splitPictureBookBackMatter(stored).backMatter),
+    );
+    expect(stored).not.toContain("For Grown-Ups");
+    expect(kept.length).toBeGreaterThanOrEqual(4);
+    expect(kept.length).toBeLessThanOrEqual(8);
+    expect(kept[0].title).toBe("Count the Pictures");
   });
 });

@@ -38,6 +38,7 @@ export const CHILD_AUDIENCE_PROFILES: Record<ChildAudienceBand, ChildAudiencePro
       "Give every story page exactly one detailed [ILLUSTRATION:] marker that depicts that page's scene.",
       "Keep the story emotionally safe and reassuring: no peril, frightening surprises, shame, or unresolved distress.",
       "Avoid abstract explanations, long descriptions, complex subplots, and vocabulary beyond a toddler's everyday world.",
+      "After the last story page, add 4–8 short child activities such as counting, sounds, movement, drawing, making, kindness, bedtime, or story words. Do not add grown-up packets, read-aloud essays, discussion guides, or author notes.",
     ],
   },
   "preschool-3-5": {
@@ -59,6 +60,7 @@ export const CHILD_AUDIENCE_PROFILES: Record<ChildAudienceBand, ChildAudiencePro
       "Give every story page exactly one detailed [ILLUSTRATION:] marker that depicts that page's scene.",
       "Make it enjoyable as a caregiver read-aloud and understandable from the pictures and context.",
       "Use a gentle, solvable problem; avoid frightening peril, graphic harm, shame, or unresolved distress.",
+      "After the last story page, add 4–8 short child activities such as counting, sounds, movement, drawing, making, kindness, bedtime, or story words. Do not add grown-up packets, read-aloud essays, discussion guides, or author notes.",
     ],
   },
   "early-reader-5-7": {
@@ -79,6 +81,7 @@ export const CHILD_AUDIENCE_PROFILES: Record<ChildAudienceBand, ChildAudiencePro
       "Give every story page exactly one detailed [ILLUSTRATION:] marker that depicts that page's scene.",
       "Use repetition to build reading confidence without making the story feel mechanical.",
       "Keep conflict concrete and reassuring; no adult themes, graphic harm, or frightening peril.",
+      "After the last story page, add 4–8 short child activities such as counting, sounds, movement, drawing, making, kindness, bedtime, or story words. Do not add grown-up packets, read-aloud essays, discussion guides, or author notes.",
     ],
   },
   "middle-grade-8-12": {
@@ -328,8 +331,32 @@ export function parsePictureBookBackMatter(
   return sections.filter((section) => section.title || section.content);
 }
 
-/** Picture books for ages 2–7 keep a short set of child activities, not a long grown-up packet. */
+/**
+ * Short illustrated children's books — picture books and early readers, typically
+ * ages 2–8 with about 4–24 story pages. This is a book type and age band, not one
+ * title and not one page count. Middle-grade chapter books stay on the novel path.
+ *
+ * Draft2Digital lesson (My Tree Snows Popcorn for Christmas!, 2026-12):
+ * D2D marked the EPUB Needs Attention for insufficient length when story pages
+ * were empty or the file held only about 279 story words. The lasting store fix
+ * is a complete EPUB: every story page keeps its text and illustration, then
+ * 4–8 child activities. Do not pad these books with grown-up packets to chase
+ * novel word counts, and do not present the short story as numbered chapters.
+ */
+export const PICTURE_BOOK_MIN_CHILD_ACTIVITIES = 4;
 export const PICTURE_BOOK_MAX_CHILD_ACTIVITIES = 8;
+export const PICTURE_BOOK_STORE_MIN_WORDS = 600;
+
+export const PICTURE_BOOK_STORE_POLICY = {
+  bookType: "children's picture book or early reader",
+  ages: "2–8",
+  storyPages: "about 4–24 short illustrated pages",
+  notFor: "middle-grade chapter books and longer children's novels",
+  d2dIncident:
+    "Draft2Digital Needs Attention / insufficient length when a picture-book EPUB had empty pages or only the short story (~279 words).",
+  storeFix:
+    "Ship story text plus every illustration, then 4–8 child activities. Contents list The Story, then the activities.",
+} as const;
 
 const PICTURE_BOOK_SKIP_BACK_MATTER =
   /grown-?ups|reading this book together|read-?aloud|let'?s talk about|talk about the story|note from the author/i;
@@ -340,6 +367,102 @@ export function selectPictureBookChildActivities(
   return sections
     .filter((section) => section.title && !PICTURE_BOOK_SKIP_BACK_MATTER.test(section.title))
     .slice(0, PICTURE_BOOK_MAX_CHILD_ACTIVITIES);
+}
+
+export function usesPictureBookStoreDesign(
+  content: string | null | undefined,
+  genre?: string | null,
+): boolean {
+  const split = splitPictureBookBackMatter(content);
+  return isChildrensPictureBookContent(split.story || content, genre);
+}
+
+export function buildDefaultPictureBookChildActivities(
+  title: string,
+): PictureBookBackMatterSection[] {
+  const book = title.trim() || "this story";
+  return [
+    {
+      title: "Count the Pictures",
+      content: `Look back through ${book}. Count the things you see on each page. Hold up one finger for each one.`,
+    },
+    {
+      title: "Sound Word Game",
+      content: `Find a sound word in ${book}. Say it in a loud voice, then a whisper, then a silly voice.`,
+    },
+    {
+      title: "Move Like the Story",
+      content: `Stand up and act out one page from ${book}. Stretch, wiggle, and freeze when the page ends.`,
+    },
+    {
+      title: "Draw Your Favorite Page",
+      content: `Draw the picture you liked best in ${book}. Add one new thing of your own.`,
+    },
+    {
+      title: "Make Something from the Story",
+      content: `Use paper, crayons, or safe things from home to make one object from ${book}.`,
+    },
+    {
+      title: "Kindness Moment",
+      content: `Do one kind thing the way a friend in ${book} would. Then tell someone what you did.`,
+    },
+    {
+      title: "Bedtime Countdown",
+      content: "Take a slow breath. Wiggle your toes. Stretch. Think of one happy thing. Whisper goodnight.",
+    },
+    {
+      title: "Story Words",
+      content: `Pick three words from ${book}. Say each word, then use it in a new sentence.`,
+    },
+  ];
+}
+
+function formatPictureBookBackMatter(sections: PictureBookBackMatterSection[]): string {
+  return sections
+    .map((section) => `# ${section.title}\n\n${section.content}`.trim())
+    .join("\n\n");
+}
+
+/** Keep story pages, drop grown-up packets, and ensure 4–8 child activities. */
+export function ensurePictureBookStoreContent(
+  content: string,
+  title: string,
+  genre?: string | null,
+): string {
+  if (!usesPictureBookStoreDesign(content, genre)) return content;
+  const split = splitPictureBookBackMatter(content);
+  const kept = selectPictureBookChildActivities(parsePictureBookBackMatter(split.backMatter));
+  const activities =
+    kept.length >= PICTURE_BOOK_MIN_CHILD_ACTIVITIES
+      ? kept
+      : [...kept, ...buildDefaultPictureBookChildActivities(title)].slice(
+          0,
+          PICTURE_BOOK_MAX_CHILD_ACTIVITIES,
+        );
+  return `${(split.story || content).trimEnd()}\n\n${formatPictureBookBackMatter(activities)}\n`;
+}
+
+export function pictureBookStoreIssues(
+  content: string | null | undefined,
+  genre?: string | null,
+): string[] {
+  if (!usesPictureBookStoreDesign(content, genre)) return [];
+  const raw = content || "";
+  const words = raw.trim() ? raw.trim().split(/\s+/).filter(Boolean).length : 0;
+  const split = splitPictureBookBackMatter(raw);
+  const activities = selectPictureBookChildActivities(parsePictureBookBackMatter(split.backMatter));
+  const issues: string[] = [];
+  if (activities.length < PICTURE_BOOK_MIN_CHILD_ACTIVITIES) {
+    issues.push(
+      `Picture books for ages ${PICTURE_BOOK_STORE_POLICY.ages} need ${PICTURE_BOOK_MIN_CHILD_ACTIVITIES}–${PICTURE_BOOK_MAX_CHILD_ACTIVITIES} child activities after the story`,
+    );
+  }
+  if (words < PICTURE_BOOK_STORE_MIN_WORDS) {
+    issues.push(
+      `Picture-book store manuscript too thin for Draft2Digital (${words} words). ${PICTURE_BOOK_STORE_POLICY.d2dIncident} ${PICTURE_BOOK_STORE_POLICY.storeFix}`,
+    );
+  }
+  return issues;
 }
 
 export interface PictureBookSpread {

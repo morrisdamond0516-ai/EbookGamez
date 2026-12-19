@@ -1,0 +1,97 @@
+﻿KDP / STORE PASTE SHEET — Holiday #4 My Tree Snows Popcorn for Christmas!
+==============================
+
+FILES TO UPLOAD:
+  Manuscript → UPLOAD-1-MANUSCRIPT.epub
+  Cover      → UPLOAD-2-COVER.jpg
+
+Title: My Tree Snows Popcorn for Christmas!
+Subtitle: A Christmas Picture Book with Activities for Children
+Author: Damond Morris  (match what you used on D2D)
+Sexually explicit: No
+Primary audience: Children
+Reading age: 4 to 8
+Holiday: Christmas
+Genre: Children's Fiction
+Price ebook: $2.99
+
+DRM: Yes
+Royalty: 70%
+AI-generated text: YES — disclose
+AI-generated images: YES — disclose
+Draft ID: 885 (live 885)
+Catalog ID: 768
+
+--- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
+EBOOK list price:      $2.99   (70% royalty range is $2.99-$9.99)
+PAPERBACK list price:  $11.99
+HARDCOVER list price:  $19.99
+Page basis: ~24 pages — interior PDF UPLOAD-1H-MANUSCRIPT-6x9.pdf (if present).
+If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
+--- END PRICING ---
+
+--- AI-GENERATED CONTENT (Amazon questionnaire) ---
+AI-Generated Content (Amazon KDP questionnaire)
+Did you use AI tools in creating texts, images, and/or translations in your book?
+  Yes
+
+Texts
+  Some sections, with minimal or no editing
+  Which tool(s) did you use to create the AI-generated texts in your work?
+    • Replit.AI
+    • image-2.6 sunburst
+
+Images
+  One or a few AI-generated images, with minimal or no editing
+  Which tool(s) did you use to create the AI-generated images in your work?
+    • image-2.5 sunburst
+    • Replit.AI
+
+Translations
+  None
+
+--- ACCESSIBILITY FEATURES (Amazon questionnaire) ---
+Accessibility Features (Amazon KDP — eBook Content)
+Are your images accessible?
+  → SELECT: All informative images include alternative text and/or extended description.
+
+Notes:
+  • This is about informative INTERIOR images (illustrations, diagrams) — not the cover.
+  • Our EPUB puts illustration captions into image alt text when markers use: [ILLUSTRATION: /path | caption]
+  • Text-only books (no interior art): use the “I don’t know…” option.
+
+--- DESCRIPTION ---
+Join Pip on a delightful Christmas adventure in "My Tree Snows Popcorn for Christmas!" When Pip discovers a tiny, whimsical tree in a snowy clearing, he can't resist its soft, bendy branches. But this is no ordinary tree—when Pip gives it a gentle tickle, it comes to life, popping delicious popcorn from every branch!
+
+As Pip giggles and catches the fluffy puffs in his hat, he wonders just how much fun this magical tree can bring. With each playful "CHOO!" and pop, the excitement builds, leading to a cozy moment beneath the popcorn-snow branches.
+
+Perfect for young readers, this enchanting tale captures the joy of discovery and the magic of Christmas, inviting children to celebrate the season with Pip and his extraordinary tree.
+
+AFTER THE STORY — ACTIVITIES FOR CHILDREN:
+- Count the Popcorn
+- The Sound Word Game
+- Tickle-Tree Wiggle movement rhyme
+- Draw Your Own Magic Tree
+- Make a Popcorn Garland
+- Pip's Christmas Kindness Challenge
+- Pip's Bedtime Countdown
+- Little Words to Learn
+
+--- 7 KEYWORDS ---
+1. christmas popcorn tree kids
+2. magical christmas tree story
+3. preschool christmas picture book
+4. holiday read aloud ages 4-8
+5. funny christmas tree adventure
+6. kids christmas friendship story
+7. whimsical christmas bedtime story
+
+--- CATEGORIES ---
+1. Books > Children's Books > Holidays & Celebrations > Christmas
+2. Books > Children's Books > Growing Up & Facts of Life > Friendship, Social Skills & School Life > Friendship
+3. Kindle Store > Kindle eBooks > Children's eBooks > Holidays & Celebrations
+
+--- OTHER PLATFORMS ---
+• Draft2Digital: open D2D-PASTE-ALL.txt in this folder
+• Do not enroll in KDP Select if distributing wide on D2D
+

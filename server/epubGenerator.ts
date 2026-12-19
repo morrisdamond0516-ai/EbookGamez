@@ -15,7 +15,10 @@ import { eq } from "drizzle-orm";
 import { downloadBufferFromObjStore } from "./objectStorage";
 import { loadCoverBuffer } from "./bookExportPack";
 import { cleanCatalogDescription } from "@shared/catalogDescription";
-import { isChildrensPictureBookContent } from "@shared/childrensBookProfiles";
+import {
+  ensurePictureBookStoreContent,
+  isChildrensPictureBookContent,
+} from "@shared/childrensBookProfiles";
 
 /** "Chapter 3: Page 3 — Ah... Ah..." → picture-book story page. */
 const PICTURE_PAGE_TITLE = /^(?:Chapter\s+\d+\s*:\s*)?Page\s+\d+\s*(?:[—–:\-]\s*)?/i;
@@ -292,6 +295,37 @@ function buildPictureBookPage(
 </body>
 </html>`;
   return { id: chId, filename: `chapters/${chId}.xhtml`, title: shortTitle, xhtml };
+}
+
+/**
+ * Picture-book store EPUBs keep story text + illustrations, then 4–8 child activities.
+ * Draft2Digital flagged empty picture-book pages / ~279 story words as insufficient length;
+ * do not ship story-only files or grown-up padding for this book type.
+ */
+export function preparePictureBookDistributionContent(
+  content: string,
+  genre?: string | null,
+  title = "this story",
+): string {
+  return ensurePictureBookStoreContent(content, title, genre);
+}
+
+/** Store TOC: one story entry, then the child activities — not numbered story pages. */
+export function pictureBookTocChapters(chapters: ParsedChapter[]): ParsedChapter[] {
+  const toc: ParsedChapter[] = [];
+  let storyAdded = false;
+  for (const chapter of chapters) {
+    const isStoryPage = /class="pb-page"/.test(chapter.xhtml);
+    if (isStoryPage) {
+      if (!storyAdded) {
+        toc.push({ ...chapter, title: "The Story" });
+        storyAdded = true;
+      }
+      continue;
+    }
+    toc.push(chapter);
+  }
+  return toc.length ? toc : chapters;
 }
 
 /** Collect unique illustration / markdown image URLs from manuscript. */
@@ -642,9 +676,13 @@ export async function generateDistributionEpub(
   }
   const genre = draft.genre || "Fiction";
   const baseContent = opts?.contentOverride || draft.content || draft.outline || "";
-  const content = opts?.appendMarkdown
+  const rawContent = opts?.appendMarkdown
     ? `${baseContent.trimEnd()}\n\n${opts.appendMarkdown.trim()}\n`
     : baseContent;
+  const pictureBook = isChildrensPictureBookContent(baseContent, genre);
+  const content = pictureBook
+    ? preparePictureBookDistributionContent(rawContent, genre, title)
+    : rawContent;
 
   const meta: EpubMeta = {
     uuid: crypto.randomUUID(),
@@ -677,8 +715,9 @@ export async function generateDistributionEpub(
   }
 
   const chapters = parseChapters(content, imageMap, {
-    pictureBook: isChildrensPictureBookContent(baseContent, genre),
+    pictureBook,
   });
+  const tocChapters = pictureBook ? pictureBookTocChapters(chapters) : chapters;
 
   // Fetch cover — always store as real JPEG (fixes PNG-bytes labelled as JPEG)
   const coverUrl = draft.coverUrl || draft.backgroundUrl;
@@ -700,8 +739,8 @@ export async function generateDistributionEpub(
   zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
   zip.file("META-INF/container.xml", buildContainerXml());
   zip.file("OEBPS/content.opf", buildContentOpf(meta, chapters, hasCover, imageAssets));
-  zip.file("OEBPS/toc.ncx", buildNcx(meta, chapters));
-  zip.file("OEBPS/nav.xhtml", buildNavXhtml(meta, chapters));
+  zip.file("OEBPS/toc.ncx", buildNcx(meta, tocChapters));
+  zip.file("OEBPS/nav.xhtml", buildNavXhtml(meta, tocChapters));
   zip.file("OEBPS/stylesheet.css", buildStylesheet());
   // KDP: do NOT add cover.xhtml HTML page — marketing cover is a separate KDP upload;
   // internal cover is the JPEG declared with properties="cover-image" only.

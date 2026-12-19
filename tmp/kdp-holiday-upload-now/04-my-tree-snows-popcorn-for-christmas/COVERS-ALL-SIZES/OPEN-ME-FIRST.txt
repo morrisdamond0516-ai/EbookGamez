@@ -1,0 +1,7 @@
+COVERS — pick by store
+=====================
+00 = untouched original from the app/live
+01 = KDP ebook (1600×2560) — also UPLOAD-2-COVER.jpg
+02 = D2D ebook (1600×2400) — also COVER-D2D-1600x2400.jpg
+03 = Paperback FRONT only @300dpi
+04 = Hardcover FRONT board only

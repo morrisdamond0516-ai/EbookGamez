@@ -1,0 +1,28 @@
+UPLOAD THIS BOOK NOW — My Tree Snows Popcorn for Christmas!
+=========================================================
+
+UPDATED 2026-12-18 — picture-book reader version:
+  • 8 story pages with pictures
+  • After The End: 8 activities for children
+  • Contents: The Story, then the 8 activities
+  • Ages stay 4–8
+
+Replace the old KDP and D2D manuscripts with these files.
+
+D2D (resubmit):
+  1. Step 1 Details → upload UPLOAD-1-D2D-MANUSCRIPT.epub
+  2. Cover: COVER-D2D-1600x2400.jpg
+  3. Paste Subtitle / Description / Short Description from D2D-PASTE-ALL.txt
+  4. SAVE & CONTINUE through every step → Publish
+
+KDP (Amazon):
+  1. Manuscript: UPLOAD-1-MANUSCRIPT.epub
+  2. Cover:      UPLOAD-2-COVER.jpg
+  3. Paste:      KDP-PASTE-ALL.txt
+  If you already uploaded the OLD file to KDP, replace it with this one.
+
+PAPERBACK: do NOT use UPLOAD-1H-MANUSCRIPT-6x9.pdf for this book yet — it is a
+  plain-text novel layout with no pictures. Publish the ebook first.
+
+STORY-ONLY-8-PAGES.epub = story without the activities (reference only — do not upload).
+Do NOT put this title in KDP Select if distributing wide on D2D.

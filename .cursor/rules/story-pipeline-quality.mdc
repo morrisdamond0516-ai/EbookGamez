@@ -32,12 +32,16 @@ If an EbookGamez-authored title matches (or near-matches) a real-world book: ren
 - Do **not** regen for mild beat mismatch, imperfect composition, or “could be more precise.”
 - Going forward: new illustrations must be **outline/pipeline pre-approved** before generation.
 
-## Picture books (ages 2–7)
+## Picture books (ages 2–8)
 
-Keep the picture-book reader simple:
+This rule is for short illustrated children's picture books and early readers (about 4–24 story pages), not middle-grade chapter books, and not one title or one page count. Source of truth: `shared/childrensBookProfiles.ts` (`PICTURE_BOOK_STORE_POLICY`, `ensurePictureBookStoreContent`).
+
+Keep the picture-book reader and store files simple:
 - The index tells the reader the story page range, then that activities follow. Do **not** present story pages as numbered chapters.
 - After the story, keep a short set of child activities (about 4–8): counting, sounds, movement, drawing, making, kindness, bedtime, story words.
 - Do **not** pad these books with long grown-up packets, read-aloud essays, discussion guides, or author notes.
+
+Draft2Digital lesson: a picture-book EPUB was marked Needs Attention for insufficient length when story pages were empty or the file held only the short story (~279 words). KDP/D2D manuscripts must include story text, every illustration, and the 4–8 child activities. Do not chase novel word counts with grown-up padding.
 
 ## Educational books (school / college / trade)
 

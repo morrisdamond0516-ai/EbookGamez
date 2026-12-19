@@ -92,10 +92,12 @@ import { isUnattendedWritingAllowed } from "./startupFlags";
 import { cleanCatalogDescription } from "@shared/catalogDescription";
 import { generateCatalogCopy } from "./catalogCopyGenerator";
 import {
+  ensurePictureBookStoreContent,
   formatChildAudienceRequirements,
   getChildAudienceProfile,
   isChildrensPictureBookContent,
   normalizeChildPictureBookOutline,
+  pictureBookStoreIssues,
   validateChildPictureBookContent,
   type ChildAudienceBand,
   type ChildAudienceProfile,
@@ -4066,9 +4068,12 @@ Format: Start with "## Chapter ${chapterNum}: [Chapter Title]" then write the fu
   }
 
   const chaptersText = allChapterContent.join("\n\n---\n\n");
-  const fullContent = aboutSection
+  const assembled = aboutSection
     ? `# ${bookTitle}\n\n---\n\n${aboutSection}\n\n---\n\n${chaptersText}`
     : `# ${bookTitle}\n\n---\n\n${chaptersText}`;
+  const fullContent = audienceProfile?.pageCount
+    ? ensurePictureBookStoreContent(assembled, bookTitle, genre)
+    : assembled;
   const totalWords = fullContent.split(/\s+/).length;
   console.log(`[Content Gen] "${bookTitle}" COMPLETE: ${totalWords} words across ${totalChapters} chapters${aboutSection ? ' + About this Book' : ''}`);
   
@@ -5835,7 +5840,7 @@ async function generateContentForDraftInternal(draftId: number): Promise<string>
         hasTruncatedChapter = true;
         qualityIssues.push(`Ch${contentChapterMatches[ci][1]} truncated (${reason})`);
       }
-      if (chWords < chapterSpec.minWordsPerChapter * 0.3) {
+      if (!childAudienceProfile?.pageCount && chWords < chapterSpec.minWordsPerChapter * 0.3) {
         hasTooShortChapter = true;
         qualityIssues.push(`Ch${contentChapterMatches[ci][1]} too short (${chWords}w, min ~${chapterSpec.minWordsPerChapter})`);
       }
@@ -7675,6 +7680,7 @@ export async function runPublishPipelineGate(
   }
 
   issues.push(...getVisualPublishBlockers(content, genre));
+  issues.push(...pictureBookStoreIssues(content, genre));
 
   if (educational && content.trim().length >= 100) {
     issues.push(...scanEducationalPedagogySignals(content).issues);

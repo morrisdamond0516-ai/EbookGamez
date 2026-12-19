@@ -1,0 +1,88 @@
+BOOK: My Tree Snows Popcorn for Christmas!
+
+KDP:
+  1) UPLOAD-1-MANUSCRIPT.epub
+  2) UPLOAD-2-COVER.jpg
+  3) Paste from KDP-PASTE-ALL.txt (or 00-COPY-PASTE-EVERYTHING.txt)
+
+D2D:
+  1) UPLOAD-1-MANUSCRIPT.epub
+  2) COVER-D2D-1600x2400.jpg
+  3) Paste from D2D-PASTE-ALL.txt
+
+========== My Tree Snows Popcorn for Christmas! ==========
+
+--- AMAZON KDP ---
+Title: My Tree Snows Popcorn for Christmas!
+Subtitle: A Magical Christmas Tree Adventure
+Author: EbookGamez
+Sexually explicit: No
+Primary audience: Children
+Reading age FROM: 4
+Reading age TO: 8
+Ebook price: $2.99
+Paperback price: $11.99
+Hardcover price: $19.99
+DRM: Yes | Royalty: 70% | KDP Select: NO if also on D2D
+
+AI-Generated Content (Amazon KDP questionnaire)
+Did you use AI tools in creating texts, images, and/or translations in your book?
+  Yes
+
+Texts
+  Some sections, with minimal or no editing
+  Which tool(s) did you use to create the AI-generated texts in your work?
+    • Replit.AI
+    • image-2.6 sunburst
+
+Images
+  One or a few AI-generated images, with minimal or no editing
+  Which tool(s) did you use to create the AI-generated images in your work?
+    • image-2.5 sunburst
+    • Replit.AI
+
+Translations
+  None
+
+Accessibility Features (Amazon KDP — eBook Content)
+Are your images accessible?
+  → SELECT: All informative images include alternative text and/or extended description.
+
+Notes:
+  • This is about informative INTERIOR images (illustrations, diagrams) — not the cover.
+  • Our EPUB puts illustration captions into image alt text when markers use: [ILLUSTRATION: /path | caption]
+  • Text-only books (no interior art): use the “I don’t know…” option.
+
+DESCRIPTION:
+Join Pip on a delightful Christmas adventure in "My Tree Snows Popcorn for Christmas!" When Pip discovers a tiny, whimsical tree in a snowy clearing, he can't resist its soft, bendy branches. But this is no ordinary tree—when Pip gives it a gentle tickle, it comes to life, popping delicious popcorn from every branch!
+
+As Pip giggles and catches the fluffy puffs in his hat, he wonders just how much fun this magical tree can bring. With each playful "CHOO!" and pop, the excitement builds, leading to a cozy moment beneath the popcorn-snow branches.
+
+Perfect for young readers, this enchanting tale captures the joy of discovery and the magic of Christmas, inviting children to celebrate the season with Pip and his extraordinary tree.
+
+After the story: Count the Popcorn, The Sound Word Game, Tickle-Tree Wiggle, Draw Your Own Magic Tree, Make a Popcorn Garland, Pip's Christmas Kindness Challenge, Pip's Bedtime Countdown, and Little Words to Learn.
+
+KEYWORDS (7):
+1. christmas popcorn tree kids
+2. magical christmas tree story
+3. preschool christmas picture book
+4. holiday read aloud ages 4-8
+5. funny christmas tree adventure
+6. kids christmas friendship story
+7. whimsical christmas bedtime story
+
+CATEGORIES (Amazon browse paths):
+1. Books > Children's Books > Holidays & Celebrations > Christmas
+2. Books > Children's Books > Growing Up & Facts of Life > Friendship, Social Skills & School Life > Friendship
+3. Kindle Store > Kindle eBooks > Children's eBooks > Holidays & Celebrations
+
+--- DRAFT2DIGITAL ---
+BISAC:
+1. JUV017010 — JUVENILE FICTION / Holidays & Celebrations / Christmas & Advent
+2. JUV039060 — JUVENILE FICTION / Social Themes / Friendship
+3. JUV051000 — JUVENILE FICTION / Imagination & Play
+Channels ON: Apple, B&N, Kobo, Google Play (+ libraries if offered)
+Channels OFF: Amazon (if using KDP for Amazon)
+ISBN: free D2D ISBN OK
+
+FILES: UPLOAD-1-MANUSCRIPT.epub + UPLOAD-2-COVER.jpg (KDP) / COVER-D2D-1600x2400.jpg (D2D)

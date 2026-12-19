@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { parseChapters, sanitizeKdpMetadataText, validateEpubOpf } from "./epubGenerator";
+import {
+  parsePictureBookBackMatter,
+  splitPictureBookBackMatter,
+} from "@shared/childrensBookProfiles";
+import {
+  parseChapters,
+  pictureBookTocChapters,
+  preparePictureBookDistributionContent,
+  sanitizeKdpMetadataText,
+  validateEpubOpf,
+} from "./epubGenerator";
 
 describe("parseChapters (D2D-safe spine)", () => {
   it("keeps ## section headers and ### inside chapters (D2D-safe spine)", () => {
@@ -81,6 +91,54 @@ describe("parseChapters (D2D-safe spine)", () => {
     expect(page.xhtml).not.toContain("chapter-title");
     expect(page.xhtml).not.toContain('class="caption"');
     expect(backMatter.xhtml).toContain("chapter-title");
+  });
+
+  it("keeps only child activities in picture-book store manuscripts", () => {
+    const md = [
+      "## Chapter 1: Page 1 — Tiny Tree!",
+      "Pip finds a tiny Christmas tree.",
+      "",
+      "## Chapter 2: Page 2 — Pat, Pat",
+      "Pip pats the tree.",
+      "",
+      "## Chapter 3: Page 3 — Ah...",
+      "Ah.",
+      "",
+      "## Chapter 4: Page 4 — CHOO!",
+      "CHOO!",
+      "",
+      "# For Grown-Ups: Reading This Book Together",
+      "Read together.",
+      "",
+      "# Count the Popcorn",
+      "Count the puffs.",
+      "",
+      "# A Note From the Author",
+      "Thank you.",
+    ].join("\n");
+    const prepared = preparePictureBookDistributionContent(md, "Children's Fiction", "Popcorn Tree");
+    expect(prepared).toContain("# Count the Popcorn");
+    expect(prepared).not.toContain("For Grown-Ups");
+    expect(prepared).not.toContain("Note From the Author");
+    expect(parsePictureBookBackMatter(splitPictureBookBackMatter(prepared).backMatter).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("lists The Story once in the picture-book store table of contents", () => {
+    const md = [
+      "## Chapter 1: Page 1 — Tiny Tree!",
+      "Pip finds a tiny Christmas tree.",
+      "",
+      "## Chapter 2: Page 2 — Pat, Pat",
+      "Pip pats the tree.",
+      "",
+      "# Count the Popcorn",
+      "Count the puffs.",
+    ].join("\n");
+    const chapters = parseChapters(md, new Map(), { pictureBook: true });
+    expect(pictureBookTocChapters(chapters).map((chapter) => chapter.title)).toEqual([
+      "The Story",
+      "Count the Popcorn",
+    ]);
   });
 });
 
