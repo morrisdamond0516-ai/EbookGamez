@@ -5007,6 +5007,7 @@ Respond in JSON format only:
     if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
     try {
       const { loadTitleAuditStore, runLibraryTitleAudit } = await import("./titleAudit");
+      const { getTitleOnlineSearchStatus } = await import("./titleOnlineSearchJob");
       const store = (await loadTitleAuditStore()) || (await runLibraryTitleAudit({ includeExternalCatalog: false }));
       const dismissedSet = new Set(store.dismissedDraftIds || []);
       const activeItems = store.items.filter((item) => !dismissedSet.has(item.draftId));
@@ -5015,6 +5016,7 @@ Respond in JSON format only:
         totalScanned: store.totalScanned,
         scanScope: store.scanScope,
         onlineResearch: store.onlineResearch,
+        onlineSearchStatus: getTitleOnlineSearchStatus(),
         items: activeItems,
         dismissedCount: store.items.length - activeItems.length,
         highRiskCount: activeItems.filter((i) => i.risk === "high").length,
@@ -5026,24 +5028,40 @@ Respond in JSON format only:
     }
   });
 
+  // GET /api/content-studio/title-reminders/online-status
+  app.get("/api/content-studio/title-reminders/online-status", async (req, res) => {
+    if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    try {
+      const { getTitleOnlineSearchStatus } = await import("./titleOnlineSearchJob");
+      res.json(getTitleOnlineSearchStatus());
+    } catch (error: any) {
+      console.error("[TitleReminders] Online status error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // POST /api/content-studio/title-reminders/scan
-  // Free ($0 AI cost) scan across all non-classic library drafts.
+  // Default UI path: confirmed full-library search across the public book catalogs and stores.
+  // Rule-only scan remains available for internal callers that pass includeExternalCatalog: false.
   app.post("/api/content-studio/title-reminders/scan", async (req, res) => {
     if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
     try {
       const { runLibraryTitleAudit } = await import("./titleAudit");
-      const includeExternalCatalog = req.body?.includeExternalCatalog === true;
-      if (includeExternalCatalog && process.env.TITLE_SEARCH_FULL_LIBRARY_ENABLED !== "true") {
-        return res.status(503).json({
-          error: "Online title search is paused until a funded full-library search is enabled.",
+      const includeExternalCatalog = req.body?.includeExternalCatalog !== false;
+      if (includeExternalCatalog) {
+        if (req.body?.confirmFullLibrarySearch !== true) {
+          return res.status(400).json({
+            error: "Confirm the full-library web title search before starting it.",
+          });
+        }
+        const { startTitleOnlineSearch } = await import("./titleOnlineSearchJob");
+        const onlineSearchStatus = startTitleOnlineSearch();
+        return res.status(202).json({
+          started: true,
+          onlineSearchStatus,
         });
       }
-      if (includeExternalCatalog && req.body?.confirmFullLibrarySearch !== true) {
-        return res.status(400).json({
-          error: "Online search is paused. A future online run must be explicitly confirmed for the entire eligible library.",
-        });
-      }
-      const store = await runLibraryTitleAudit({ includeExternalCatalog });
+      const store = await runLibraryTitleAudit({ includeExternalCatalog: false });
       const dismissedSet = new Set(store.dismissedDraftIds || []);
       const activeItems = store.items.filter((item) => !dismissedSet.has(item.draftId));
       res.json({
@@ -5088,7 +5106,7 @@ Respond in JSON format only:
 
   // POST /api/content-studio/title-reminders/retitle-batch
   // Explicit on-demand Group AI Retitle: reads each selected book's outline + manuscript,
-  // creates an original title verified against Open Library & Google Books, updates draft + catalog,
+  // creates an original title verified against the public book catalogs and stores, updates draft + catalog,
   // and optionally regenerates covers. Never runs automatically.
   app.post("/api/content-studio/title-reminders/retitle-batch", async (req, res) => {
     if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });

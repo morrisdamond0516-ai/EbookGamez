@@ -461,6 +461,17 @@ function ContentStudioMain() {
   const [titleRemindersExpanded, setTitleRemindersExpanded] = useState(false);
   const [showTitleReminderOnly, setShowTitleReminderOnly] = useState(false);
   const [scanningTitleReminders, setScanningTitleReminders] = useState(false);
+  const [onlineTitleSearch, setOnlineTitleSearch] = useState<{
+    running: boolean;
+    requestedTitles: number;
+    checkedTitles: number;
+    checkedBothCatalogs: number;
+    failedTitles: number;
+    partialTitles: number;
+    sourcesChecked: string[];
+    scanScope?: string;
+    error?: string;
+  } | null>(null);
   const [autoSyncProgress, setAutoSyncProgress] = useState<{
     pushed: number;
     remaining: number;
@@ -601,40 +612,47 @@ function ContentStudioMain() {
           scanScope: data.scanScope,
           onlineResearch: data.onlineResearch,
         });
+        if (data.onlineSearchStatus) setOnlineTitleSearch(data.onlineSearchStatus);
       }
     } catch {
       // Leave existing state unchanged
     }
   };
 
-  const runRuleTitleReminderScan = async () => {
+  const pollOnlineTitleSearch = async () => {
+    const adminToken = localStorage.getItem("ebgz_admin_token") || "";
+    const r = await fetch("/api/content-studio/title-reminders/online-status", {
+      headers: { "x-admin-token": adminToken },
+    });
+    if (!r.ok) throw new Error("Could not read title-search progress");
+    const status = await r.json();
+    setOnlineTitleSearch(status);
+    return status;
+  };
+
+  const runFullLibraryTitleSearch = async () => {
+    const confirmed = confirm(
+      "Search every eligible book title on the web?\n\nThis checks all non-classic books against Open Library, Google Books, Amazon, Barnes & Noble, Goodreads, Apple Books, the Internet Archive, and the Library of Congress, and keeps the saved collision list. Classic reprints are skipped. No titles are renamed. This can take a while.",
+    );
+    if (!confirmed) return;
     const adminToken = localStorage.getItem("ebgz_admin_token") || "";
     setScanningTitleReminders(true);
     try {
       const r = await fetch("/api/content-studio/title-reminders/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
-        body: JSON.stringify({ includeExternalCatalog: false }),
+        body: JSON.stringify({ includeExternalCatalog: true, confirmFullLibrarySearch: true }),
       });
-      if (!r.ok) throw new Error("Scan failed");
-      const data = await r.json();
-      setTitleReminders(Array.isArray(data.items) ? data.items : []);
-      setTitleRemindersMeta({
-        scannedAt: data.scannedAt,
-        totalScanned: data.totalScanned,
-        highRiskCount: data.highRiskCount,
-        reviewCount: data.reviewCount,
-        scanScope: data.scanScope,
-        onlineResearch: data.onlineResearch,
-      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data?.error || "Title search failed");
+      setOnlineTitleSearch(data.onlineSearchStatus || { running: true, requestedTitles: 0, checkedTitles: 0, checkedBothCatalogs: 0, failedTitles: 0, partialTitles: 0, sourcesChecked: [] });
       toast({
-        title: "Rule scan complete ($0 AI cost)",
-        description: `Checked ${data.totalScanned || 0} books — ${data.items?.length || 0} title reminders saved.`,
+        title: "Full library title search started",
+        description: "Checking every eligible book against Open Library, Google Books, Amazon, Barnes & Noble, Goodreads, Apple Books, the Internet Archive, and the Library of Congress. Nothing is renamed.",
       });
     } catch (e: any) {
-      toast({ title: "Title scan failed", description: e?.message || "Could not scan titles", variant: "destructive" });
-    } finally {
       setScanningTitleReminders(false);
+      toast({ title: "Title search failed", description: e?.message || "Could not start the web title search", variant: "destructive" });
     }
   };
 
@@ -660,6 +678,33 @@ function ContentStudioMain() {
     loadTitleReminders();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!onlineTitleSearch?.running) {
+      if (scanningTitleReminders && onlineTitleSearch && !onlineTitleSearch.running) {
+        setScanningTitleReminders(false);
+        loadTitleReminders();
+        if (onlineTitleSearch.error) {
+          toast({ title: "Title search failed", description: onlineTitleSearch.error, variant: "destructive" });
+        } else if (onlineTitleSearch.requestedTitles > 0) {
+          toast({
+            title: onlineTitleSearch.scanScope === "full_external_catalog" ? "Full library title search complete" : "Title search finished with partial coverage",
+            description: `Checked ${onlineTitleSearch.checkedTitles}/${onlineTitleSearch.requestedTitles} titles` +
+              (onlineTitleSearch.sourcesChecked.length ? ` · ${onlineTitleSearch.sourcesChecked.join(" + ")}` : "") +
+              (onlineTitleSearch.failedTitles ? ` · ${onlineTitleSearch.failedTitles} unavailable` : "") +
+              (onlineTitleSearch.partialTitles ? ` · ${onlineTitleSearch.partialTitles} partial` : ""),
+          });
+        }
+      }
+      return;
+    }
+    setScanningTitleReminders(true);
+    const timer = window.setInterval(() => {
+      pollOnlineTitleSearch().catch(() => {});
+    }, 2000);
+    return () => window.clearInterval(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onlineTitleSearch?.running, onlineTitleSearch?.checkedTitles, onlineTitleSearch?.finishedAt]);
 
   const toggleAIProvider = async () => {
     const newProvider = aiProvider === "openai" ? "replit" : "openai";
@@ -3897,14 +3942,16 @@ function ContentStudioMain() {
           </div>
         )}
 
-        {/* Zero-Cost Title Adjustment Reminders Panel */}
-        {titleReminders.length > 0 && (
+        {/* Full-library title search + saved reminders */}
+        {(
           <div className="border border-amber-500/40 rounded-lg bg-amber-950/20 px-4 py-3 space-y-2" data-testid="panel-title-reminders">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
                 <p className="text-sm font-semibold text-amber-200">
-                  Title Adjustment Reminders: {titleReminders.length} book{titleReminders.length !== 1 ? "s" : ""} may need a title update
+                  {titleReminders.length > 0
+                    ? `Title Adjustment Reminders: ${titleReminders.length} book${titleReminders.length !== 1 ? "s" : ""} may need a title update`
+                    : "Title check"}
                   {titleRemindersMeta?.highRiskCount ? (
                     <span className="ml-2 text-xs font-normal text-red-300">
                       ({titleRemindersMeta.highRiskCount} high risk · {titleRemindersMeta.reviewCount || 0} review)
@@ -3937,11 +3984,13 @@ function ContentStudioMain() {
                   variant="ghost"
                   className="text-amber-300/80 hover:text-amber-200 h-7 text-xs"
                   disabled={scanningTitleReminders}
-                  onClick={runRuleTitleReminderScan}
+                  onClick={runFullLibraryTitleSearch}
                   data-testid="button-rescan-title-reminders"
                 >
                   {scanningTitleReminders ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : null}
-                  Rule-Only Re-Check ($0)
+                  {scanningTitleReminders
+                    ? `Searching ${onlineTitleSearch?.checkedTitles || 0}/${onlineTitleSearch?.requestedTitles || "…"}`
+                    : "Search All Titles on the Web"}
                 </Button>
                 <Button
                   size="sm"
@@ -3955,11 +4004,17 @@ function ContentStudioMain() {
               </div>
             </div>
             <p className="text-xs text-amber-100/70 leading-relaxed">
-              This free scan checks internal title rules only; it does not search the web. Online search is paused until you are ready for one funded check across the entire eligible library. Nothing is renamed until you run Group AI Retitle.
+              Search All Titles on the Web checks every eligible non-classic book against Open Library, Google Books, Amazon, Barnes & Noble, Goodreads, Apple Books, the Internet Archive, and the Library of Congress, plus the saved collision list. Classic reprints are skipped. Nothing is renamed until you run Group AI Retitle.
             </p>
-            {titleRemindersMeta?.onlineResearch && (
+            {onlineTitleSearch?.running && (
               <p className="text-[11px] text-blue-200/80">
-                Previous preliminary online lookup ({new Date(titleRemindersMeta.onlineResearch.completedAt).toLocaleString()}): {titleRemindersMeta.onlineResearch.checkedTitles}/{titleRemindersMeta.onlineResearch.requestedTitles} titles checked
+                Searching the web now: {onlineTitleSearch.checkedTitles}/{onlineTitleSearch.requestedTitles || "…"} titles checked
+                {onlineTitleSearch.sourcesChecked.length > 0 ? ` · ${onlineTitleSearch.sourcesChecked.join(" + ")}` : ""}
+              </p>
+            )}
+            {titleRemindersMeta?.onlineResearch && !onlineTitleSearch?.running && (
+              <p className="text-[11px] text-blue-200/80">
+                Last web title search ({new Date(titleRemindersMeta.onlineResearch.completedAt).toLocaleString()}): {titleRemindersMeta.onlineResearch.checkedTitles}/{titleRemindersMeta.onlineResearch.requestedTitles} titles checked
                 {titleRemindersMeta.onlineResearch.failedTitles > 0 ? ` · ${titleRemindersMeta.onlineResearch.failedTitles} unavailable` : ""}
                 {titleRemindersMeta.onlineResearch.partialTitles > 0 ? ` · ${titleRemindersMeta.onlineResearch.partialTitles} partial` : ""}
                 {titleRemindersMeta.onlineResearch.sourcesChecked.length > 0 ? ` · ${titleRemindersMeta.onlineResearch.sourcesChecked.join(" + ")}` : ""}

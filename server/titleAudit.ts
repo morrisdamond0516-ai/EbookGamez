@@ -7,7 +7,8 @@
  *  3. Verified exact & crowded market collisions from Amazon/Goodreads/B&N/Penguin research
  *  4. Truncated / mid-word cut-off / keyword-stuffed titles that KDP/D2D flag
  *  5. Internal exact/near-duplicate titles (respecting extended subtitles as distinct books)
- *  6. Optional free public Open Library + Google Books lookup (zero AI cost)
+ *  6. Optional free public catalog lookup: Open Library, Google Books, Amazon,
+ *     Barnes & Noble, Goodreads, Apple Books, Internet Archive, Library of Congress
  *
  * Results are stored in app_settings (key = "title_adjustment_reminders") so Content Studio
  * and Cover Review load instantly at $0 API cost. AI retitling ONLY runs when the user
@@ -17,6 +18,8 @@ import { sql } from "drizzle-orm";
 import { db } from "./storage";
 import { draftEbooks } from "@shared/schema";
 import {
+  TITLE_CATALOG_COUNT,
+  catalogSourceLabel,
   checkTitleOriginality,
   isClassicOrPublicDomainGenre,
   normalizeTitleForOriginality,
@@ -499,10 +502,20 @@ export async function clearTitleRemindersForDrafts(draftIds: number[]): Promise<
 /**
  * Scan all non-classic books in draft_ebooks at $0 AI cost and save reminders in app_settings.
  * When includeExternalCatalog is true, checks titles across the full non-classic
- * library against free public Open Library + Google Books search APIs.
+ * library against the public book catalogs and stores in TITLE_CATALOGS.
  */
+export type TitleOnlineProgress = {
+  requestedTitles: number;
+  checkedTitles: number;
+  checkedBothCatalogs: number;
+  failedTitles: number;
+  partialTitles: number;
+  sourcesChecked: string[];
+};
+
 export async function runLibraryTitleAudit(options?: {
   includeExternalCatalog?: boolean;
+  onOnlineProgress?: (progress: TitleOnlineProgress) => void;
 }): Promise<TitleAuditStore> {
   const includeExternalCatalog = options?.includeExternalCatalog === true;
 
@@ -579,7 +592,7 @@ export async function runLibraryTitleAudit(options?: {
 
   let onlineResearch: TitleAuditStore["onlineResearch"] = existing?.onlineResearch;
 
-  // Pass 3 (optional, still $0 AI cost): Free public Open Library + Google Books lookup
+  // Pass 3 (optional, still $0 AI cost): public catalog and store lookup
   if (includeExternalCatalog) {
     const catalogCandidates = nonClassic
       .filter((d) => (d.title || "").trim().length >= 4)
@@ -591,7 +604,18 @@ export async function runLibraryTitleAudit(options?: {
     let failedTitles = 0;
     let partialTitles = 0;
     const sourcesChecked = new Set<string>();
-    const CONCURRENCY = 4;
+    const CONCURRENCY = 2;
+    const reportProgress = () => {
+      options?.onOnlineProgress?.({
+        requestedTitles: catalogCandidates.length,
+        checkedTitles,
+        checkedBothCatalogs,
+        failedTitles,
+        partialTitles,
+        sourcesChecked: [...sourcesChecked],
+      });
+    };
+    reportProgress();
     for (let i = 0; i < catalogCandidates.length; i += CONCURRENCY) {
       const batch = catalogCandidates.slice(i, i + CONCURRENCY);
       await Promise.all(
@@ -612,13 +636,13 @@ export async function runLibraryTitleAudit(options?: {
               onlineCheckedDraftIds.add(draft.id);
             }
             else failedTitles++;
-            if (reachableSources.length === 2) checkedBothCatalogs++;
-            if (reachableSources.length === 1) partialTitles++;
+            if (reachableSources.length === TITLE_CATALOG_COUNT) checkedBothCatalogs++;
+            else if (reachableSources.length > 0) partialTitles++;
             if (!res.ok && res.collisions.length > 0) {
               const exact = res.collisions.find((c) => c.matchKind === "exact");
               const top = exact || res.collisions[0];
               const authorStr = top.authors?.length ? ` by ${top.authors[0]}` : "";
-              const catalogLabel = top.source === "openlibrary" ? "Open Library" : "Google Books";
+              const catalogLabel = catalogSourceLabel(top.source);
               const onlineReason = `Online catalog match found in ${catalogLabel}: "${top.title}"${authorStr}`;
               const current = flaggedById.get(draft.id);
               if (current) {
@@ -647,6 +671,7 @@ export async function runLibraryTitleAudit(options?: {
           }
         }),
       );
+      reportProgress();
     }
     onlineResearch = {
       completedAt: new Date().toISOString(),

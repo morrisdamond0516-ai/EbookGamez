@@ -1,10 +1,20 @@
 /**
- * External title originality checks (Open Library + Google Books).
+ * External title originality checks across public book catalogs and stores.
  * Classic / public-domain catalog titles are exempt when genre starts with "Classic".
  * AI-authored EbookGamez titles must not exactly (or nearly) match an existing published book.
  */
+export type ExternalTitleSource =
+  | "openlibrary"
+  | "googlebooks"
+  | "amazon"
+  | "barnesandnoble"
+  | "goodreads"
+  | "applebooks"
+  | "internetarchive"
+  | "libraryofcongress";
+
 export type ExternalTitleHit = {
-  source: "openlibrary" | "googlebooks";
+  source: ExternalTitleSource;
   title: string;
   authors: string[];
   year?: number | null;
@@ -28,6 +38,26 @@ export type RelatedTitleResearchResult = {
   sourcesChecked: string[];
   queryCount: number;
   errors: string[];
+};
+
+type CatalogRecord = {
+  title: string;
+  authors: string[];
+  year?: number | null;
+};
+
+type CatalogMode = "title" | "topic";
+
+type CatalogSource = {
+  id: ExternalTitleSource;
+  label: string;
+  search: (query: string, limit: number, mode: CatalogMode) => Promise<CatalogRecord[]>;
+};
+
+const CATALOG_HEADERS = {
+  "User-Agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  Accept: "application/json,text/plain,*/*",
 };
 
 export function normalizeTitleForOriginality(title: string): string {
@@ -98,58 +128,251 @@ export function classifyTitleMatch(ours: string, theirs: string): "exact" | "nea
   return null;
 }
 
-async function searchOpenLibrary(title: string): Promise<ExternalTitleHit[]> {
+function textField(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const text = textField(item);
+      if (text) return text;
+    }
+    return "";
+  }
+  if (value && typeof value === "object" && "title" in value) {
+    return textField((value as { title?: unknown }).title);
+  }
+  return "";
+}
+
+function authorList(value: unknown): string[] {
+  if (!value) return [];
+  if (typeof value === "string") return value.trim() ? [value.trim()] : [];
+  if (Array.isArray(value)) return value.flatMap((item) => authorList(item)).slice(0, 4);
+  if (typeof value === "object" && value && "name" in value) {
+    const name = textField((value as { name?: unknown }).name);
+    return name ? [name] : [];
+  }
+  return [];
+}
+
+function yearFrom(value: unknown): number | null {
+  const text = textField(value);
+  const year = text ? parseInt(text.slice(0, 4), 10) : NaN;
+  return Number.isFinite(year) ? year : null;
+}
+
+async function fetchCatalog(
+  url: string,
+  label: string,
+  extraHeaders?: Record<string, string>,
+): Promise<Response> {
+  let lastError: Error | null = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const response = await fetch(url, {
+        headers: { ...CATALOG_HEADERS, ...extraHeaders },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (response.ok) return response;
+      lastError = new Error(`${label} returned HTTP ${response.status}`);
+      if (response.status !== 429 && response.status < 500) throw lastError;
+    } catch (error: any) {
+      lastError = error instanceof Error ? error : new Error(String(error));
+      if (attempt === 3) throw lastError;
+    }
+    const delayMs = process.env.VITEST ? 0 : 400 * attempt * attempt;
+    if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+  throw lastError || new Error(`${label} search failed`);
+}
+
+async function searchOpenLibrary(
+  query: string,
+  limit: number,
+  mode: CatalogMode,
+): Promise<CatalogRecord[]> {
+  const param = mode === "title" ? "title" : "q";
   const url =
-    "https://openlibrary.org/search.json?title=" +
-    encodeURIComponent(title) +
-    "&limit=25";
-  const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
-  if (!r.ok) throw new Error(`Open Library returned HTTP ${r.status}`);
+    `https://openlibrary.org/search.json?${param}=` +
+    encodeURIComponent(query) +
+    `&limit=${limit}&fields=title,author_name,first_publish_year`;
+  const r = await fetchCatalog(url, "Open Library");
   const j = (await r.json()) as {
     docs?: Array<{ title?: string; author_name?: string[]; first_publish_year?: number }>;
   };
-  const hits: ExternalTitleHit[] = [];
-  for (const d of j.docs || []) {
-    const kind = classifyTitleMatch(title, d.title || "");
-    if (!kind) continue;
-    hits.push({
-      source: "openlibrary",
-      title: d.title || "",
-      authors: d.author_name || [],
-      year: d.first_publish_year ?? null,
-      matchKind: kind,
-    });
-  }
-  return hits;
+  return (j.docs || [])
+    .map((doc) => ({
+      title: doc.title || "",
+      authors: doc.author_name || [],
+      year: doc.first_publish_year ?? null,
+    }))
+    .filter((record) => record.title);
 }
 
-async function searchGoogleBooks(title: string): Promise<ExternalTitleHit[]> {
+async function searchGoogleBooks(
+  query: string,
+  limit: number,
+  mode: CatalogMode,
+): Promise<CatalogRecord[]> {
+  const q = mode === "title" ? `intitle:${query}` : query;
   const url =
-    "https://www.googleapis.com/books/v1/volumes?q=intitle:" +
-    encodeURIComponent(title) +
-    "&maxResults=40";
-  const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
-  if (!r.ok) throw new Error(`Google Books returned HTTP ${r.status}`);
+    "https://www.googleapis.com/books/v1/volumes?q=" +
+    encodeURIComponent(q) +
+    `&maxResults=${Math.min(limit, 40)}`;
+  const r = await fetchCatalog(url, "Google Books");
   const j = (await r.json()) as {
     items?: Array<{
       volumeInfo?: { title?: string; authors?: string[]; publishedDate?: string };
     }>;
   };
-  const hits: ExternalTitleHit[] = [];
-  for (const item of j.items || []) {
-    const info = item.volumeInfo || {};
-    const kind = classifyTitleMatch(title, info.title || "");
-    if (!kind) continue;
-    const year = info.publishedDate ? parseInt(info.publishedDate.slice(0, 4), 10) : null;
-    hits.push({
-      source: "googlebooks",
-      title: info.title || "",
-      authors: info.authors || [],
-      year: Number.isFinite(year) ? year : null,
-      matchKind: kind,
-    });
-  }
-  return hits;
+  return (j.items || [])
+    .map((item) => {
+      const info = item.volumeInfo || {};
+      return {
+        title: info.title || "",
+        authors: info.authors || [],
+        year: yearFrom(info.publishedDate),
+      };
+    })
+    .filter((record) => record.title);
+}
+
+async function searchAmazon(query: string, limit: number): Promise<CatalogRecord[]> {
+  const url =
+    "https://completion.amazon.com/api/2017/suggestions?mid=ATVPDKIKX0DER&alias=stripbooks&prefix=" +
+    encodeURIComponent(query) +
+    `&limit=${Math.min(limit, 11)}`;
+  const r = await fetchCatalog(url, "Amazon");
+  const j = (await r.json()) as { suggestions?: Array<{ value?: string }> };
+  return (j.suggestions || [])
+    .map((item) => ({ title: item.value || "", authors: [] as string[] }))
+    .filter((record) => record.title);
+}
+
+async function searchBarnesAndNoble(query: string, limit: number): Promise<CatalogRecord[]> {
+  const url =
+    "https://www.barnesandnoble.com/api/custom-retail-search-query?query=" +
+    encodeURIComponent(query) +
+    `&pageSize=${Math.min(limit, 24)}`;
+  const r = await fetchCatalog(url, "Barnes & Noble", {
+    Referer: "https://www.barnesandnoble.com/",
+  });
+  const j = (await r.json()) as Array<{
+    title?: string;
+    productType?: string;
+    metafields?: Array<{ namespace?: string; key?: string; value?: string }>;
+  }>;
+  if (!Array.isArray(j)) return [];
+  return j
+    .map((item) => {
+      const contributor = item.metafields?.find(
+        (field) => field.namespace === "bnb" && field.key === "keyContributor",
+      )?.value;
+      let authors: string[] = [];
+      if (contributor) {
+        try {
+          const parsed = JSON.parse(contributor) as Array<{ fullName?: string }>;
+          authors = parsed.map((person) => person.fullName || "").filter(Boolean);
+        } catch {
+          authors = [];
+        }
+      }
+      return { title: item.title || "", authors };
+    })
+    .filter((record) => record.title);
+}
+
+async function searchGoodreads(query: string): Promise<CatalogRecord[]> {
+  const url =
+    "https://www.goodreads.com/book/auto_complete?format=json&q=" + encodeURIComponent(query);
+  const r = await fetchCatalog(url, "Goodreads");
+  const j = (await r.json()) as Array<{
+    bookTitleBare?: string;
+    title?: string;
+    author?: { name?: string };
+  }>;
+  if (!Array.isArray(j)) return [];
+  return j
+    .map((item) => ({
+      title: item.bookTitleBare || item.title || "",
+      authors: item.author?.name ? [item.author.name] : [],
+    }))
+    .filter((record) => record.title);
+}
+
+async function searchAppleBooks(query: string, limit: number): Promise<CatalogRecord[]> {
+  const url =
+    "https://itunes.apple.com/search?term=" +
+    encodeURIComponent(query) +
+    `&entity=ebook&limit=${Math.min(limit, 20)}`;
+  const r = await fetchCatalog(url, "Apple Books");
+  const j = (await r.json()) as {
+    results?: Array<{ trackName?: string; artistName?: string; releaseDate?: string }>;
+  };
+  return (j.results || [])
+    .map((item) => ({
+      title: item.trackName || "",
+      authors: item.artistName ? [item.artistName] : [],
+      year: yearFrom(item.releaseDate),
+    }))
+    .filter((record) => record.title);
+}
+
+async function searchInternetArchive(query: string, limit: number, mode: CatalogMode): Promise<CatalogRecord[]> {
+  const q =
+    mode === "title"
+      ? `title:"${query.replace(/"/g, "")}" AND mediatype:texts`
+      : `(${query.replace(/"/g, "")}) AND mediatype:texts`;
+  const url =
+    "https://archive.org/advancedsearch.php?q=" +
+    encodeURIComponent(q) +
+    `&fl[]=title&fl[]=creator&fl[]=year&rows=${Math.min(limit, 20)}&page=1&output=json`;
+  const r = await fetchCatalog(url, "Internet Archive");
+  const j = (await r.json()) as {
+    response?: { docs?: Array<{ title?: unknown; creator?: unknown; year?: unknown }> };
+  };
+  return (j.response?.docs || [])
+    .map((doc) => ({
+      title: textField(doc.title),
+      authors: authorList(doc.creator),
+      year: yearFrom(doc.year),
+    }))
+    .filter((record) => record.title);
+}
+
+async function searchLibraryOfCongress(query: string, limit: number): Promise<CatalogRecord[]> {
+  const url =
+    "https://www.loc.gov/books/?q=" +
+    encodeURIComponent(query) +
+    `&fo=json&c=${Math.min(limit, 20)}&at=results`;
+  const r = await fetchCatalog(url, "Library of Congress");
+  const j = (await r.json()) as {
+    results?: Array<{ title?: unknown; contributor?: unknown; date?: unknown }>;
+  };
+  return (j.results || [])
+    .map((row) => ({
+      title: textField(row.title),
+      authors: authorList(row.contributor),
+      year: yearFrom(row.date),
+    }))
+    .filter((record) => record.title);
+}
+
+export const TITLE_CATALOGS: CatalogSource[] = [
+  { id: "openlibrary", label: "Open Library", search: searchOpenLibrary },
+  { id: "googlebooks", label: "Google Books", search: searchGoogleBooks },
+  { id: "amazon", label: "Amazon", search: (query, limit) => searchAmazon(query, limit) },
+  { id: "barnesandnoble", label: "Barnes & Noble", search: (query, limit) => searchBarnesAndNoble(query, limit) },
+  { id: "goodreads", label: "Goodreads", search: (query) => searchGoodreads(query) },
+  { id: "applebooks", label: "Apple Books", search: searchAppleBooks },
+  { id: "internetarchive", label: "Internet Archive", search: searchInternetArchive },
+  { id: "libraryofcongress", label: "Library of Congress", search: (query, limit) => searchLibraryOfCongress(query, limit) },
+];
+
+export const TITLE_CATALOG_COUNT = TITLE_CATALOGS.length;
+
+export function catalogSourceLabel(source: string | null | undefined): string {
+  return TITLE_CATALOGS.find((catalog) => catalog.id === source)?.label || source || "catalog";
 }
 
 /**
@@ -169,29 +392,11 @@ export async function researchRelatedBookTitles(
     throw new Error("At least one topic or seasonal search term is required for title presearch.");
   }
 
-  const requests = cleanQueries.flatMap((query) => [
-    {
-      source: "Open Library",
-      url: `https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&limit=${limitPerSource}&fields=title`,
-    },
-    {
-      source: "Google Books",
-      url: `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=${limitPerSource}`,
-    },
-  ]);
+  const requests = cleanQueries.flatMap((query) =>
+    TITLE_CATALOGS.map((catalog) => ({ catalog, query })),
+  );
   const results = await Promise.allSettled(
-    requests.map(async ({ source, url }) => {
-      const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
-      if (!response.ok) throw new Error(`${source} returned HTTP ${response.status}`);
-      const data = await response.json() as {
-        docs?: Array<{ title?: string }>;
-        items?: Array<{ volumeInfo?: { title?: string } }>;
-      };
-      return [
-        ...(data.docs || []).map((item) => item.title || ""),
-        ...(data.items || []).map((item) => item.volumeInfo?.title || ""),
-      ];
-    }),
+    requests.map(async ({ catalog, query }) => catalog.search(query, limitPerSource, "topic")),
   );
 
   const titles = new Set<string>();
@@ -203,13 +408,13 @@ export async function researchRelatedBookTitles(
     const request = requests[index];
     if (result.status === "fulfilled") {
       successfulSearches++;
-      sourcesChecked.add(request.source);
-      for (const title of result.value) {
-        const cleaned = title.trim();
+      sourcesChecked.add(request.catalog.label);
+      for (const record of result.value) {
+        const cleaned = record.title.trim();
         if (cleaned) titles.add(cleaned);
       }
     } else {
-      errors.push(`${request.source}: ${result.reason?.message || String(result.reason)}`);
+      errors.push(`${request.catalog.label}: ${result.reason?.message || String(result.reason)}`);
     }
   }
 
@@ -253,19 +458,34 @@ export async function checkTitleOriginality(
   }
 
   try {
-    const results = await Promise.allSettled([
-      searchOpenLibrary(cleaned),
-      searchGoogleBooks(cleaned),
-    ]);
-    const collisions = results.flatMap((result) => result.status === "fulfilled" ? result.value : []);
-    const sourcesChecked = results.flatMap((result, index) =>
-      result.status === "fulfilled" ? [index === 0 ? "Open Library" : "Google Books"] : [],
+    const results = await Promise.allSettled(
+      TITLE_CATALOGS.map((catalog) => catalog.search(cleaned, 40, "title")),
     );
-    const sourceErrors = results.flatMap((result, index) =>
-      result.status === "rejected"
-        ? [`${index === 0 ? "Open Library" : "Google Books"}: ${result.reason?.message || String(result.reason)}`]
-        : [],
-    );
+    const collisions: ExternalTitleHit[] = [];
+    const sourcesChecked: string[] = [];
+    const sourceErrors: string[] = [];
+
+    for (let index = 0; index < results.length; index++) {
+      const result = results[index];
+      const catalog = TITLE_CATALOGS[index];
+      if (result.status === "rejected") {
+        sourceErrors.push(`${catalog.label}: ${result.reason?.message || String(result.reason)}`);
+        continue;
+      }
+      sourcesChecked.push(catalog.label);
+      for (const record of result.value) {
+        const kind = classifyTitleMatch(cleaned, record.title);
+        if (!kind) continue;
+        collisions.push({
+          source: catalog.id,
+          title: record.title,
+          authors: record.authors,
+          year: record.year ?? null,
+          matchKind: kind,
+        });
+      }
+    }
+
     if (sourcesChecked.length === 0) {
       const error = sourceErrors.join("; ") || "All public catalog searches failed";
       return {
@@ -279,7 +499,7 @@ export async function checkTitleOriginality(
         error,
       };
     }
-    // Prefer exact hits; near matches also block for AI-authored books
+
     const blocking = collisions.filter((c) => c.matchKind === "exact" || c.matchKind === "near");
     return {
       ok: blocking.length === 0,
@@ -307,7 +527,7 @@ export function formatTitleCollisions(result: TitleOriginalityResult): string {
     .slice(0, 5)
     .map(
       (c) =>
-        `${c.matchKind.toUpperCase()} "${c.title}" (${c.authors.slice(0, 2).join(", ") || "unknown"}, ${c.source})`,
+        `${c.matchKind.toUpperCase()} "${c.title}" (${c.authors.slice(0, 2).join(", ") || "unknown"}, ${catalogSourceLabel(c.source)})`,
     )
     .join("; ");
   if (collisionSummary) {

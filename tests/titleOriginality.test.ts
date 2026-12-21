@@ -1,45 +1,84 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  TITLE_CATALOG_COUNT,
   checkTitleOriginality,
   classifyTitleMatch,
   formatTitleCollisions,
   researchRelatedBookTitles,
 } from "../server/titleOriginality";
 
+function catalogJson(url: string, payload: {
+  openLibrary?: unknown;
+  googleBooks?: unknown;
+  amazon?: unknown;
+  barnes?: unknown;
+  goodreads?: unknown;
+  apple?: unknown;
+  archive?: unknown;
+  loc?: unknown;
+}) {
+  if (url.includes("openlibrary.org")) return payload.openLibrary ?? { docs: [] };
+  if (url.includes("googleapis.com")) return payload.googleBooks ?? { items: [] };
+  if (url.includes("completion.amazon.com")) return payload.amazon ?? { suggestions: [] };
+  if (url.includes("barnesandnoble.com")) return payload.barnes ?? [];
+  if (url.includes("goodreads.com")) return payload.goodreads ?? [];
+  if (url.includes("itunes.apple.com")) return payload.apple ?? { results: [] };
+  if (url.includes("archive.org")) return payload.archive ?? { response: { docs: [] } };
+  if (url.includes("loc.gov")) return payload.loc ?? { results: [] };
+  return {};
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
 describe("researchRelatedBookTitles", () => {
-  it("searches both public catalogs before generation, deduplicates titles, and reports sources checked", async () => {
+  it("searches every public catalog before generation, deduplicates titles, and reports sources checked", async () => {
     const fetchMock = vi.fn(async (input: string | URL | Request) => {
       const url = String(input);
       return {
         ok: true,
         json: async () =>
-          url.includes("openlibrary.org")
-            ? { docs: [{ title: "The Christmas Cookie Caper" }, { title: "Winter at Home" }] }
-            : {
-                items: [
-                  { volumeInfo: { title: "The Christmas Cookie Caper" } },
-                  { volumeInfo: { title: "Holiday Lights" } },
-                ],
-              },
+          catalogJson(url, {
+            openLibrary: { docs: [{ title: "The Christmas Cookie Caper" }, { title: "Winter at Home" }] },
+            googleBooks: {
+              items: [
+                { volumeInfo: { title: "The Christmas Cookie Caper" } },
+                { volumeInfo: { title: "Holiday Lights" } },
+              ],
+            },
+            amazon: { suggestions: [{ value: "christmas cookie books" }] },
+            barnes: [{ title: "Holiday Lights" }],
+            goodreads: [{ bookTitleBare: "Winter at Home", author: { name: "A. Author" } }],
+            apple: { results: [{ trackName: "The Christmas Cookie Caper", artistName: "A. Author" }] },
+            archive: { response: { docs: [{ title: "Winter at Home" }] } },
+            loc: { results: [{ title: "Holiday Lights" }] },
+          }),
       } as Response;
     });
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await researchRelatedBookTitles(["Christmas romance"]);
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(result.successfulSearches).toBe(2);
+    expect(fetchMock).toHaveBeenCalledTimes(TITLE_CATALOG_COUNT);
+    expect(result.successfulSearches).toBe(TITLE_CATALOG_COUNT);
     expect(result.queryCount).toBe(1);
-    expect(result.sourcesChecked).toEqual(["Open Library", "Google Books"]);
+    expect(result.sourcesChecked).toEqual([
+      "Open Library",
+      "Google Books",
+      "Amazon",
+      "Barnes & Noble",
+      "Goodreads",
+      "Apple Books",
+      "Internet Archive",
+      "Library of Congress",
+    ]);
     expect(result.errors).toEqual([]);
     expect(result.titles).toEqual([
       "The Christmas Cookie Caper",
       "Winter at Home",
       "Holiday Lights",
+      "christmas cookie books",
     ]);
   });
 
@@ -48,7 +87,7 @@ describe("researchRelatedBookTitles", () => {
       "fetch",
       vi.fn(async (input: string | URL | Request) => {
         const url = String(input);
-        if (url.includes("googleapis.com")) {
+        if (!url.includes("openlibrary.org")) {
           return { ok: false, status: 429 } as Response;
         }
         return {
@@ -63,8 +102,8 @@ describe("researchRelatedBookTitles", () => {
     expect(result.successfulSearches).toBe(1);
     expect(result.sourcesChecked).toEqual(["Open Library"]);
     expect(result.titles).toEqual(["Lanterns Over Harbor"]);
-    expect(result.errors).toHaveLength(1);
-    expect(result.errors[0]).toMatch(/Google Books.*429/);
+    expect(result.errors).toHaveLength(TITLE_CATALOG_COUNT - 1);
+    expect(result.errors.some((error) => /Google Books.*429/.test(error))).toBe(true);
   });
 
   it("stops before paid generation when every public catalog search fails", async () => {
@@ -114,7 +153,7 @@ describe("checkTitleOriginality", () => {
 
     expect(result.ok).toBe(false);
     expect(result.sourcesChecked).toEqual([]);
-    expect(result.sourceErrors).toHaveLength(2);
+    expect(result.sourceErrors).toHaveLength(TITLE_CATALOG_COUNT);
     expect(formatTitleCollisions(result)).toMatch(/Could not verify against public catalogs/i);
   });
 
@@ -126,17 +165,17 @@ describe("checkTitleOriginality", () => {
         return {
           ok: true,
           json: async () =>
-            url.includes("openlibrary.org")
-              ? {
-                  docs: [
-                    {
-                      title: "Notes from the Brass Clockwork Automaton",
-                      author_name: ["A. Author"],
-                      first_publish_year: 2021,
-                    },
-                  ],
-                }
-              : { items: [] },
+            catalogJson(url, {
+              openLibrary: {
+                docs: [
+                  {
+                    title: "Notes from the Brass Clockwork Automaton",
+                    author_name: ["A. Author"],
+                    first_publish_year: 2021,
+                  },
+                ],
+              },
+            }),
         } as Response;
       }),
     );
@@ -149,5 +188,37 @@ describe("checkTitleOriginality", () => {
     expect(result.ok).toBe(false);
     expect(result.collisions).toHaveLength(1);
     expect(formatTitleCollisions(result)).toMatch(/Brass Clockwork Automaton/);
+  });
+
+  it("blocks an Amazon-only title that Open Library and Google Books miss", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        const url = String(input);
+        return {
+          ok: true,
+          json: async () =>
+            catalogJson(url, {
+              amazon: { suggestions: [{ value: "the bookshop on maple street" }] },
+              goodreads: [
+                {
+                  bookTitleBare: "The Bookshop on Maple Street",
+                  author: { name: "Stephen Kingery" },
+                },
+              ],
+            }),
+        } as Response;
+      }),
+    );
+
+    const result = await checkTitleOriginality("The Bookshop on Maple Street", {
+      genre: "Romance",
+      failClosedOnNetworkError: true,
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.collisions.some((hit) => hit.source === "amazon")).toBe(true);
+    expect(result.collisions.some((hit) => hit.source === "goodreads")).toBe(true);
+    expect(formatTitleCollisions(result)).toMatch(/Amazon|Goodreads/);
   });
 });

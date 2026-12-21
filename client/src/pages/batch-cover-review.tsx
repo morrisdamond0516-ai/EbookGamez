@@ -445,6 +445,17 @@ export default function BatchCoverReview() {
     matchedExternal?: string;
   }[]>([]);
   const [scanningTitleReminders, setScanningTitleReminders] = useState(false);
+  const [onlineTitleSearch, setOnlineTitleSearch] = useState<{
+    running: boolean;
+    requestedTitles: number;
+    checkedTitles: number;
+    checkedBothCatalogs: number;
+    failedTitles: number;
+    partialTitles: number;
+    sourcesChecked: string[];
+    scanScope?: string;
+    error?: string;
+  } | null>(null);
   const [titleReminderOnlineResearch, setTitleReminderOnlineResearch] = useState<{
     completedAt: string;
     requestedTitles: number;
@@ -476,6 +487,7 @@ export default function BatchCoverReview() {
         setTitleReminders(data.items);
       }
       setTitleReminderOnlineResearch(data.onlineResearch || null);
+      if (data.onlineSearchStatus) setOnlineTitleSearch(data.onlineSearchStatus);
     } catch {
       // Leave existing state unchanged
     }
@@ -485,32 +497,73 @@ export default function BatchCoverReview() {
     loadTitleReminders();
   }, []);
 
+  useEffect(() => {
+    if (!onlineTitleSearch?.running) {
+      if (scanningTitleReminders && onlineTitleSearch && !onlineTitleSearch.running) {
+        setScanningTitleReminders(false);
+        loadTitleReminders();
+        if (onlineTitleSearch.error) {
+          toast({ title: "Title search failed", description: onlineTitleSearch.error, variant: "destructive" });
+        } else if (onlineTitleSearch.requestedTitles > 0) {
+          toast({
+            title: onlineTitleSearch.scanScope === "full_external_catalog" ? "Full library title search complete" : "Title search finished with partial coverage",
+            description: `Checked ${onlineTitleSearch.checkedTitles}/${onlineTitleSearch.requestedTitles} titles` +
+              (onlineTitleSearch.sourcesChecked.length ? ` · ${onlineTitleSearch.sourcesChecked.join(" + ")}` : "") +
+              (onlineTitleSearch.failedTitles ? ` · ${onlineTitleSearch.failedTitles} unavailable` : "") +
+              (onlineTitleSearch.partialTitles ? ` · ${onlineTitleSearch.partialTitles} partial` : ""),
+          });
+        }
+      }
+      return;
+    }
+    setScanningTitleReminders(true);
+    const timer = window.setInterval(() => {
+      pollOnlineTitleSearch().catch(() => {});
+    }, 2000);
+    return () => window.clearInterval(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onlineTitleSearch?.running, onlineTitleSearch?.checkedTitles]);
+
   const titleReminderByDraftId = useMemo(() => {
     const map = new Map<number, (typeof titleReminders)[number]>();
     for (const item of titleReminders) map.set(item.draftId, item);
     return map;
   }, [titleReminders]);
 
-  const runRuleTitleReminderScan = async () => {
+  const pollOnlineTitleSearch = async () => {
+    const adminToken = localStorage.getItem("ebgz_admin_token") || "";
+    const r = await fetch("/api/content-studio/title-reminders/online-status", {
+      headers: { "x-admin-token": adminToken },
+    });
+    if (!r.ok) throw new Error("Could not read title-search progress");
+    const status = await r.json();
+    setOnlineTitleSearch(status);
+    return status;
+  };
+
+  const runFullLibraryTitleSearch = async () => {
+    const confirmed = confirm(
+      "Search every eligible book title on the web?\n\nThis checks all non-classic books against Open Library, Google Books, Amazon, Barnes & Noble, Goodreads, Apple Books, the Internet Archive, and the Library of Congress, and keeps the saved collision list. Classic reprints are skipped. No titles are renamed. This can take a while.",
+    );
+    if (!confirmed) return;
     const adminToken = localStorage.getItem("ebgz_admin_token") || "";
     setScanningTitleReminders(true);
     try {
       const r = await fetch("/api/content-studio/title-reminders/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
-        body: JSON.stringify({ includeExternalCatalog: false }),
+        body: JSON.stringify({ includeExternalCatalog: true, confirmFullLibrarySearch: true }),
       });
-      if (!r.ok) throw new Error("Scan failed");
-      const data = await r.json();
-      setTitleReminders(Array.isArray(data.items) ? data.items : []);
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data?.error || "Title search failed");
+      setOnlineTitleSearch(data.onlineSearchStatus || { running: true, requestedTitles: 0, checkedTitles: 0, checkedBothCatalogs: 0, failedTitles: 0, partialTitles: 0, sourcesChecked: [] });
       toast({
-        title: "Rule scan complete ($0 AI cost)",
-        description: `Checked ${data.totalScanned || 0} books — ${data.items?.length || 0} titles flagged for review.`,
+        title: "Full library title search started",
+        description: "Checking every eligible book against Open Library, Google Books, Amazon, Barnes & Noble, Goodreads, Apple Books, the Internet Archive, and the Library of Congress. Nothing is renamed.",
       });
     } catch (e: any) {
-      toast({ title: "Title scan failed", description: e?.message || "Try again", variant: "destructive" });
-    } finally {
       setScanningTitleReminders(false);
+      toast({ title: "Title search failed", description: e?.message || "Try again", variant: "destructive" });
     }
   };
 
@@ -4044,7 +4097,7 @@ export default function BatchCoverReview() {
                             Title Adjustments Queue ({draftsForReview.length} book{draftsForReview.length !== 1 ? "s" : ""})
                           </p>
                           <p className="text-xs text-amber-900/80 mt-0.5">
-                            Rule checks do not search the web. Online search is paused until you are ready for one funded check across the entire eligible library. Group AI Retitle is a separate AI-credit action.
+                            Search All Titles on the Web checks every eligible non-classic book against Open Library, Google Books, Amazon, Barnes & Noble, Goodreads, Apple Books, the Internet Archive, and the Library of Congress, plus the saved collision list. Classic reprints are skipped. Group AI Retitle is a separate action and is the only step that renames books.
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -4072,11 +4125,13 @@ export default function BatchCoverReview() {
                             variant="outline"
                             className="border-gray-300 text-gray-800 hover:bg-white text-xs"
                             disabled={scanningTitleReminders}
-                            onClick={runRuleTitleReminderScan}
+                            onClick={runFullLibraryTitleSearch}
                             data-testid="button-free-rescan-titles"
                           >
                             {scanningTitleReminders ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : null}
-                            Rule-Only Re-Check ($0)
+                            {scanningTitleReminders
+                              ? `Searching ${onlineTitleSearch?.checkedTitles || 0}/${onlineTitleSearch?.requestedTitles || "…"}`
+                              : "Search All Titles on the Web"}
                           </Button>
                           <Button
                             size="sm"
@@ -4090,9 +4145,15 @@ export default function BatchCoverReview() {
                           </Button>
                         </div>
                       </div>
-                      {titleReminderOnlineResearch && (
+                      {onlineTitleSearch?.running && (
                         <p className="text-[11px] text-blue-900/80">
-                          Previous preliminary online lookup ({new Date(titleReminderOnlineResearch.completedAt).toLocaleString()}): {titleReminderOnlineResearch.checkedTitles}/{titleReminderOnlineResearch.requestedTitles} titles checked
+                          Searching the web now: {onlineTitleSearch.checkedTitles}/{onlineTitleSearch.requestedTitles || "…"} titles checked
+                          {onlineTitleSearch.sourcesChecked.length > 0 ? ` · ${onlineTitleSearch.sourcesChecked.join(" + ")}` : ""}
+                        </p>
+                      )}
+                      {titleReminderOnlineResearch && !onlineTitleSearch?.running && (
+                        <p className="text-[11px] text-blue-900/80">
+                          Last web title search ({new Date(titleReminderOnlineResearch.completedAt).toLocaleString()}): {titleReminderOnlineResearch.checkedTitles}/{titleReminderOnlineResearch.requestedTitles} titles checked
                           {titleReminderOnlineResearch.failedTitles > 0 ? ` · ${titleReminderOnlineResearch.failedTitles} unavailable` : ""}
                           {titleReminderOnlineResearch.partialTitles > 0 ? ` · ${titleReminderOnlineResearch.partialTitles} partial` : ""}
                           {titleReminderOnlineResearch.sourcesChecked.length > 0 ? ` · ${titleReminderOnlineResearch.sourcesChecked.join(" + ")}` : ""}
