@@ -5828,7 +5828,7 @@ export default function BatchCoverReview() {
                   {!previewDraft?.backgroundUrl && (
                     <div className="space-y-2">
                       <p className="text-[10px] text-amber-400 text-center">
-                        This cover was painted with its title built in (no clean background saved). Use the button below to repaint the title on the existing cover.
+                        This cover has its title painted into the artwork. The full title is included by default; the subtitle is styled smaller when the title has a colon.
                       </p>
                       <button
                         className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-amber-700 hover:bg-amber-600 text-white rounded font-medium text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
@@ -5839,13 +5839,28 @@ export default function BatchCoverReview() {
                           if (!previewDraft) return;
                           const newTitle = (previewEditTitle.trim() || previewDraft.title || "").trim();
                           if (!newTitle) return;
-                          if (!confirm(`Repaint the cover title as "${newTitle}"?\n\nThis uses one image-AI credit. The old cover file is kept.`)) return;
+                          const titleWords = newTitle.split(/\s+/).filter(Boolean);
+                          const colonIndex = newTitle.indexOf(":");
+                          const naturalSplit = colonIndex >= 0
+                            ? newTitle.slice(0, colonIndex).trim().split(/\s+/).filter(Boolean).length
+                            : titleWords.length;
+                          const splitAt = previewTitleCutoff ?? naturalSplit;
+                          const mainTitle = titleWords.slice(0, splitAt).join(" ").replace(/:\s*$/, "");
+                          const subtitle = titleWords.slice(splitAt).join(" ");
+                          const mode = previewOverlayMode || "full-shrink";
+                          if (!confirm(`Replace the cover lettering with "${newTitle}"?\n\nThe full title will be included${mode === "full-shrink" && subtitle ? " with the subtitle smaller" : ""}. This uses one image-AI credit. The previous cover file is kept.`)) return;
                           setPreviewGeneratingOverlay(true);
                           try {
                             if (newTitle !== previewDraft.title) {
                               await apiRequest("PATCH", `/api/content-studio/drafts/${previewDraft.id}`, { title: newTitle });
                             }
-                            const res = await apiRequest("POST", `/api/content-studio/ai-replace-cover-title/${previewDraft.id}`, { title: newTitle });
+                            const res = await apiRequest("POST", `/api/content-studio/ai-replace-cover-title/${previewDraft.id}`, {
+                              title: newTitle,
+                              mainTitle: mode === "main-only" ? newTitle : mainTitle,
+                              subtitle: mode === "full-shrink" ? subtitle : "",
+                              mode,
+                              titleSizePercent: previewTitleSize,
+                            });
                             const data = await res.json();
                             if (data.coverUrl) {
                               setPreviewDraft({ ...previewDraft, title: newTitle, coverUrl: data.coverUrl });
@@ -5863,7 +5878,7 @@ export default function BatchCoverReview() {
                         {previewGeneratingOverlay ? (
                           <><Loader2 className="w-4 h-4 animate-spin" /> Repainting title...</>
                         ) : (
-                          <><Wand2 className="w-4 h-4" /> Replace Title on Existing Cover (1 image credit)</>
+                          <><Wand2 className="w-4 h-4" /> Replace with Full Title (1 image credit)</>
                         )}
                       </button>
                     </div>

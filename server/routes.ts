@@ -6074,7 +6074,15 @@ Respond in JSON format only:
       const draftId = parseInt(req.params.id);
       if (isNaN(draftId)) return res.status(400).json({ error: "Invalid draft ID" });
       const title = typeof req.body?.title === "string" ? req.body.title : undefined;
-      const result = await contentStudio.aiReplaceCoverTitle(draftId, title);
+      if (!title?.trim()) return res.status(400).json({ error: "A complete title is required" });
+      const mode = req.body?.mode === "main-only" ? "main-only" : "full-shrink";
+      const result = await contentStudio.aiReplaceCoverTitle(draftId, {
+        title,
+        mainTitle: typeof req.body?.mainTitle === "string" ? req.body.mainTitle : title,
+        subtitle: typeof req.body?.subtitle === "string" ? req.body.subtitle : "",
+        mode,
+        titleSizePercent: typeof req.body?.titleSizePercent === "number" ? req.body.titleSizePercent : undefined,
+      });
       res.json(result);
     } catch (error: any) {
       console.error("Error replacing cover title:", error);

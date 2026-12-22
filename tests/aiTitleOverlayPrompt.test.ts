@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAiTitleOverlayPrompt } from "../server/contentStudio";
+import { buildAiReplaceCoverTitlePrompt, buildAiTitleOverlayPrompt } from "../server/contentStudio";
 
 describe("buildAiTitleOverlayPrompt", () => {
   it("scales pixel and coverage targets proportionally across the slider without hardcoded tiny caps", () => {
@@ -59,5 +59,49 @@ describe("buildAiTitleOverlayPrompt", () => {
     expect(res.overlayPrompt).toContain("76-104 pixels tall");
     expect(res.overlayPrompt).toContain("OPEN-AREA PLACEMENT");
     expect(res.overlayPrompt).not.toContain("40-60 pixels tall at most");
+  });
+});
+
+describe("buildAiReplaceCoverTitlePrompt", () => {
+  it("includes every word of a full title and directs adaptive title layout", () => {
+    const prompt = buildAiReplaceCoverTitlePrompt({
+      title: "The Loneliness Epidemic: Why We're More Connected and More Alone Than Ever",
+      mainTitle: "The Loneliness Epidemic",
+      subtitle: "Why We're More Connected and More Alone Than Ever",
+      mode: "full-shrink",
+      titleSizePercent: 110,
+    });
+
+    expect(prompt).toContain("The Loneliness Epidemic: Why We're More Connected and More Alone Than Ever");
+    expect(prompt).toContain("Why We're More Connected and More Alone Than Ever");
+    expect(prompt).toContain("Include the colon separator");
+    expect(prompt).toContain("reduce the lettering size or wrap it across balanced lines rather than dropping any words");
+    expect(prompt).toContain("choose the clearest open area");
+    expect(prompt).toContain("Do not blindly preserve the old title's position");
+    expect(prompt).toContain("approximately 110%");
+  });
+
+  it("only omits the subtitle when main-title-only mode is explicitly chosen", () => {
+    const prompt = buildAiReplaceCoverTitlePrompt({
+      title: "A Complete Book Title: With Its Subtitle",
+      mainTitle: "A Complete Book Title",
+      subtitle: "With Its Subtitle",
+      mode: "main-only",
+    });
+
+    expect(prompt).toContain('The complete title to paint is exactly: "A Complete Book Title"');
+    expect(prompt).not.toContain('The COMPLETE title must appear');
+  });
+
+  it("does not invent an Untitled subtitle when the title has no subtitle", () => {
+    const prompt = buildAiReplaceCoverTitlePrompt({
+      title: "A Complete Standalone Title",
+      mainTitle: "A Complete Standalone Title",
+      subtitle: "",
+      mode: "full-shrink",
+    });
+
+    expect(prompt).toContain('The complete title to paint is exactly: "A Complete Standalone Title"');
+    expect(prompt).not.toContain("Untitled");
   });
 });

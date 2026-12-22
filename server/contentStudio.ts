@@ -15913,7 +15913,47 @@ Return ONLY valid JSON:
  * Replace the title lettering that is ALREADY painted into a finished cover (books that have no saved
  * clean background). One image-edit call. The previous cover file is left on disk, so it is reversible.
  */
-export async function aiReplaceCoverTitle(draftId: number, titleOverride?: string): Promise<{ coverUrl: string; previousCoverUrl: string }> {
+export interface AiReplaceCoverTitleOptions {
+  title: string;
+  mainTitle: string;
+  subtitle?: string;
+  mode: "main-only" | "full-shrink";
+  titleSizePercent?: number;
+}
+
+export function buildAiReplaceCoverTitlePrompt(options: AiReplaceCoverTitleOptions): string {
+  const fullTitle = extractCleanTitle(options.title);
+  const mainTitle = extractCleanTitle(options.mainTitle);
+  const subtitle = options.subtitle?.trim() ? extractCleanTitle(options.subtitle) : "";
+  const mode = options.mode;
+  const sizePercent =
+    typeof options.titleSizePercent === "number" &&
+    Number.isFinite(options.titleSizePercent) &&
+    options.titleSizePercent >= 30 &&
+    options.titleSizePercent <= 150
+      ? Math.round(options.titleSizePercent)
+      : 100;
+  const spelledWords = (value: string) => value.split(/\s+/).filter(Boolean).map((word) => `"${word}"`).join(", ");
+
+  const titleInstructions =
+    mode === "full-shrink" && subtitle
+      ? `The COMPLETE title must appear, in this exact order and wording: "${fullTitle}". Main title: "${mainTitle}" (spelled exactly: ${spelledWords(mainTitle)}). Subtitle: "${subtitle}" (spelled exactly: ${spelledWords(subtitle)}). Include the colon separator. Make the main title prominent and the subtitle smaller but clearly readable beneath it. Do not omit, rewrite, abbreviate, or invent any words.`
+      : `The complete title to paint is exactly: "${mainTitle}". Spelled exactly: ${spelledWords(mainTitle)}. Do not omit, rewrite, abbreviate, or invent any words.`;
+
+  return `You are given a finished ebook cover with old title lettering already painted into the artwork.
+
+Replace the old title lettering with the requested title. Remove all old title words first and restore the artwork naturally in those areas.
+
+${titleInstructions}
+
+TITLE SIZE: Use approximately ${sizePercent}% of the standard cover-title size. Fit every requested word legibly; reduce the lettering size or wrap it across balanced lines rather than dropping any words.
+
+IMAGE-ADAPTIVE PLACEMENT AND STYLE: Inspect the cover and choose the clearest open area for the complete title. Compose the full title as a cohesive, professionally designed cover treatment that suits the image's subject, mood, colors, and visual style. Keep the words readable and do not obscure faces or the main focal subject. Do not blindly preserve the old title's position, size, or lettering style if another placement or treatment fits the image better.
+
+Preserve the underlying illustration, characters, colors, framing, and composition except where needed to remove the old lettering and place the new title. Add no author name, logos, or other text.`;
+}
+
+export async function aiReplaceCoverTitle(draftId: number, options: AiReplaceCoverTitleOptions): Promise<{ coverUrl: string; previousCoverUrl: string }> {
   const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
   if (!draft) throw new Error("Draft not found");
   const previousCoverUrl = draft.coverUrl;
@@ -15931,21 +15971,12 @@ export async function aiReplaceCoverTitle(draftId: number, titleOverride?: strin
     imageBuffer = fs.readFileSync(p);
   }
 
-  const full = extractCleanTitle(titleOverride || draft.title || "");
-  if (!full || full.length < 2) throw new Error("No title to put on the cover");
-  // Covers carry the MAIN title only (subtitle after ':' stays in the store listing).
-  const mainTitle = full.includes(":") ? full.substring(0, full.indexOf(":")).trim() : full;
-  const spelled = mainTitle.split(/\s+/).map((w) => `"${w}"`).join(", ");
+  const fullTitle = extractCleanTitle(options.title || draft.title || "");
+  if (!fullTitle || fullTitle.length < 2) throw new Error("No title to put on the cover");
+  const mainTitle = extractCleanTitle(options.mainTitle || fullTitle);
+  const prompt = buildAiReplaceCoverTitlePrompt({ ...options, title: fullTitle, mainTitle });
 
-  const prompt = `You are given a finished ebook cover painting. It already contains title lettering (the book's old title), possibly including a single word on a hanging sign or banner.
-
-YOUR ONLY JOB: replace the old title with a new one.
-1. Completely remove ALL of the old title lettering wherever it appears. Repaint those areas so the scenery, texture, light and colors continue naturally (as if the lettering was never there).
-2. Paint the NEW title in the same place, with the same size, lettering style and color treatment as the old title: "${mainTitle}". Spelled exactly, word by word: ${spelled}. Every letter must be correct and clearly legible.
-3. If a small sign or banner in the scene carries a word of the old title, either repaint it as a plain unlettered sign or use the first word of the new title only if it fits — do not leave any old words visible.
-4. Do NOT change anything else: same composition, same characters, same frame, same colors, same style. No author name, no extra text, no new decorative elements.`;
-
-  console.log(`[Replace-Cover-Title] Draft ${draftId}: "${draft.title}" → painting "${mainTitle}" onto existing cover ${previousCoverUrl}`);
+  console.log(`[Replace-Cover-Title] Draft ${draftId}: replacing cover lettering with "${fullTitle}" (${options.mode}, ${options.titleSizePercent || 100}%) on ${previousCoverUrl}`);
   const imageFile = await toFile(imageBuffer, "cover.png", { type: "image/png" });
   const response = await editImageWithModelFallback(imageFile, prompt);
   const b64 = response.data?.[0]?.b64_json;
