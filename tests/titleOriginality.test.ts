@@ -4,6 +4,8 @@ import {
   checkTitleOriginality,
   classifyTitleMatch,
   formatTitleCollisions,
+  isOwnCatalogAuthor,
+  parseAmazonSearchResults,
   researchRelatedBookTitles,
 } from "../server/titleOriginality";
 
@@ -38,6 +40,10 @@ describe("researchRelatedBookTitles", () => {
       const url = String(input);
       return {
         ok: true,
+        text: async () =>
+          url.includes("amazon.com/s?")
+            ? `<div data-component-type="s-search-result"><h2><span>christmas cookie books</span></h2></div>`
+            : "",
         json: async () =>
           catalogJson(url, {
             openLibrary: { docs: [{ title: "The Christmas Cookie Caper" }, { title: "Winter at Home" }] },
@@ -137,6 +143,12 @@ describe("classifyTitleMatch", () => {
       classifyTitleMatch("Saffron and Saltwater", "Midnight Ledger of Lisbon"),
     ).toBeNull();
   });
+
+  it("does not treat a short published title as a near match for a longer original title", () => {
+    expect(classifyTitleMatch("The Algorithm Says Wait", "Wait")).toBeNull();
+    expect(classifyTitleMatch("The Temple That Listens", "The temple")).toBeNull();
+    expect(classifyTitleMatch("A Love the Walls Remember", "The Walls Remember")).toBe("near");
+  });
 });
 
 describe("checkTitleOriginality", () => {
@@ -220,5 +232,61 @@ describe("checkTitleOriginality", () => {
     expect(result.collisions.some((hit) => hit.source === "amazon")).toBe(true);
     expect(result.collisions.some((hit) => hit.source === "goodreads")).toBe(true);
     expect(formatTitleCollisions(result)).toMatch(/Amazon|Goodreads/);
+  });
+
+  it("ignores our own Damond Morris catalog listings", async () => {
+    expect(isOwnCatalogAuthor(["Damond Morris"])).toBe(true);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        const url = String(input);
+        return {
+          ok: true,
+          text: async () => "",
+          json: async () =>
+            catalogJson(url, {
+              barnes: [{ title: "A Carpenter's Quiet Promise", metafields: [] }],
+              amazon: { suggestions: [{ value: "A Carpenter's Quiet Promise" }] },
+              goodreads: [
+                {
+                  bookTitleBare: "A Carpenter's Quiet Promise",
+                  author: { name: "Damond Morris" },
+                },
+              ],
+            }),
+        } as Response;
+      }),
+    );
+
+    const result = await checkTitleOriginality("A Carpenter's Quiet Promise", {
+      genre: "Romance",
+      failClosedOnNetworkError: true,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.collisions.every((hit) => !isOwnCatalogAuthor(hit.authors))).toBe(true);
+    expect(result.collisions.some((hit) => hit.source === "goodreads")).toBe(false);
+    expect(result.collisions.some((hit) => hit.source === "barnesandnoble")).toBe(false);
+    expect(result.collisions.some((hit) => hit.source === "amazon")).toBe(false);
+  });
+});
+
+describe("parseAmazonSearchResults", () => {
+  it("reads real Amazon book-result titles instead of search-page chrome", () => {
+    const html = `
+      <h2>Results</h2>
+      <div data-component-type="s-search-result">
+        <h2><a><span>The House On Briar Lane</span></a></h2>
+        <a class="a-size-base a-link-normal">Ada Writer</a>
+      </div>
+      <div data-component-type="s-search-result">
+        <h2><span>The Last House on Briar Lane</span></h2>
+      </div>
+      <h2>More results</h2>
+    `;
+    expect(parseAmazonSearchResults(html, 10)).toEqual([
+      { title: "The House On Briar Lane", authors: ["Ada Writer"] },
+      { title: "The Last House on Briar Lane", authors: [] },
+    ]);
   });
 });

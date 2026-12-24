@@ -3932,7 +3932,8 @@ Sitemap: https://ebookgamez.com/sitemap.xml
       const draftId = parseInt(req.params.id);
       if (isNaN(draftId)) return res.status(400).json({ error: "Invalid draft ID" });
       const replaceConcept = req.body?.replaceConcept === true;
-      const result = await contentStudio.regenerateDraftTitle(draftId, { replaceConcept });
+      const previewOnly = req.body?.previewOnly === true;
+      const result = await contentStudio.regenerateDraftTitle(draftId, { replaceConcept, previewOnly });
       res.json(result);
     } catch (error: any) {
       console.error("Error regenerating title:", error);
@@ -5104,70 +5105,36 @@ Respond in JSON format only:
     }
   });
 
-  // POST /api/content-studio/title-reminders/retitle-batch
-  // Explicit on-demand Group AI Retitle: reads each selected book's outline + manuscript,
-  // creates an original title verified against the public book catalogs and stores, updates draft + catalog,
-  // and optionally regenerates covers. Never runs automatically.
-  app.post("/api/content-studio/title-reminders/retitle-batch", async (req, res) => {
+  // POST /api/content-studio/apply-reviewed-titles
+  // Apply titles the admin already reviewed in the 1–20 book title workshop.
+  app.post("/api/content-studio/apply-reviewed-titles", async (req, res) => {
     if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
     try {
-      const rawIds = Array.isArray(req.body?.draftIds) ? req.body.draftIds : [];
-      const draftIds = [...new Set(rawIds.map(Number).filter((n: number) => Number.isInteger(n) && n > 0))] as number[];
-      if (draftIds.length === 0) {
-        return res.status(400).json({ error: "Select at least one book to retitle." });
-      }
-      if (draftIds.length > 25) {
-        return res.status(400).json({ error: "Please retitle up to 25 books per batch to keep progress predictable." });
-      }
-      const regenerateCovers = req.body?.regenerateCovers === true;
-      const { resolveTitleCollisionAndRepublish } = await import("./titleCollisionRepair");
+      const { applyReviewedTitles } = await import("./applyReviewedTitles");
+      const { blockIfTitleNotOriginal } = await import("./titleCollisionRepair");
       const { clearTitleRemindersForDrafts } = await import("./titleAudit");
-
-      const results: Array<{
-        draftId: number;
-        ok: boolean;
-        oldTitle?: string;
-        newTitle?: string;
-        error?: string;
-      }> = [];
-      const succeededIds: number[] = [];
-
-      for (const id of draftIds) {
-        try {
-          const r = await resolveTitleCollisionAndRepublish(id, {
-            forceRename: true,
-            skipCoverRegen: !regenerateCovers,
-          });
-          succeededIds.push(id);
-          results.push({
-            draftId: id,
-            ok: true,
-            oldTitle: r.oldTitle,
-            newTitle: r.newTitle,
-          });
-        } catch (err: any) {
-          results.push({
-            draftId: id,
-            ok: false,
-            error: err?.message || "Failed to retitle book",
-          });
-        }
-      }
-
-      if (succeededIds.length > 0) {
-        await clearTitleRemindersForDrafts(succeededIds);
-      }
-
-      res.json({
-        succeeded: succeededIds.length,
-        failed: results.length - succeededIds.length,
-        regenerateCovers,
-        results,
+      const outcome = await applyReviewedTitles(req.body?.items, {
+        db,
+        blockIfTitleNotOriginal,
+        findCatalogBookForDraft: contentStudio.findCatalogBookForDraft,
+        getCatalogDescriptionFromDraft: contentStudio.getCatalogDescriptionFromDraft,
+        clearTitleRemindersForDrafts,
       });
+      if (!outcome.ok) return res.status(outcome.status).json({ error: outcome.error });
+      res.json(outcome);
     } catch (error: any) {
-      console.error("[TitleReminders] Batch retitle error:", error);
-      res.status(500).json({ error: error.message });
+      console.error("[TitleWorkshop] Apply reviewed titles error:", error);
+      res.status(500).json({ error: error.message || "Failed to apply titles" });
     }
+  });
+
+  // POST /api/content-studio/title-reminders/retitle-batch
+  // Group AI Retitle is disabled. Titles must be reviewed in the title workshop and applied by hand.
+  app.post("/api/content-studio/title-reminders/retitle-batch", async (req, res) => {
+    if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    return res.status(410).json({
+      error: "Group AI Retitle is turned off. Open the title window, review the titles, and apply the ones you choose.",
+    });
   });
 
   // GET /api/content-studio/download-cover/:id - Download cover image with proper headers
@@ -6056,15 +6023,76 @@ Respond in JSON format only:
     try {
       const draftId = parseInt(req.params.id);
       const mode = req.body?.mode as "main-only" | "full-shrink" | undefined;
-      const titleSizePercent = req.body?.titleSizePercent as number | undefined;
+      const titleSizePercent = req.body?.titleSizePercent as number | string | undefined;
       const customMainTitle = req.body?.customMainTitle as string | undefined;
       const customSubtitle = req.body?.customSubtitle as string | undefined;
-      const coverUrl = await contentStudio.aiTitleOverlay(draftId, mode, titleSizePercent, customMainTitle, customSubtitle);
-      res.json({ coverUrl });
+      const overlayEra = contentStudio.normalizeCoverTitleOverlayEra(req.body?.overlayEra);
+      const history = await import("./replitTitlePromptHistory");
+      if (req.body?.replitPromptId) {
+        const result = await history.applyReplitTitlePrompt(
+          draftId,
+          req.body.replitPromptId,
+          { mode, titleSizePercent, customMainTitle, customSubtitle },
+          { extractCleanTitle: contentStudio.extractCleanTitle, generateVisualConcept: contentStudio.generateAIVisualConcept },
+        );
+        history.recordCoverTitleProvenance({
+          coverUrl: result.coverUrl,
+          draftId,
+          buttonLabel: result.entry.buttonLabel,
+          kind: result.entry.kind === "embed" ? "Title Embed (Replit history)" : "Title Overlay (Replit history)",
+          promptId: result.entry.id,
+          model: result.modelUsed.startsWith(result.entry.model) ? result.modelUsed : `${result.modelUsed} (replaced retired ${result.entry.model})`,
+          promptInUse: result.entry.inUse,
+          sourceImage: result.sourceImage,
+        });
+        return res.json({ coverUrl: result.coverUrl, madeBy: result.entry.buttonLabel });
+      }
+      const coverUrl = await contentStudio.aiTitleOverlay(
+        draftId,
+        mode,
+        titleSizePercent,
+        customMainTitle,
+        customSubtitle,
+        overlayEra,
+        req.body?.titleDesignSource,
+        req.body?.titlePaintPath,
+      );
+      const buttonLabel = typeof req.body?.buttonLabel === "string" && req.body.buttonLabel.trim()
+        ? req.body.buttonLabel.trim()
+        : req.body?.titleDesignSource
+          ? `Title design experiment: ${req.body.titleDesignSource} (${req.body?.titlePaintPath || "overlay"})`
+          : `AI Title Overlay (${overlayEra})`;
+      history.recordCoverTitleProvenance({
+        coverUrl,
+        draftId,
+        buttonLabel,
+        kind: req.body?.titlePaintPath === "embed" || contentStudio.isTitleEmbedSyncEra(overlayEra) ? "Title Embed" : "Title Overlay",
+        promptId: overlayEra === "current" && req.body?.titlePaintPath === "embed" ? "current-embed" : overlayEra,
+      });
+      res.json({ coverUrl, madeBy: buttonLabel });
     } catch (error: any) {
       console.error("Error applying AI title overlay:", error);
+      if (error?.code === "moderation_blocked") {
+        return res.status(422).json({
+          error: "OpenAI's safety filter rejected the finished picture, so the cover was not changed. Try again once, or use a different title button. If it keeps happening, remake this cover from its clean background first.",
+        });
+      }
       res.status(500).json({ error: error?.message || "Failed to apply AI title overlay" });
     }
+  });
+
+  // GET /api/content-studio/cover-title-provenance - Which title button made each cover file
+  app.get("/api/content-studio/cover-title-provenance", async (req, res) => {
+    if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    const { readCoverTitleProvenance } = await import("./replitTitlePromptHistory");
+    res.json(readCoverTitleProvenance());
+  });
+
+  // GET /api/content-studio/cover-frame-scan - Which covers carry the Title Embed Sync dark frame (script/scan-cover-frames.ts)
+  app.get("/api/content-studio/cover-frame-scan", async (req, res) => {
+    if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    const { readCoverFrameScan } = await import("./coverFrameScan");
+    res.json(readCoverFrameScan());
   });
 
   // POST /api/content-studio/ai-replace-cover-title/:id - Repaint the title on a finished cover (no clean background needed)
@@ -6074,8 +6102,36 @@ Respond in JSON format only:
       const draftId = parseInt(req.params.id);
       if (isNaN(draftId)) return res.status(400).json({ error: "Invalid draft ID" });
       const title = typeof req.body?.title === "string" ? req.body.title : undefined;
-      const result = await contentStudio.aiReplaceCoverTitle(draftId, title);
-      res.json(result);
+      const titleSizePercent = req.body?.titleSizePercent as number | string | undefined;
+      const overlayEra = contentStudio.normalizeCoverTitleOverlayEra(req.body?.overlayEra);
+      const mode = req.body?.mode as "main-only" | "full-shrink" | undefined;
+      const customMainTitle = req.body?.customMainTitle as string | undefined;
+      const customSubtitle = req.body?.customSubtitle as string | undefined;
+      console.log(`[Replace-Cover-Title] Request draft ${draftId}: size=${titleSizePercent ?? "missing"} era=${overlayEra} mode=${mode || "default"}`);
+      const result = await contentStudio.aiReplaceCoverTitle(draftId, title, titleSizePercent, overlayEra, { mode, customMainTitle, customSubtitle });
+      const buttonLabel = typeof req.body?.buttonLabel === "string" && req.body.buttonLabel.trim()
+        ? req.body.buttonLabel.trim()
+        : `Replace Cover Title (${overlayEra})`;
+      if (result?.coverUrl) {
+        const { recordCoverTitleProvenance } = await import("./replitTitlePromptHistory");
+        const paintedByOverlay = contentStudio.isTitleEmbedSyncEra(overlayEra)
+          || overlayEra === "overlay-pre-2026-12-17"
+          || contentStudio.isOriginalOverlayEra(overlayEra)
+          || overlayEra === contentStudio.CREATIVE_OVERLAY_ERA
+          || overlayEra === contentStudio.ART_STUDY_OVERLAY_ERA
+          || overlayEra === contentStudio.COMPOSITION_OVERLAY_ERA
+          || overlayEra === contentStudio.CONCEPTS_OVERLAY_ERA
+          || overlayEra === contentStudio.SIGNATURE_OVERLAY_ERA
+          || overlayEra === contentStudio.BOOK_SIGNATURE_OVERLAY_ERA;
+        recordCoverTitleProvenance({
+          coverUrl: result.coverUrl,
+          draftId,
+          buttonLabel,
+          kind: !paintedByOverlay ? "Replace Cover Title" : contentStudio.isTitleEmbedSyncEra(overlayEra) ? "Title Embed" : "Title Overlay",
+          promptId: paintedByOverlay ? overlayEra : overlayEra === "current" ? "replace:current" : "replace:replace-2026-12-11",
+        });
+      }
+      res.json({ ...result, madeBy: buttonLabel });
     } catch (error: any) {
       console.error("Error replacing cover title:", error);
       res.status(500).json({ error: error?.message || "Failed to replace cover title" });
@@ -6087,6 +6143,8 @@ Respond in JSON format only:
     if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
     try {
       const { draftIds } = req.body;
+      const overlayEra = contentStudio.normalizeCoverTitleOverlayEra(req.body?.overlayEra);
+      const titleSizePercent = req.body?.titleSizePercent as number | string | undefined;
       if (!Array.isArray(draftIds) || draftIds.length === 0) {
         return res.status(400).json({ error: "Please provide an array of draft IDs" });
       }
@@ -6095,8 +6153,25 @@ Respond in JSON format only:
 
       for (const draftId of draftIds) {
         try {
-          console.log(`[AI Title Overlay Batch] Processing draft ${draftId} (${results.length + 1}/${draftIds.length})`);
-          const coverUrl = await contentStudio.aiTitleOverlay(draftId);
+          console.log(`[AI Title Overlay Batch] Processing draft ${draftId} (${results.length + 1}/${draftIds.length}) era=${overlayEra} size=${titleSizePercent ?? "missing"}`);
+          const coverUrl = await contentStudio.aiTitleOverlay(
+            draftId,
+            undefined,
+            titleSizePercent,
+            undefined,
+            undefined,
+            overlayEra,
+            req.body?.titleDesignSource,
+            req.body?.titlePaintPath,
+          );
+          const { recordCoverTitleProvenance } = await import("./replitTitlePromptHistory");
+          recordCoverTitleProvenance({
+            coverUrl,
+            draftId,
+            buttonLabel: typeof req.body?.buttonLabel === "string" && req.body.buttonLabel.trim() ? req.body.buttonLabel.trim() : `AI Title Overlay batch (${overlayEra})`,
+            kind: contentStudio.isTitleEmbedSyncEra(overlayEra) ? "Title Embed" : "Title Overlay",
+            promptId: overlayEra,
+          });
           results.push({ id: draftId, success: true, coverUrl });
         } catch (err: any) {
           console.error(`[AI Title Overlay Batch] Failed for draft ${draftId}:`, err?.message);
@@ -6117,6 +6192,27 @@ Respond in JSON format only:
     }
   });
 
+  /** Approved covers titled by Overlay #18/#19 become taste examples for Overlay #19. */
+  const rememberApprovedTitleDesigns = async (draftIds: unknown[]) => {
+    try {
+      const { readCoverTitleProvenance } = await import("./replitTitlePromptHistory");
+      const { recordLikedTitleDesign } = await import("./titleDesignConcepts");
+      const provenance = readCoverTitleProvenance();
+      const designEras: string[] = [contentStudio.CONCEPTS_OVERLAY_ERA, contentStudio.SIGNATURE_OVERLAY_ERA, contentStudio.BOOK_SIGNATURE_OVERLAY_ERA];
+      for (const id of draftIds) {
+        const draftId = Number(id);
+        if (!Number.isFinite(draftId)) continue;
+        const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
+        const promptId = draft?.coverUrl ? provenance[draft.coverUrl]?.promptId : undefined;
+        if (promptId && designEras.includes(promptId) && recordLikedTitleDesign(draftId, draft?.genre || "")) {
+          console.log(`[Title-Signature] Draft ${draftId}: approved title design saved as owner taste`);
+        }
+      }
+    } catch (error: any) {
+      console.warn(`[Title-Signature] Could not save approved title designs: ${error?.message || error}`);
+    }
+  };
+
   // POST /api/content-studio/approve-overlay - Mark selected ebooks as overlay approved
   app.post("/api/content-studio/approve-overlay", async (req, res) => {
     if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
@@ -6130,6 +6226,7 @@ Respond in JSON format only:
         await db.update(draftEbooks).set({ overlayApproved: true }).where(eq(draftEbooks.id, draftId));
         updated++;
       }
+      await rememberApprovedTitleDesigns(draftIds);
       res.json({ success: true, updated, message: `${updated} cover(s) marked as overlay approved` });
     } catch (error: any) {
       console.error("Error approving overlays:", error);
@@ -6453,6 +6550,7 @@ Respond in JSON format only:
         coverStyleId: draftEbooks.coverStyleId,
         overlayApproved: draftEbooks.overlayApproved,
         publishedAt: draftEbooks.publishedAt,
+        createdAt: draftEbooks.createdAt,
         hasContent: sql<boolean>`LENGTH(COALESCE(${draftEbooks.content}, '')) >= 200`.as("has_content"),
       };
       let drafts;

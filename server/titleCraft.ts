@@ -11,6 +11,14 @@ export type TitleCraftScores = {
   poeticCraft: number;
   originalityAndTwist: number;
   genreAndCoverFit: number;
+  readerClarity: number;
+  specificity: number;
+  toneFit: number;
+  sayability: number;
+  coverFit: number;
+  restraint: number;
+  beauty: number;
+  wordMeaning: number;
   average: number;
   verdict: "pass" | "reject";
   reason: string;
@@ -77,11 +85,186 @@ const TITLE_STOP_WORDS = new Set([
   "story", "book", "guide",
 ]);
 
+const UNGRACEFUL_TITLE_INVENTORY = new Set([
+  "plaster", "drywall", "sheetrock", "grout", "caulk", "insulation",
+  "linoleum", "plywood", "rebar", "spackle", "mortar",
+]);
+
+const TITLE_WORD_TRUTH_MIN_BOOK_CHARS = 200;
+
+const TITLE_WORD_TRUTH_SKIP = new Set([
+  ...TITLE_STOP_WORDS,
+  "have", "has", "had", "did", "does", "been", "were", "am", "being",
+  "whose", "whom", "about", "after", "before", "again", "once", "here",
+  "very", "just", "than", "too", "also", "only", "own", "same", "such",
+  "both", "each", "few", "more", "most", "other", "some", "any", "every",
+  "dont", "doesnt", "cant", "wont", "isnt", "arent",
+]);
+
+/**
+ * Faithful synonym groups for title craft. A title may use a more poetic
+ * member of a group when another member actually appears in the book.
+ * Groups stay tight so a synonym cannot invent a different story.
+ */
+const TITLE_SYNONYM_GROUPS: string[][] = [
+  ["forest", "woods", "woodland", "grove"],
+  ["tree", "trees"],
+  ["library", "archive"],
+  ["librarian", "keeper"],
+  ["ending", "endings", "finale", "close"],
+  ["letter", "letters", "note", "notes", "epistle", "epistles"],
+  ["house", "home", "dwelling"],
+  ["wall", "walls"],
+  ["moon", "lunar"],
+  ["night", "midnight", "nightfall"],
+  ["cat", "cats", "feline", "felines"],
+  ["fox", "vixen"],
+  ["gear", "gears", "cog", "cogs", "clockwork"],
+  ["engine", "motor", "machinery"],
+  ["pirate", "pirates", "buccaneer", "buccaneers"],
+  ["bathtub", "tub"],
+  ["ghost", "spirit", "haunt", "haunting"],
+  ["love", "romance", "beloved"],
+  ["stolen", "theft", "thief"],
+  ["lost", "missing"],
+  ["hidden", "secret", "concealed"],
+  ["star", "stars", "starlight", "starward"],
+  ["book", "books", "tome", "tomes", "volume", "volumes"],
+  ["child", "children", "kid", "kids"],
+  ["ship", "vessel", "boat"],
+  ["sea", "ocean"],
+  ["heart", "core"],
+  ["repair", "mend", "restore", "restoration"],
+  ["renovation", "remodel", "repair"],
+];
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function titleWordVariants(word: string): string[] {
+  const variants = new Set<string>([word]);
+  if (word.endsWith("ies") && word.length > 4) variants.add(`${word.slice(0, -3)}y`);
+  if (word.endsWith("es") && word.length > 4) variants.add(word.slice(0, -2));
+  if (word.endsWith("s") && word.length > 3) variants.add(word.slice(0, -1));
+  variants.add(`${word}s`);
+  variants.add(`${word}es`);
+  return [...variants].filter((item) => item.length >= 3);
+}
+
+export function bookContainsTitleWord(bookText: string, word: string): boolean {
+  const haystack = (bookText || "").toLowerCase();
+  const needle = (word || "").toLowerCase().trim();
+  if (!haystack || !needle) return false;
+  return titleWordVariants(needle).some((variant) =>
+    new RegExp(`\\b${escapeRegExp(variant)}\\b`, "i").test(haystack),
+  );
+}
+
+export function titleWordSynonyms(word: string): string[] {
+  const needle = (word || "").toLowerCase().trim();
+  if (!needle) return [];
+  const variants = new Set(titleWordVariants(needle));
+  for (const group of TITLE_SYNONYM_GROUPS) {
+    if (group.some((item) => variants.has(item) || titleWordVariants(item).includes(needle))) {
+      return [...new Set(group.flatMap((item) => titleWordVariants(item)))];
+    }
+  }
+  return [...variants];
+}
+
+export function bookContainsTitleWordOrSynonym(bookText: string, word: string): boolean {
+  if (bookContainsTitleWord(bookText, word)) return true;
+  return titleWordSynonyms(word).some((synonym) => bookContainsTitleWord(bookText, synonym));
+}
+
+export function findBookSupportForTitleWord(bookText: string, word: string): string | null {
+  if (bookContainsTitleWord(bookText, word)) return word;
+  return titleWordSynonyms(word).find((synonym) => bookContainsTitleWord(bookText, synonym)) || null;
+}
+
+/**
+ * Distinctive title words must live in this book, either as the same word
+ * or as a faithful synonym that keeps the book's meaning.
+ * A coined or borrowed object with no support in the manuscript is not allowed.
+ */
+export function findTitleWordsMissingFromBook(title: string, bookText: string): string[] {
+  const book = (bookText || "").trim();
+  if (book.length < TITLE_WORD_TRUTH_MIN_BOOK_CHARS) return [];
+  const cleaned = (title || "")
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9\s]/g, " ");
+  const words = cleaned
+    .split(/\s+/)
+    .filter((word) => word.length >= 3 && !TITLE_WORD_TRUTH_SKIP.has(word));
+  return [...new Set(words)].filter((word) => !bookContainsTitleWordOrSynonym(book, word));
+}
+
+export function findUngracefulTitleInventoryWords(title: string): string[] {
+  return extractDistinctiveTitleWords([title]).filter((word) => UNGRACEFUL_TITLE_INVENTORY.has(word));
+}
+
 /**
  * Extracts distinctive motif nouns and character names from previously tried
  * titles (e.g. "jo", "star", "softest", "hands") so subsequent regenerations
  * can explicitly avoid recycling the same character or central object.
  */
+const TITLE_HOOK_SKIP = new Set([
+  "chapter", "chapters", "about", "book", "story", "novel", "guide", "part",
+  "introduction", "contents", "copyright", "published", "ebookgamez",
+]);
+
+/** Distinctive names and recurring book words the titler can use as unique hooks. */
+export function extractTitleHooksFromBook(bookText: string, limit = 12): string[] {
+  const text = bookText || "";
+  const counts = new Map<string, number>();
+  const proper = text.match(/\b[A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,}){0,2}\b/g) || [];
+  for (const phrase of proper) {
+    const key = phrase.trim();
+    if (TITLE_HOOK_SKIP.has(key.toLowerCase())) continue;
+    counts.set(key, (counts.get(key) || 0) + 2);
+  }
+  const words = text.toLowerCase().match(/\b[a-z]{5,}\b/g) || [];
+  for (const word of words) {
+    if (TITLE_STOP_WORDS.has(word) || TITLE_HOOK_SKIP.has(word)) continue;
+    counts.set(word, (counts.get(word) || 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit)
+    .map(([hook]) => hook);
+}
+
+export function buildTitleSearchRoundBrief(opts: {
+  round: number;
+  hooks: string[];
+  collidingTitles: string[];
+}): string {
+  const hooks = opts.hooks.length > 0 ? opts.hooks.join(", ") : "the book's own names, places, and central objects";
+  const collisions = opts.collidingTitles.length > 0
+    ? opts.collidingTitles.slice(-8).join(" | ")
+    : "none yet";
+  const strategy =
+    opts.round <= 1
+      ? "Write short bookstore titles a stranger can repeat. Signal the genre and the promise. Lift a concrete image or phrase from the book. Make each title unlike other books in this category."
+      : opts.round === 2
+        ? "Enhance the near-misses. Keep the genre clear, add this book's unique hook, swap stock words for true beautiful words, and drop caption language."
+        : opts.round === 3
+          ? `Build titles around a distinctive name, place, or object from this book: ${hooks}.`
+          : opts.round === 4
+            ? "Use a short memorable main title plus a clear subtitle after a colon. The subtitle should name the promise, audience, or approach."
+            : opts.round === 5
+              ? "Abandon every colliding phrase. Make a fresh combination of true book words that no catalog title already owns."
+              : "Last pass: one unforgettable published-book title with cadence a reader can repeat, plus a subtitle if the main title alone cannot carry the promise.";
+  return [
+    `ROUND STRATEGY: ${strategy}`,
+    `BOOK HOOKS YOU MAY USE: ${hooks}`,
+    `PUBLISHED TITLES TO AVOID, INCLUDING CLOSE VARIANTS: ${collisions}`,
+    "A passing title is short, easy to say, true to this book, specific to this book, and original in the catalogs.",
+  ].join("\n");
+}
+
 export function extractDistinctiveTitleWords(titles: string[]): string[] {
   const seen = new Set<string>();
   for (const raw of titles) {
@@ -197,11 +380,27 @@ export function buildTitleCraftPromptGuide(
 ): string {
   return [
     "PUBLISHING TITLE CRAFT STANDARDS (strictly enforced by our editorial gate):",
-    "1. CLARITY WITH A TWIST (HIGH-CONCEPT HOOK): Never write a plain, static description of an object or scene. Combine two unexpected ideas, a playful contradiction, a vivid character in a surprising predicament, or an irresistible 'Wait — what happens in THAT book?' hook.",
-    "2. PASS THE GREETING-CARD TEST: If a title could sit on a $2 holiday greeting card or a scented candle label (e.g., 'Christmas Bells at Our Door', 'A Ribbon for the Little Tree', 'Snow on the Gingerbread Roof', 'A Jingle in Ada's Hands'), THROW IT AWAY. Every title must feel like an original, standout published book.",
-    "3. PASS THE READ-ALOUD / SHOUT TEST: Say every title out loud. It must have genuine rhythm, musicality, wit, or punchline snap so a reader remembers it an hour later.",
-    "4. NATURAL, COMPLETE ENGLISH: Must make immediate, effortless sense BEFORE opening the book. Never output choppy fragments, missing-comma mashups, or broken phrases.",
-    "5. ZERO CLICHÉS OR SPOILERS: Reject generic seasonal labels ('A Christmas Story', 'The Magic of...'), tired templates ('The [Job]'s Secret', 'Echoes of...'), and plot/lesson spoilers ('Jo Learns to Share').",
+    "A great title is a label for a reader who has not opened the book. It is not a punchline, a sitcom caption, or a clever joke that hides the book.",
+    "1. READER CLARITY: A stranger must be able to tell the genre and the promise before reading. Signal what kind of book this is.",
+    "2. SPECIFIC TO THIS BOOK: The title should belong only to this story. If it could sit on dozens of other books, throw it away.",
+    "3. TONE MATCH: Playful for children, romantic for romance, tense for thriller. Do not title a romance like a comedy sketch or a children's adventure like a riddle.",
+    "4. SHORT, CLEAR, EASY TO SAY: Prefer a short published-book title a reader can remember and ask for. Natural complete English only.",
+    "5. COVER FIT: The title and cover should promise the same book.",
+    "6. RESTRAINT: Do not try so hard to be clever that the title stops sounding like a real published book. Reject puns, caption jokes, and one-gag lines such as 'Kiss Me Before the Paint Peels' or 'Someone Tell the Ghost We Broke Up'.",
+    "7. PASS THE GREETING-CARD TEST: If a title could sit on a $2 holiday greeting card or a scented candle label, THROW IT AWAY.",
+    "8. ZERO CLICHÉS OR SPOILERS: Reject generic seasonal labels, tired templates, and plot or lesson spoilers.",
+    "9. BEAUTY, GRACE, ELEGANCE, AND MEANING: A title is made of words. Each word must earn its place by sound, sense, and feeling. Prefer words a reader would be glad to say aloud. 'The Midnight Librarian' works because midnight and librarian are beautiful, specific, true, and meaningful together.",
+    "10. WORD TRUTH: Read the book. Use only distinctive words that actually belong to THIS manuscript. If the book does not contain a distinctive object, animal, material, machine part, or place, do not invent it for the title.",
+    "11. WORD FITNESS: Even if a word appears in the book, it may be the wrong word for a title. Construction materials, machine parts, and household inventory such as plaster, gears, engine, wiring, or bathtub are rarely graceful title words. Choose the meaningful, elegant word the book is really about.",
+    "12. WORD CHOICE REASON: Know why each distinctive word belongs: it is true to the book, it fits this kind of book, and it is beautiful enough to stand on a cover.",
+    "13. POETIC SYNONYMS: You may use a true synonym of a word or idea already in the book when the synonym keeps the same meaning and gives the title a more poetic sound. If the book has a forest, woods or woodland may serve. If the book has an archive, library may serve. Do not use a synonym that changes the story, and do not invent a new object.",
+    "14. ORIGINALITY: The title must not be the same as, or confusingly close to, a published book. Prefer a distinctive combination or a unique name from this book over a familiar genre phrase.",
+    "15. MAIN TITLE AND SUBTITLE: Keep the main title short and memorable. If the promise needs more clarity, add a specific subtitle after a colon. The main title hooks; the subtitle tells the promise, audience, or approach.",
+    "16. LIFT FROM THE BOOK: Many strong titles come from a line, image, or phrase already in the manuscript. Prefer a phrase a stranger can understand before reading. Do not use an insider line that only makes sense after the last chapter.",
+    "17. CONCRETE IMAGE: Prefer a vivid object, place, person, or action over an abstract theme. Specific beats vague: a named house, letter, algorithm, or midnight library is stronger than a general feeling.",
+    "18. CADENCE AND MEMORY: The title should be easy to say, spell, and repeat the next day. Rhythm, a clean contrast, or a memorable image helps. Do not force a pun or joke.",
+    "19. ENHANCE, DO NOT DECORATE: If a candidate is close, strengthen it by adding the book's unique hook, swapping a stock word for a true beautiful word, or adding a clear subtitle. Do not pile on extra adjectives.",
+    "20. GENRE SHAPE: Romance can use a warm place, season, or relationship object. Thriller can be short and tense. Mystery can promise a puzzle. Children's titles can be playful and clear. Match the shelf the reader is browsing.",
     "",
     buildAudienceTitleGuidance(genre, audienceProfile),
   ].join("\n");
@@ -213,7 +412,7 @@ export function buildTitleCraftPromptGuide(
  */
 export function evaluateTitleDeterministically(
   rawTitle: string,
-  opts?: { genre?: string | null; audienceProfile?: ChildAudienceProfile | null },
+  opts?: { genre?: string | null; audienceProfile?: ChildAudienceProfile | null; bookText?: string | null },
 ): TitleDeterministicCheck {
   const reasons: string[] = [];
   const title = (rawTitle || "").trim();
@@ -262,6 +461,13 @@ export function evaluateTitleDeterministically(
     reasons.push("Awkward, ungrammatical phrase");
   }
 
+  if (opts?.bookText) {
+    const missing = findTitleWordsMissingFromBook(title, opts.bookText);
+    if (missing.length > 0) {
+      reasons.push(`Uses word${missing.length > 1 ? "s" : ""} not found in this book, even as a synonym: ${missing.join(", ")}`);
+    }
+  }
+
   return { ok: reasons.length === 0, reasons };
 }
 
@@ -295,31 +501,62 @@ export async function critiqueTitleCandidates(params: {
     messages: [
       {
         role: "system",
-        content: `You are a famously tough, award-winning publishing house title director reviewing candidate book titles. Most AI-generated titles are too safe, sleepy, or generic — your job is to REJECT bland titles and pass ONLY truly original, unforgettable, bookstore-stopping titles.
+        content: `You are a tough publishing-house title director. Score titles the way a top editor, bookseller, and critic would. A witty joke is not a great title. A great title is a label a stranger can understand before opening the book.
 
-Apply the GREETING-CARD TEST first:
-- If a title sounds like a $2 holiday greeting card, a candle label, or a plain household decoration (for example: "Christmas Bells at Our Door", "A Ribbon for the Little Tree", "A Jingle in Ada's Hands", "Snow on the Gingerbread Roof"), score originalityAndTwist <= 5 and REJECT IT.
-- A GREAT title has clarity WITH A TWIST: a surprising contrast, playful humor, vivid magical/imaginative image, intriguing mystery, or unforgettable character hook that makes a reader smile or ask "Wait — what happens in THAT book?" (benchmark energy: "The Night Santa Lost His Glasses", "Captain Whiskers and the Pirate Moon", "Dragons Love Tacos", "The Secret Library Under the Stairs", "When the Stars Go Dark", "The Midnight Librarian").
+Reject these even if they sound clever:
+- Punchlines, sitcom captions, and one-gag lines ("Kiss Me Before the Paint Peels", "Someone Tell the Ghost We Broke Up", "The Moon Is No Place for a Bathtub").
+- Titles that hide the genre or the book's promise.
+- Titles that could belong to dozens of other books.
+- Greeting-card wallpaper, clichés, spoilers, and awkward English.
 
-Score EACH candidate from 1 to 10 on four criteria:
-- senseAndGrammar: Natural, grammatical English that makes immediate sense BEFORE opening the book. (<= 5 for choppy fragments or awkward phrasing.)
-- poeticCraft: Genuine rhythm, musicality, wit, or vivid phrasing that sounds irresistible spoken aloud (passes the Read-Aloud / Shout Test).
-- originalityAndTwist: Fresh high-concept hook, delightful twist, surprise, imagination, or emotional intrigue that stands out on a bookstore table. (<= 5 for safe, sleepy, literal, or greeting-card phrases.)
-- genreAndCoverFit: Immediately signals the ${genre} genre and ${audienceLabel} appeal and inspires a striking book cover.
+A GREAT title does all of this:
+1. A stranger can tell the genre and the promise before reading.
+2. It could belong only to this book.
+3. It matches the tone: playful for children, romantic for romance, tense for thriller.
+4. It is short, clear, and easy to say.
+5. It works with the cover.
+6. It sounds like a real published book, not a caption trying too hard to be clever.
+7. Its words have beauty, grace, elegance, and meaning. A reader should be glad to say them.
+8. Every distinctive word is true to this book and fit for this kind of title.
+9. A faithful synonym is welcome when it keeps the book's meaning and gives the title a more poetic sound.
+Benchmarks for energy only, never to copy: "The Midnight Librarian", "The Night Santa Lost His Glasses", "Dragons Love Tacos", "The House at Pooh Corner", "Eleanor Oliphant Is Completely Fine".
+"The Midnight Librarian" is the standard for word choice: midnight and librarian are true to the book, beautiful to say, and full of meaning.
+
+Judge each distinctive word against this book:
+- The word should belong to this manuscript, either as the book's own word or as a faithful synonym of a word or idea in the book.
+- The word should fit this kind of book.
+- The word should be worthy of a title, with beauty, grace, elegance, and meaning.
+- Reject a synonym that changes the story or invents an object the book does not support.
+
+Score EACH candidate from 1 to 10:
+- readerClarity: A stranger can tell the ${genre} genre, ${audienceLabel} appeal, and the book's promise before reading.
+- specificity: The title could belong only to this book.
+- toneFit: The title matches the tone of this ${genre} book.
+- sayability: Short, clear, natural English that is easy to say and remember.
+- coverFit: The title and a likely cover would promise the same book.
+- restraint: The title sounds like a published book and does not strain for a joke or caption.
+- beauty: The words have beauty, grace, elegance, and meaning. They sound like a title, not a parts list.
+- wordMeaning: Each distinctive word is true to this book, including faithful synonyms, fit for this kind of book, and chosen for a reason.
+
+Also fill the legacy fields from those scores:
+- senseAndGrammar = sayability
+- poeticCraft = beauty
+- originalityAndTwist = specificity
+- genreAndCoverFit = the lower of toneFit and coverFit
 
 Pass/Reject rule:
-- Set verdict to "pass" ONLY if senseAndGrammar >= 8, poeticCraft >= 8, originalityAndTwist >= 8, genreAndCoverFit >= 7, and average >= 8.2.
-- Otherwise set verdict to "reject" with one sharp, specific sentence explaining how to make it far more original and alive.
+- Set verdict to "pass" ONLY if readerClarity >= 8, specificity >= 8, toneFit >= 8, sayability >= 8, coverFit >= 7, restraint >= 8, beauty >= 8, wordMeaning >= 8, and average >= 8.5.
+- Otherwise set verdict to "reject" with one sharp sentence naming the failed test and the weak word.
 
 Return ONLY valid JSON:
-{"reviews":[{"title":"exact candidate title","senseAndGrammar":1-10,"poeticCraft":1-10,"originalityAndTwist":1-10,"genreAndCoverFit":1-10,"verdict":"pass"|"reject","reason":"one concise editorial sentence"}]}`,
+{"reviews":[{"title":"exact candidate title","readerClarity":1-10,"specificity":1-10,"toneFit":1-10,"sayability":1-10,"coverFit":1-10,"restraint":1-10,"beauty":1-10,"wordMeaning":1-10,"senseAndGrammar":1-10,"poeticCraft":1-10,"originalityAndTwist":1-10,"genreAndCoverFit":1-10,"verdict":"pass"|"reject","reason":"one concise editorial sentence naming why the words belong or fail"}]}`,
       },
       {
         role: "user",
-        content: `GENRE: ${genre}\nAUDIENCE: ${audienceLabel}\n\nBOOK CONCEPT / OUTLINE:\n${bookContext.slice(0, 3500)}\n\nCANDIDATE TITLES TO REVIEW:\n${candidateList}`,
+        content: `GENRE: ${genre}\nAUDIENCE: ${audienceLabel}\n\nRead this book before scoring. Distinctive title words must be true to the manuscript, fit this kind of book, and be beautiful enough to stand on a cover.\n\nBOOK / MANUSCRIPT:\n${bookContext}\n\nCANDIDATE TITLES TO REVIEW:\n${candidateList}`,
       },
     ],
-    max_completion_tokens: 2200,
+    max_completion_tokens: 3200,
     response_format: { type: "json_object" },
   });
 
@@ -348,27 +585,47 @@ Return ONLY valid JSON:
   for (const item of parsed.reviews) {
     const key = String(item?.title || "").trim().toLowerCase();
     if (!key) continue;
-    const senseAndGrammar = clampScore(item?.senseAndGrammar);
-    const poeticCraft = clampScore(item?.poeticCraft);
-    const originalityAndTwist = clampScore(item?.originalityAndTwist);
-    const genreAndCoverFit = clampScore(item?.genreAndCoverFit);
+    const readerClarity = clampScore(item?.readerClarity ?? item?.senseAndGrammar);
+    const specificity = clampScore(item?.specificity ?? item?.originalityAndTwist);
+    const toneFit = clampScore(item?.toneFit ?? item?.genreAndCoverFit);
+    const sayability = clampScore(item?.sayability ?? item?.poeticCraft ?? item?.senseAndGrammar);
+    const coverFit = clampScore(item?.coverFit ?? item?.genreAndCoverFit);
+    const restraint = clampScore(item?.restraint ?? item?.originalityAndTwist);
+    const beauty = clampScore(item?.beauty ?? item?.poeticCraft);
+    const wordMeaning = clampScore(item?.wordMeaning ?? item?.specificity);
+    const senseAndGrammar = clampScore(item?.senseAndGrammar ?? sayability);
+    const poeticCraft = clampScore(item?.poeticCraft ?? beauty);
+    const originalityAndTwist = clampScore(item?.originalityAndTwist ?? specificity);
+    const genreAndCoverFit = clampScore(item?.genreAndCoverFit ?? Math.min(toneFit, coverFit));
     const average = Number(
-      ((senseAndGrammar + poeticCraft + originalityAndTwist + genreAndCoverFit) / 4).toFixed(2),
+      ((readerClarity + specificity + toneFit + sayability + coverFit + restraint + beauty + wordMeaning) / 8).toFixed(2),
     );
     const rawVerdict = String(item?.verdict || "").toLowerCase() === "pass" ? "pass" : "reject";
     const passesThresholds =
       rawVerdict === "pass" &&
-      senseAndGrammar >= 8 &&
-      poeticCraft >= 8 &&
-      originalityAndTwist >= 8 &&
-      genreAndCoverFit >= 7 &&
-      average >= 8.2;
+      readerClarity >= 8 &&
+      specificity >= 8 &&
+      toneFit >= 8 &&
+      sayability >= 8 &&
+      coverFit >= 7 &&
+      restraint >= 8 &&
+      beauty >= 8 &&
+      wordMeaning >= 8 &&
+      average >= 8.5;
 
     results.set(key, {
       senseAndGrammar,
       poeticCraft,
       originalityAndTwist,
       genreAndCoverFit,
+      readerClarity,
+      specificity,
+      toneFit,
+      sayability,
+      coverFit,
+      restraint,
+      beauty,
+      wordMeaning,
       average,
       verdict: passesThresholds ? "pass" : "reject",
       reason:

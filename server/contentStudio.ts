@@ -46,6 +46,13 @@ import {
   enrichImagePromptWithCharacterBible,
   getCharacterBibleForDraftId,
 } from "./characterBible";
+import { isCleanCoverBackgroundUrl } from "@shared/coverTitleBackground";
+import {
+  normalizeCoverTitleDesignSource,
+  normalizeCoverTitlePaintPath,
+  type CoverTitleDesignSource,
+  type CoverTitlePaintPath,
+} from "@shared/coverTitleDesignSource";
 
 export { buildAndSaveCharacterBibleForDraft, getCharacterBibleForDraftId } from "./characterBible";
 import {
@@ -83,6 +90,8 @@ import {
 import { extractFirstH1, isAcceptableTitleH1Variance, replaceFirstH1, replaceOutlineTitle } from "./titleMismatchUtils";
 import {
   buildTitleCraftPromptGuide,
+  buildTitleSearchRoundBrief,
+  extractTitleHooksFromBook,
   critiqueTitleCandidates,
   evaluateTitleDeterministically,
   extractDistinctiveTitleWords,
@@ -131,6 +140,20 @@ const ILLUSTRATION_EXEMPT_DRAFT_IDS = new Set<number>([]);
 
 export function getIllustrationExemptIds(): number[] {
   return [...ILLUSTRATION_EXEMPT_DRAFT_IDS];
+}
+
+const TITLE_SOURCE_CHAR_CAP = 800_000;
+
+function buildTitleBookText(draft: {
+  description?: string | null;
+  outline?: string | null;
+  content?: string | null;
+  topic?: string | null;
+}): string {
+  return [draft.description, draft.topic, draft.outline, draft.content]
+    .map((part) => (part || "").split("---QUALITY_DEFERRAL---")[0].trim())
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 // Register elegant fonts for cover text
@@ -12650,6 +12673,7 @@ ${existingSample.length ? `\nAVOID titles similar to these existing EbookGamez t
       const deterministic = evaluateTitleDeterministically(idea.title, {
         genre: idea.genre,
         audienceProfile,
+        bookText: `${idea.description || ""}\n${idea.outline || ""}`,
       });
       if (!deterministic.ok) {
         const reason = `Title craft check rejected "${idea.title}": ${deterministic.reasons.join("; ")}`;
@@ -12664,7 +12688,7 @@ ${existingSample.length ? `\nAVOID titles similar to these existing EbookGamez t
           model: getResearchChatModel(),
           candidates: [{ title: idea.title, why: idea.rationale || idea.topic }],
           genre: idea.genre,
-          bookContext: `GENRE: ${idea.genre}\nDESCRIPTION: ${idea.description}\nOUTLINE:\n${idea.outline.slice(0, 2000)}`,
+          bookContext: `GENRE: ${idea.genre}\nDESCRIPTION: ${idea.description}\nOUTLINE:\n${idea.outline}`,
           audienceProfile,
         });
         const critique = critiqueMap.get(idea.title.trim().toLowerCase());
@@ -12838,8 +12862,8 @@ export async function bulkCreateTitlePlacers(
 }
 
 /**
- * Compact digest of a draft for naming: writing brief/description, outline, opening of every chapter
- * (evenly sampled to a size cap) and the ending. Falls back to description/topic for placers with no prose yet.
+ * Full-book source for naming: writing brief, complete outline, and the manuscript.
+ * Title words must be judged against the actual book, not a short sample.
  */
 function buildTitleSourceDigest(draft: {
   title: string;
@@ -12851,20 +12875,16 @@ function buildTitleSourceDigest(draft: {
 }): string {
   const parts: string[] = [`Current working title (to be replaced): ${draft.title}`, `Genre: ${draft.genre}`];
   const desc = (draft.description || "").split("---QUALITY_DEFERRAL---")[0].trim();
-  if (desc) parts.push(`DESCRIPTION / WRITING BRIEF:\n${desc.slice(0, 3000)}`);
-  else if (draft.topic) parts.push(`TOPIC:\n${draft.topic.slice(0, 1500)}`);
-  if (draft.outline) parts.push(`OUTLINE:\n${draft.outline.slice(0, 4000)}`);
+  if (desc) parts.push(`DESCRIPTION / WRITING BRIEF:\n${desc}`);
+  else if (draft.topic) parts.push(`TOPIC:\n${draft.topic}`);
+  if (draft.outline) parts.push(`OUTLINE:\n${draft.outline}`);
 
   const content = (draft.content || "").trim();
   if (content) {
-    const chapters = content.split(/\n(?=#{1,3}\s)/).filter((c) => c.trim().length > 200);
-    const budget = 12000;
-    const perChapter = Math.max(300, Math.floor(budget / Math.max(1, chapters.length)));
-    const openings = chapters.map((c) => c.trim().slice(0, perChapter));
-    parts.push(`CHAPTER OPENINGS (${chapters.length} chapters):\n${openings.join("\n---\n")}`);
-    parts.push(`ENDING OF THE BOOK:\n${content.slice(-2000)}`);
+    parts.push(`FULL MANUSCRIPT:\n${content}`);
   }
-  return parts.join("\n\n");
+  const joined = parts.join("\n\n");
+  return joined.length > TITLE_SOURCE_CHAR_CAP ? joined.slice(0, TITLE_SOURCE_CHAR_CAP) : joined;
 }
 
 // Track previously generated titles per draft ID so consecutive clicks on "New title"
@@ -13015,7 +13035,11 @@ Return ONLY valid JSON:
         continue;
       }
 
-      const det = evaluateTitleDeterministically(idea.title, { genre: idea.genre, audienceProfile });
+      const det = evaluateTitleDeterministically(idea.title, {
+        genre: idea.genre,
+        audienceProfile,
+        bookText: `${idea.description || ""}\n${idea.outline || ""}`,
+      });
       if (!det.ok) {
         rejected.add(idea.title.toLowerCase());
         rejectionNotes.push(`- "${idea.title}": ${det.reasons.join("; ")}`);
@@ -13042,7 +13066,7 @@ Return ONLY valid JSON:
       candidates: surviving.map((idea) => ({ title: idea.title, why: idea.rationale || idea.topic })),
       genre: draft.genre,
       bookContext: surviving
-        .map((idea) => `TITLE: ${idea.title}\nDESCRIPTION: ${idea.description}\nOUTLINE: ${idea.outline.slice(0, 700)}`)
+        .map((idea) => `TITLE: ${idea.title}\nDESCRIPTION: ${idea.description}\nOUTLINE: ${idea.outline}`)
         .join("\n\n---\n\n"),
       audienceProfile,
     });
@@ -13144,7 +13168,7 @@ Return ONLY valid JSON:
 
 export async function regenerateDraftTitle(
   draftId: number,
-  options?: { replaceConcept?: boolean },
+  options?: { replaceConcept?: boolean; previewOnly?: boolean },
 ): Promise<{
   title: string;
   why?: string;
@@ -13152,7 +13176,15 @@ export async function regenerateDraftTitle(
   craftScore?: number;
   replacedConcept?: boolean;
   clearedCover?: boolean;
+  previewOnly?: boolean;
   alternatives?: { title: string; fitPercent: number; craftScore?: number; why: string }[];
+  reviewTitles?: {
+    title: string;
+    fitPercent: number;
+    craftScore: number;
+    why: string;
+    collision?: string | null;
+  }[];
 }> {
   const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
   if (!draft) throw new Error("Draft not found");
@@ -13167,12 +13199,14 @@ export async function regenerateDraftTitle(
     }
     return regenerateUnstartedPlacerConceptAndTitle(draft, audienceProfile, previousTitles, { clearCover: hasCover });
   }
-  if (!hasWrittenContent && !hasCover) {
+  // Title workshop searches for a better title without rewriting an unstarted placer's outline.
+  if (!options?.previewOnly && !hasWrittenContent && !hasCover) {
     return regenerateUnstartedPlacerConceptAndTitle(draft, audienceProfile, previousTitles);
   }
 
-  // Read the actual book (outline + chapter openings + ending), not just the stored one-line description.
+  // Read the actual book: full outline and manuscript, so title words can be judged for truth and beauty.
   const sourceText = buildTitleSourceDigest(draft);
+  const bookText = buildTitleBookText(draft);
   const { blockIfTitleNotOriginal } = await import("./titleCollisionRepair");
   const titleCraftGuide = buildTitleCraftPromptGuide(draft.genre, audienceProfile);
 
@@ -13184,6 +13218,8 @@ export async function regenerateDraftTitle(
 
   const rejected = new Set<string>(previousTitles.map((t) => t.toLowerCase()));
   const rejectionNotes: string[] = [];
+  const collidingTitles: string[] = [];
+  const titleHooks = extractTitleHooksFromBook(bookText);
 
   type RankedCandidate = {
     title: string;
@@ -13193,37 +13229,57 @@ export async function regenerateDraftTitle(
     craftAverage: number;
     craftReason: string;
     passedCraft: boolean;
+    beauty: number;
+    wordMeaning: number;
   };
 
   let chosen: RankedCandidate | null = null;
   let lastRanked: RankedCandidate[] = [];
+  const reviewPool: RankedCandidate[] = [];
 
-  for (let round = 1; round <= 2 && !chosen; round++) {
+  const maxRounds = options?.previewOnly ? 6 : 3;
+  for (let round = 1; round <= maxRounds && !chosen; round++) {
+    const roundBrief = buildTitleSearchRoundBrief({ round, hooks: titleHooks, collidingTitles });
     const revisionFeedback =
-      round === 2 && rejectionNotes.length > 0
-        ? `\n\nPREVIOUS CANDIDATES WERE REJECTED BY OUR EDITORIAL DIRECTOR — FIX THESE ISSUES AND DO NOT REPEAT THEM:\n${rejectionNotes.slice(-10).join("\n")}`
-        : "";
+      `${round > 1 ? "\n\n" : "\n\n"}${roundBrief}` +
+      (round > 1 && rejectionNotes.length > 0
+        ? `\n\nPREVIOUS CANDIDATES WERE REJECTED BY OUR EDITORIAL DIRECTOR — FIX THESE ISSUES AND DO NOT REPEAT THEM:\n${rejectionNotes.slice(-16).join("\n")}`
+        : "");
 
     const response = await getContentClient().chat.completions.create({
       model: getResearchChatModel(),
       messages: [
         {
           role: "system",
-          content: `You are an award-winning book titler and literary acquisitions editor naming a ${draft.genre} book after reading its concept, outline, and available manuscript. Propose 8 DIFFERENT, genuinely poetic, bookstore-ready title candidates.
+          content: `You are an award-winning book titler and literary acquisitions editor naming a ${draft.genre} book after reading the entire manuscript. Propose 8 DIFFERENT published-book titles a stranger can understand before opening the book.
 
 ${titleCraftGuide}
 
 Additional rules:
-- Vary the title structures and rhythms across all 8 candidates so the editor has genuinely distinct, lyrical options to compare.
+- Read the whole book. Choose words for beauty, grace, elegance, and meaning, not because they sound specific.
+- Each distinctive title word must belong to this book, fit this kind of book, and be worthy of a cover. Do not invent gears, engines, plaster, or any other object the manuscript does not contain.
+- You may use a true synonym of a word or idea already in the book when the synonym keeps the same meaning and gives the title a more poetic sound. Name the book word that supports the synonym.
+- Even if a word appears in the book, do not put construction materials, machine parts, or household inventory on the title unless that word is the beautiful heart of the story. Prefer the graceful true word: librarian over archive inventory, clockwork forest over gears, love letters over plaster.
+- "The Midnight Librarian" is the standard for word choice: true, beautiful, and meaningful. Match that caliber. Never copy it.
+- Each title must tell a reader the genre and the promise of THIS book. Do not write punchlines, sitcom captions, or one-gag jokes.
+- Keep titles short, clear, and easy to say. Prefer the sound of a real bookstore title over a clever caption.
+- Vary the title structures across all 8 candidates so the editor has genuinely distinct options to compare.
 - Do NOT reuse or lightly rephrase the current title "${draft.title}" or any previously rejected title.
-- For each candidate list 2-3 "anchors": concrete words or images grounded in the provided concept, outline, or manuscript.
+- A passing title must be original in the catalogs, specific to this book, and clear enough that a stranger knows the genre.
+- Prefer a distinctive name, place, or object from this book over a familiar genre phrase that other books already use.
+- Lift a concrete image or phrase already in the manuscript when a stranger can understand it before reading.
+- Prefer a vivid specific image over an abstract theme. Keep the cadence easy to say and remember.
+- If a candidate is close, enhance it with the book's unique hook or a clear subtitle. Do not decorate it with extra adjectives.
+- If a short main title needs more promise, add a specific subtitle after a colon.
+- For each candidate list 2-3 "anchors": concrete words that appear in the manuscript, or the manuscript words that support a poetic synonym.
+- In "why", name the distinctive words and say why each one is true, fitting, and beautiful. If a word is a synonym, name the book word it stands for.
 
 Return ONLY valid JSON:
-{"candidates":[{"title":"...","anchors":["..."],"why":"one short sentence explaining the imagery, rhythm, and connection to the book"}]}`,
+{"candidates":[{"title":"...","anchors":["..."],"why":"one short sentence explaining why these words belong to this book and make a beautiful title"}]}`,
         },
         { role: "user", content: `${sourceText}${revisionFeedback}` },
       ],
-      max_completion_tokens: 2200,
+      max_completion_tokens: 2800,
       response_format: { type: "json_object" },
     });
 
@@ -13252,7 +13308,7 @@ Return ONLY valid JSON:
     // Step 1: Deterministic sanity filter (catches broken grammar, baby-talk mashups, clichés, spoilers)
     const surviving: typeof candidates = [];
     for (const c of candidates) {
-      const det = evaluateTitleDeterministically(c.title, { genre: draft.genre, audienceProfile });
+      const det = evaluateTitleDeterministically(c.title, { genre: draft.genre, audienceProfile, bookText });
       if (!det.ok) {
         rejected.add(c.title.toLowerCase());
         rejectionNotes.push(`- "${c.title}": ${det.reasons.join("; ")}`);
@@ -13287,7 +13343,7 @@ Return ONLY valid JSON:
       if (!passedCraft) {
         rejected.add(c.title.toLowerCase());
         rejectionNotes.push(
-          `- "${c.title}": ${craft ? `sense ${craft.senseAndGrammar}/10, poetic ${craft.poeticCraft}/10 — ${craft.reason}` : "not approved by editorial critic"}`,
+          `- "${c.title}": ${craft ? `beauty ${craft.beauty}/10, word meaning ${craft.wordMeaning}/10 — ${craft.reason}` : "not approved by editorial critic"}`,
         );
       }
       return {
@@ -13296,6 +13352,8 @@ Return ONLY valid JSON:
         craftAverage: craft?.average ?? 0,
         craftReason: craft?.reason ?? "No editorial critique returned",
         passedCraft,
+        beauty: craft?.beauty ?? 0,
+        wordMeaning: craft?.wordMeaning ?? 0,
       };
     });
 
@@ -13307,6 +13365,17 @@ Return ONLY valid JSON:
       return scoreB - scoreA;
     });
     lastRanked = ranked;
+    for (const c of ranked) {
+      if (
+        c.passedCraft &&
+        c.craftAverage >= 8.5 &&
+        c.beauty >= 8 &&
+        c.wordMeaning >= 8 &&
+        !reviewPool.some((existing) => existing.title.toLowerCase() === c.title.toLowerCase())
+      ) {
+        reviewPool.push(c);
+      }
+    }
 
     console.log(
       `[Regenerate Title] Draft ${draftId} round ${round} editorial ranking:\n` +
@@ -13317,6 +13386,25 @@ Return ONLY valid JSON:
           )
           .join("\n"),
     );
+
+    if (options?.previewOnly) {
+      const originalPool: RankedCandidate[] = [];
+      for (const candidate of reviewPool) {
+        const blocked = await blockIfTitleNotOriginal(candidate.title, draft.genre);
+        if (blocked) {
+          rejected.add(candidate.title.toLowerCase());
+          collidingTitles.push(candidate.title);
+          rejectionNotes.push(`- "${candidate.title}": collides with an existing published book (${blocked.slice(0, 120)})`);
+          console.warn(`[Regenerate Title] Draft ${draftId} skipped colliding review title "${candidate.title}": ${blocked.slice(0, 200)}`);
+          continue;
+        }
+        originalPool.push(candidate);
+      }
+      reviewPool.length = 0;
+      reviewPool.push(...originalPool);
+      if (reviewPool.length > 0) break;
+      continue;
+    }
 
     for (const c of ranked) {
       if (!c.passedCraft) continue;
@@ -13330,6 +13418,38 @@ Return ONLY valid JSON:
       rejectionNotes.push(`- "${c.title}": collides with an existing published book (${blocked.slice(0, 120)})`);
       console.warn(`[Regenerate Title] "${c.title}" blocked: ${blocked.slice(0, 200)}`);
     }
+  }
+
+  if (options?.previewOnly) {
+    const reviewTitles = reviewPool
+      .slice()
+      .sort((a, b) => b.craftAverage - a.craftAverage)
+      .map((c) => ({
+        title: c.title,
+        fitPercent: Math.round(c.coverage * 100),
+        craftScore: c.craftAverage,
+        why: c.craftReason || c.why,
+        collision: null as string | null,
+      }));
+    for (const item of reviewTitles) {
+      item.collision = await blockIfTitleNotOriginal(item.title, draft.genre);
+    }
+    const presentableTitles = reviewTitles.filter((item) => !item.collision);
+    if (presentableTitles.length === 0) {
+      throw new Error("No original titles scored 8.5 or above. Click search again for a fresh set.");
+    }
+    reviewTitles.length = 0;
+    reviewTitles.push(...presentableTitles);
+    recordDraftTitleHistory(draftId, [draft.title, ...reviewTitles.map((item) => item.title)]);
+    console.log(
+      `[Regenerate Title] Draft ${draftId} review list (${reviewTitles.length} titles at 8.5+): ${reviewTitles.map((item) => `${item.craftScore.toFixed(1)} ${item.title}`).join(" | ")}`,
+    );
+    return {
+      title: draft.title,
+      previewOnly: true,
+      reviewTitles,
+      alternatives: reviewTitles,
+    };
   }
 
   if (!chosen) {
@@ -15469,9 +15589,793 @@ export async function applyTwoToneTitleBar(imageBuffer: Buffer, title: string): 
   return canvas.toBuffer("image/png");
 }
 
+export type CoverTitleOverlayEra =
+  | "current"
+  | "overlay-2026-12-17"
+  | "overlay-pre-2026-12-17"
+  | "overlay-original-2026-06-26"
+  | "overlay-original-2026-12-17"
+  | "overlay-creative-2026-12-24"
+  | "overlay-art-study-2026-12-24"
+  | "overlay-composition-2026-12-24"
+  | "overlay-concepts-2026-12-24"
+  | "overlay-signature-2026-12-24"
+  | "overlay-book-signature-2026-12-24"
+  | "replace-2026-12-11"
+  | "embed-pre-2026-07-15"
+  | "embed-2026-07-15"
+  | "embed-2026-12-11";
+export type CoverTitlePaintMode = "main-only" | "full-shrink";
+export type CoverTitlePaintRequest = {
+  mode?: CoverTitlePaintMode;
+  customMainTitle?: string;
+  customSubtitle?: string;
+};
+
+const COVER_TITLE_OVERLAY_ERAS: CoverTitleOverlayEra[] = [
+  "overlay-2026-12-17",
+  "overlay-pre-2026-12-17",
+  "overlay-original-2026-06-26",
+  "overlay-original-2026-12-17",
+  "overlay-creative-2026-12-24",
+  "overlay-art-study-2026-12-24",
+  "overlay-composition-2026-12-24",
+  "overlay-concepts-2026-12-24",
+  "overlay-signature-2026-12-24",
+  "overlay-book-signature-2026-12-24",
+  "replace-2026-12-11",
+  "embed-pre-2026-07-15",
+  "embed-2026-07-15",
+  "embed-2026-12-11",
+];
+
+export function normalizeCoverTitleOverlayEra(value: unknown): CoverTitleOverlayEra {
+  if (value === "pre-2026-07-01" || value === "pre-2026-07-15" || value === "pre-2026-12-17") {
+    return "overlay-pre-2026-12-17";
+  }
+  if (typeof value === "string" && (COVER_TITLE_OVERLAY_ERAS as string[]).includes(value)) {
+    return value as CoverTitleOverlayEra;
+  }
+  return "current";
+}
+
+export function isTitleEmbedSyncEra(era: CoverTitleOverlayEra): boolean {
+  return era === "embed-pre-2026-07-15" || era === "embed-2026-07-15" || era === "embed-2026-12-11";
+}
+
+/** Word-for-word AI Title Overlay code from git, run on its own original path. */
+export function isOriginalOverlayEra(era: CoverTitleOverlayEra): era is "overlay-original-2026-06-26" | "overlay-original-2026-12-17" {
+  return era === "overlay-original-2026-06-26" || era === "overlay-original-2026-12-17";
+}
+
+/** Overlay #15: the current overlay (#14) path plus a researched creative typography brief. */
+export const CREATIVE_OVERLAY_ERA = "overlay-creative-2026-12-24" as const;
+/** Overlay #16: #15 plus a measured study of this cover's colors and matching typefaces. */
+export const ART_STUDY_OVERLAY_ERA = "overlay-art-study-2026-12-24" as const;
+/** Overlay #17: #16 plus a composition plan (title pocket, safe box, line breaks, letter sizes) from the exemplar covers. */
+export const COMPOSITION_OVERLAY_ERA = "overlay-composition-2026-12-24" as const;
+/** Overlay #18: #17's bounds plus four art-director design concepts per cover, picking one the cover has not had. */
+export const CONCEPTS_OVERLAY_ERA = "overlay-concepts-2026-12-24" as const;
+/** Overlay #19: the art director blends the whole style library (#14–#18 + the Dec 21 Replace lettering styles) into a signature title for this cover, guided by designs the owner approved. */
+export const SIGNATURE_OVERLAY_ERA = "overlay-signature-2026-12-24" as const;
+/** Overlay #20: #19 plus the book's concept/outline, and every title line on one centered axis. */
+export const BOOK_SIGNATURE_OVERLAY_ERA = "overlay-book-signature-2026-12-24" as const;
+
+/**
+ * Researched cover-typography layouts (Dec 24, 2026: BookPublish Guides, Cover Studio AI, Helen Yentus,
+ * Maria Poulos, Writeplace, AuthorWings, BookDesignerAI). One is suggested per run so retries vary.
+ */
+const CREATIVE_TITLE_LAYOUTS = [
+  "WORD-EMPHASIS STACK: Stack the title in 2-4 lines broken by sense. Set the 1-2 most meaningful words very large and bold; set small words (the, of, a, and, for, in, your) at about half size or less, tucked into the gaps between the big words.",
+  "SPLIT TITLE: Put the main words in the upper open area and the subtitle or the closing phrase in the lower open area, framing the focal subject between them so the title and image read as one design.",
+  "WEIGHTED CORNER (ASYMMETRIC): Set the title off-center, left- or right-aligned in the emptiest upper or lower area, balanced against the main subject on the opposite side. Leave generous open space so the tension feels deliberate.",
+  "PYRAMID OR INVERTED PYRAMID: Shape the lines so their widths step up or down (short-long-longer, or long-short-shorter), centered, with the most important word on the widest line.",
+  "SIZE-JUSTIFIED BLOCK: Set every line to the same width by changing each word's size, so short words grow and long words shrink, forming one tight rectangular title block.",
+  "WOVEN WITH THE ART: Let one element already in the artwork (a branch, light beam, mist, vine, ribbon, wave) pass in front of a few letters and behind others, so the title lives inside the scene. Every letter must stay fully legible.",
+  "DIAGONAL OR CLIMBING ENERGY: Align the title lines along a gentle diagonal or a staggered step that follows the movement in the art, while each word stays level and readable.",
+  "BANNER PHRASE + HERO WORD: Set one short phrase small in spaced capitals as a lead-in line, then the hero word or words huge beneath it, like a film poster.",
+] as const;
+
+const CREATIVE_TITLE_COLOR_APPROACHES = [
+  "Sample the title color from a key object or light source in the art, lighten or darken it until it has strong light-against-dark contrast with the exact area behind it, and give ONE key word a second accent color sampled from elsewhere in the art.",
+  "Use a luminous metallic or light-catching treatment (gold, silver, copper, pearl) tinted to match the art's light, with one key word in a richer or deeper tone of the same family.",
+  "Use a bold two-tone title: the hero words in the brightest color of the palette, the small words and subtitle in a calm neutral (off-white, parchment, near-black) taken from the art.",
+  "Use a gradient that follows the light direction already in the painting across the hero words, with the subtitle in a solid supporting color from the palette.",
+] as const;
+
+const lastCreativeTitleLayout = new Map<number, number>();
+
+export function buildCreativeTitleBrief(draftId: number, genre: string, options: { artStudied?: boolean; planned?: boolean } = {}): string {
+  const previous = lastCreativeTitleLayout.get(draftId);
+  let layoutIndex = Math.floor(Math.random() * CREATIVE_TITLE_LAYOUTS.length);
+  if (layoutIndex === previous) layoutIndex = (layoutIndex + 1) % CREATIVE_TITLE_LAYOUTS.length;
+  lastCreativeTitleLayout.set(draftId, layoutIndex);
+  const colorLine = options.artStudied
+    ? "Coloration: pull the colors from this painting using the ART COLOR STUDY below (title color, one accent word, outline/shadow)."
+    : `Coloration: ${CREATIVE_TITLE_COLOR_APPROACHES[Math.floor(Math.random() * CREATIVE_TITLE_COLOR_APPROACHES.length)]}`;
+  const letteringLine = options.artStudied
+    ? `Lettering: use the typefaces from the TYPOGRAPHY STUDY below; they were chosen to match this art's style and the genre (${genre || "general"}). Use at most two type styles.`
+    : `Lettering should signal the genre (${genre || "general"}): for example carved or ornate serifs for fantasy, bold condensed capitals for thrillers, warm serif or a touch of script for romance, bold clean sans or confident serif for self-help and nonfiction, rounded friendly letters for children's books. Use at most two type styles.`;
+  const layoutLine = options.planned
+    ? "Placement and line breaks: follow the TITLE COMPOSITION PLAN below; it was planned from this cover's own open pockets."
+    : `Try this layout first if it suits the art: ${CREATIVE_TITLE_LAYOUTS[layoutIndex]} If it would cover a face or the main subject, choose a different layout from professional practice that fits better.`;
+  return `CREATIVE TITLE DIRECTION (researched professional cover typography):
+- Be versatile and creative, like a bestselling cover designer: vary the SIZE of words and phrases, the COLORATION, and the PLACEMENT so this title feels custom-made for this cover, not a centered default.
+- ${layoutLine}
+- ${colorLine} Keep the palette to 2-3 colors total. Value contrast (light against dark) must make the title pop even if the cover were seen in black and white.
+- Size hierarchy: use 2-3 sizes at most. The title's key words are the loudest thing on the cover; the subtitle is clearly secondary but still readable at thumbnail size.
+- ${letteringLine}
+- Break lines where the phrase naturally pauses: keep "the", "a" and prepositions with the words they belong to.
+- Spell every word exactly as given. Keep every letter inside the side panels and readable at thumbnail size.`;
+}
+
+const COVER_TITLE_GOLD_EXAMPLE = "A warm sunset or gold-lit cover needs warm complementary lettering.";
+
+/** Overlay #16 prompt: #14's prompt (minus its gold example) + #15's creative brief + this cover's measured art study. */
+export async function withArtStudyTitleDirection(basePrompt: string, options: { draftId: number; imageBuffer: Buffer; title: string; genre: string }): Promise<string> {
+  let artBrief = "";
+  try {
+    const { buildArtStudyBrief } = await import("./creativeTitleArtStudy");
+    const study = await buildArtStudyBrief({ imageBuffer: options.imageBuffer, title: options.title, genre: options.genre });
+    artBrief = study.brief;
+    console.log(`[Creative-Art-Study] Draft ${options.draftId}: ${study.summary}`);
+  } catch (error: any) {
+    console.warn(`[Creative-Art-Study] Draft ${options.draftId}: color study failed (${error?.message || error}); using the creative brief alone`);
+  }
+  const base = basePrompt.split(COVER_TITLE_GOLD_EXAMPLE).join("Take the lettering colors from this painting's own palette and light.");
+  const creative = buildCreativeTitleBrief(options.draftId, options.genre, { artStudied: Boolean(artBrief) });
+  return [base, creative, artBrief].filter(Boolean).join("\n\n");
+}
+
+/** Overlay #17 prompt: #16's prompt with #14's fixed width targets removed, plus a planned title pocket, box and line sizes. */
+export async function withCompositionTitleDirection(basePrompt: string, options: {
+  draftId: number;
+  imageBuffer: Buffer;
+  mainTitle: string;
+  subtitle: string;
+  genre: string;
+  titledCover: boolean;
+}): Promise<string> {
+  const { planTitleComposition, formatCompositionBrief } = await import("./titleCompositionPlan");
+  const plan = await planTitleComposition(options);
+  console.log(`[Title-Composition] Draft ${options.draftId}: ${plan.source} plan, ${plan.zone}, title box ${JSON.stringify(plan.titleBox)}${plan.subtitleBox ? `, subtitle box ${JSON.stringify(plan.subtitleBox)}` : ""}, lines ${plan.titleLines.map((l, i) => `${l.text}@${plan.linePx[i]}px`).join(" / ")}`);
+  let artBrief = "";
+  try {
+    const { buildArtStudyBrief } = await import("./creativeTitleArtStudy");
+    const study = await buildArtStudyBrief({
+      imageBuffer: options.imageBuffer,
+      title: [options.mainTitle, options.subtitle].filter(Boolean).join(": "),
+      genre: options.genre,
+      focusBox: { ...plan.titleBox, label: "PLANNED TITLE AREA" },
+      models: ["gpt-4.1", "gpt-4o"],
+    });
+    artBrief = study.brief;
+    console.log(`[Creative-Art-Study] Draft ${options.draftId}: ${study.summary}`);
+  } catch (error: any) {
+    console.warn(`[Creative-Art-Study] Draft ${options.draftId}: color study failed (${error?.message || error}); using the composition plan alone`);
+  }
+  const base = withoutFixedTitleTargets(basePrompt);
+  const creative = buildCreativeTitleBrief(options.draftId, options.genre, { artStudied: Boolean(artBrief), planned: true });
+  return [base, creative, artBrief, formatCompositionBrief(plan)].filter(Boolean).join("\n\n");
+}
+
+/** #14's prompt minus its gold example and fixed width/letter-height targets, for the planned overlays (#17, #18). */
+function withoutFixedTitleTargets(basePrompt: string): string {
+  return basePrompt
+    .split(COVER_TITLE_GOLD_EXAMPLE).join("Take the lettering colors from this painting's own palette and light.")
+    .replace(/,? spanning roughly \d+-\d+% of the cover width and \d+-\d+% of the cover height \(including line wrapping\)/g, ", sized to fit the planned title box")
+    .replace(/Main title letter height: roughly \d+-\d+ pixels tall on a 1024px cover/g, "Main title letter height: as given in the TITLE COMPOSITION PLAN")
+    .replace(/Title letter height: roughly \d+-\d+ pixels tall on a 1024px cover/g, "Title letter height: as given in the TITLE COMPOSITION PLAN")
+    .replace(/Extended title letter height: roughly \d+-\d+ pixels tall \(about 50-58% of the main title size\)/g, "Extended title letter height: as given in the TITLE COMPOSITION PLAN");
+}
+
+/**
+ * Overlay #18 prompt: an art director proposes four different title designs for this cover and the app picks
+ * one this cover has not had yet, then applies #17's bounds (safe area, face-free pocket, fitted line sizes).
+ */
+export async function withConceptTitleDirection(basePrompt: string, options: {
+  draftId: number;
+  imageBuffer: Buffer;
+  mainTitle: string;
+  subtitle: string;
+  genre: string;
+  description: string;
+  titledCover: boolean;
+}): Promise<string> {
+  const { chooseTitleDesign, formatConceptBrief } = await import("./titleDesignConcepts");
+  let design: Awaited<ReturnType<typeof chooseTitleDesign>>;
+  try {
+    design = await chooseTitleDesign(options);
+  } catch (error: any) {
+    console.warn(`[Title-Concepts] Draft ${options.draftId}: art director failed (${error?.message || error}); using the #17 composition path`);
+    return withCompositionTitleDirection(basePrompt, options);
+  }
+  const { plan, concept } = design;
+  console.log(`[Title-Concepts] Draft ${options.draftId}: chose "${concept.name}" — ${concept.typeface} (${concept.category}), ${plan.zone}, ${concept.treatment}. Also proposed: ${design.alternatives.join("; ")}`);
+  console.log(`[Title-Composition] Draft ${options.draftId}: title box ${JSON.stringify(plan.titleBox)}${plan.subtitleBox ? `, subtitle box ${JSON.stringify(plan.subtitleBox)}` : ""}, lines ${plan.titleLines.map((l, i) => `${l.text}@${plan.linePx[i]}px`).join(" / ")}`);
+  let artBrief = "";
+  try {
+    const { measureArtColors, formatArtStudyBrief } = await import("./creativeTitleArtStudy");
+    const colors = await measureArtColors(options.imageBuffer, { ...plan.titleBox, label: "PLANNED TITLE AREA" });
+    artBrief = formatArtStudyBrief(colors, {
+      artStyle: design.artStudy.medium,
+      mood: design.artStudy.mood,
+      emptiestArea: plan.zone,
+      keyObjectColor: design.artStudy.lightSources,
+      titleTypeface: concept.typeface,
+      subtitleTypeface: concept.subtitleTypeface,
+      treatment: concept.treatment,
+      titleColorPlan: concept.colorPlan,
+      reasoning: concept.why,
+    });
+  } catch (error: any) {
+    console.warn(`[Title-Concepts] Draft ${options.draftId}: color measurement failed (${error?.message || error})`);
+  }
+  const creative = buildCreativeTitleBrief(options.draftId, options.genre, { artStudied: Boolean(artBrief), planned: true });
+  const { formatCompositionBrief } = await import("./titleCompositionPlan");
+  return [withoutFixedTitleTargets(basePrompt), creative, artBrief, formatConceptBrief(design), formatCompositionBrief(plan)].filter(Boolean).join("\n\n");
+}
+
+/** The Overlay #19 style library: the lettering styles, layouts and color approaches from every button the owner liked. */
+export function buildSignatureStyleLibrary(): string {
+  return `EXPRESSIVE LETTERING STYLES (the Dec 21 Replace styles, including the blended smoke-ink calligraphy the owner loved):
+${COVER_TITLE_FONTS.map((font) => `- ${font}`).join("\n")}
+
+LAYOUTS (Overlay #15 research):
+${CREATIVE_TITLE_LAYOUTS.map((layout) => `- ${layout}`).join("\n")}
+
+COLOR APPROACHES (Overlay #15 research), plus free multi-hue blends pulled from the art:
+${CREATIVE_TITLE_COLOR_APPROACHES.map((approach) => `- ${approach}`).join("\n")}
+- Blend several hues from the art's own lights through the letters (iridescent, gradient, or shifting ink), keeping a readable light or dark core.`;
+}
+
+/**
+ * Overlay #19 prompt: the art director invents signature designs from the style library, the measured palette and
+ * the owner's approved designs; one this cover has not had is planned with #17's bounds and painted from a short prompt.
+ */
+export async function withSignatureTitleDirection(basePrompt: string, options: {
+  draftId: number;
+  imageBuffer: Buffer;
+  mainTitle: string;
+  subtitle: string;
+  genre: string;
+  description: string;
+  titledCover: boolean;
+  /** Overlay #20: the book's concept and outline; also keeps every title line on one centered axis. */
+  bookConcept?: string;
+}): Promise<string> {
+  const { chooseTitleDesign, readLikedTitleDesigns, buildSignatureTitlePrompt } = await import("./titleDesignConcepts");
+  const bookAware = Boolean(options.bookConcept);
+  const { measureArtColors } = await import("./creativeTitleArtStudy");
+  let palette = "";
+  try {
+    const colors = await measureArtColors(options.imageBuffer);
+    palette = colors.palette.map((p) => `- ${p.name} ${p.hex} (${Math.round(p.share * 100)}%)`).join("\n");
+  } catch (error: any) {
+    console.warn(`[Title-Signature] Draft ${options.draftId}: palette measurement failed (${error?.message || error})`);
+  }
+  let design: Awaited<ReturnType<typeof chooseTitleDesign>>;
+  try {
+    design = await chooseTitleDesign({
+      ...options,
+      signature: {
+        library: buildSignatureStyleLibrary(),
+        liked: readLikedTitleDesigns({ seedOnly: !bookAware }),
+        palette: palette || "- (not measured; read the colors from the image)",
+        ...(bookAware ? { book: options.bookConcept, centered: true } : {}),
+      },
+    });
+  } catch (error: any) {
+    console.warn(`[Title-Signature] Draft ${options.draftId}: art director failed (${error?.message || error}); using the #18 concepts path`);
+    return withConceptTitleDirection(basePrompt, options);
+  }
+  const { plan, concept } = design;
+  console.log(`[Title-Signature] Draft ${options.draftId}: chose "${concept.name}" — ${concept.typeface}, ${plan.zone}, ${concept.treatment}${concept.ingredients ? ` (blend: ${concept.ingredients})` : ""}. Also proposed: ${design.alternatives.join("; ")}`);
+  console.log(`[Title-Composition] Draft ${options.draftId}: title box ${JSON.stringify(plan.titleBox)}${plan.subtitleBox ? `, subtitle box ${JSON.stringify(plan.subtitleBox)}` : ""}, lines ${plan.titleLines.map((l, i) => `${l.text}@${plan.linePx[i]}px`).join(" / ")}`);
+  const { formatCompositionBrief } = await import("./titleCompositionPlan");
+  return buildSignatureTitlePrompt({
+    mainTitle: options.mainTitle,
+    subtitle: options.subtitle,
+    titledCover: options.titledCover,
+    design,
+    compositionBrief: formatCompositionBrief(plan),
+    ...(bookAware ? { centered: true } : {}),
+  });
+}
+
+/** What Overlay #20 tells the art director about the book: its concept, description, and the start of its outline. */
+export function buildBookConceptForTitle(draft: { title?: string | null; topic?: string | null; description?: string | null; outline?: string | null; genre?: string | null }): string {
+  const clip = (text: string | null | undefined, max: number) => {
+    const clean = (text || "").replace(/---[A-Z_]+---[\s\S]*?(---END[A-Z_]*---|$)/g, " ").replace(/\s+/g, " ").trim();
+    return clean.length > max ? `${clean.slice(0, max).replace(/\s+\S*$/, "")}…` : clean;
+  };
+  const parts = [
+    draft.genre && `Genre: ${draft.genre}.`,
+    draft.topic && draft.topic !== draft.title && `Concept: ${clip(draft.topic, 400)}`,
+    draft.description && `Description: ${clip(draft.description, 700)}`,
+    draft.outline && `Outline (start): ${clip(draft.outline, 1400)}`,
+  ].filter(Boolean);
+  return parts.length ? parts.join("\n") : `Title only: "${draft.title || ""}" (no outline saved).`;
+}
+
+export function usesCurrentCoverTitlePaint(era: CoverTitleOverlayEra): boolean {
+  return era === "current";
+}
+
+function normalizeCoverTitleSizePercent(titleSizePercent?: number | string): number {
+  const numeric = typeof titleSizePercent === "string" ? Number(titleSizePercent) : titleSizePercent;
+  return typeof numeric === "number" && Number.isFinite(numeric) && numeric >= 30 && numeric <= 150
+    ? Math.round(numeric)
+    : 100;
+}
+
+export function resolveHistoricalCoverTitlePaintParts(
+  cleanTitle: string,
+  customMainTitle?: string,
+  customSubtitle?: string,
+): { mainTitle: string; subtitle: string } {
+  let mainTitle = cleanTitle;
+  let subtitle = "";
+
+  if (customMainTitle) {
+    mainTitle = customMainTitle;
+    subtitle = customSubtitle || "";
+  } else if (cleanTitle.includes(":")) {
+    mainTitle = cleanTitle.substring(0, cleanTitle.indexOf(":")).trim();
+    subtitle = cleanTitle.substring(cleanTitle.indexOf(":") + 1).trim();
+  } else if (cleanTitle.includes(" - ")) {
+    mainTitle = cleanTitle.substring(0, cleanTitle.indexOf(" - ")).trim();
+    subtitle = cleanTitle.substring(cleanTitle.indexOf(" - ") + 3).trim();
+  }
+
+  if (!customMainTitle && mainTitle.length > 60) {
+    const words = mainTitle.split(/\s+/);
+    let truncated = "";
+    for (const w of words) {
+      const next = truncated ? truncated + " " + w : w;
+      if (next.length > 55) break;
+      truncated = next;
+    }
+    subtitle = words.slice(truncated.split(/\s+/).length).join(" ");
+    mainTitle = truncated || words.slice(0, 4).join(" ");
+  }
+
+  return { mainTitle, subtitle };
+}
+
+/**
+ * Exact AI Title Overlay prompt from the June 26, 2026 backup.
+ * The same overlay prompt stayed in place through December 17, 2026.
+ */
+export function buildHistoricalAiTitleOverlayPrompt(options: {
+  mainTitle: string;
+  subtitle?: string;
+  fullTitle?: string;
+  mode?: "main-only" | "full-shrink";
+  titleSizePercent?: number | string;
+  selectedFont: string;
+}): { shortTitle: string; sizePercent: number; overlayPrompt: string } {
+  const { mainTitle, subtitle = "", mode, selectedFont } = options;
+  const cleanTitle = (options.fullTitle || (subtitle ? `${mainTitle}: ${subtitle}` : mainTitle)).trim();
+  const sizePercent = normalizeCoverTitleSizePercent(options.titleSizePercent);
+  const scale = sizePercent / 100;
+  const mainPxMin = Math.round(76 * scale);
+  const mainPxMax = Math.round(104 * scale);
+  const subPxMin = Math.round(mainPxMin * 0.52);
+  const subPxMax = Math.round(mainPxMax * 0.58);
+  const sizeDescriptor =
+    sizePercent <= 50
+      ? `DELICATE & SMALL (${sizePercent}%): Render the title in small, compact, understated lettering.`
+      : sizePercent <= 80
+      ? `COMPACT & REFINED (${sizePercent}%): Render the title noticeably smaller and more understated than a standard book-cover headline.`
+      : sizePercent <= 105
+      ? `BOOKSTORE HEADLINE (${sizePercent}%): Render the title as a confident, clearly noticeable published-bestseller headline that enhances the cover and reads effortlessly even at thumbnail size.`
+      : sizePercent <= 125
+      ? `LARGE & PROMINENT (${sizePercent}%): Render the title noticeably LARGER and BOLDER than standard — an eye-catching bestseller display headline.`
+      : `EXTRA-LARGE COMMANDING DISPLAY (${sizePercent}%): Render the title VERY LARGE, BOLD, and unmistakable — a dramatic marquee book-cover title.`;
+
+  if (mode === "full-shrink" && subtitle) {
+    const shortTitle = cleanTitle;
+    const mainWords = mainTitle.split(/\s+/);
+    const mainSpelled = mainWords.map(w => `"${w}"`).join(", ");
+    const subWords = subtitle.split(/\s+/);
+    const subSpelled = subWords.map(w => `"${w}"`).join(", ");
+    const mainLayout = mainWords.length > 4
+      ? `Main title uses 2 lines in the upper-center area.`
+      : `Main title on 1 line in the upper-center area.`;
+    const overlayPrompt = `You are given an existing ebook cover artwork. Your ONLY job is to add a title and subtitle to it. DO NOT change, alter, redraw, or modify the artwork in any way. The background artwork must remain EXACTLY as-is, pixel for pixel.
+
+MAIN TITLE: "${mainTitle}". Spelled: ${mainSpelled}. ${mainLayout}
+SUBTITLE: "${subtitle}" in a smaller complementary version of the same font style. Spelled: ${subSpelled}. Place it BELOW the main title with some spacing. The subtitle text should be roughly 50-60% the size of the main title text.
+
+LAYOUT: The main title and subtitle together should occupy the CENTER of the image. Leave at least 12% blank margin at top and bottom. Keep every letter fully inside the cover.
+
+TITLE SIZE TARGET (${sizePercent}%): ${sizeDescriptor}
+- Main title letter height: roughly ${mainPxMin}-${mainPxMax} pixels tall on a 1024px cover.
+- Subtitle letter height: roughly ${subPxMin}-${subPxMax} pixels tall, still crisp and readable at thumbnail size.
+
+${buildCoverTitleDesignRules()}
+
+The text must be artistically integrated into the cover - use colors and effects that complement the existing artwork. Use appropriate contrast: light text on dark areas, or add a subtle glow/shadow for readability.
+
+DO NOT add any other text, author names, or decorative elements. ONLY add the main title "${mainTitle}" and subtitle "${subtitle}".`;
+    return { shortTitle, sizePercent, overlayPrompt };
+  }
+
+  const shortTitle = mainTitle;
+  const titleWords = shortTitle.split(/\s+/);
+  const spelledOut = titleWords.map(w => `"${w}"`).join(", ");
+  const titleLayout = titleWords.length > 6
+    ? `This is a long title - use 3-4 well-balanced lines, placed in the CENTER of the image. Each line should stay fully inside the cover.`
+    : titleWords.length > 4
+    ? `This is a longer title - use 2-3 well-balanced lines, placed in the CENTER of the image.`
+    : titleWords.length > 2
+    ? `Use 1-2 lines, placed in the CENTER of the image.`
+    : `Place the title in the CENTER of the image.`;
+
+  const overlayPrompt = `You are given an existing ebook cover artwork. Your ONLY job is to add a beautiful title to it. DO NOT change, alter, redraw, or modify the artwork in any way. The background artwork must remain EXACTLY as-is, pixel for pixel.
+
+TITLE: "${shortTitle}". Spelled: ${spelledOut}. ${titleLayout}
+
+TITLE SIZE TARGET (${sizePercent}%): ${sizeDescriptor}
+- Title letter height: roughly ${mainPxMin}-${mainPxMax} pixels tall on a 1024px cover. The title must stay crisp and readable even at small storefront thumbnail size.
+
+${buildCoverTitleDesignRules()}
+
+The title must be artistically integrated into the cover - use colors and effects that complement the existing artwork. Use appropriate contrast: light text on dark areas, or add a subtle glow/shadow for readability.
+
+DO NOT add any other text, author names, or decorative elements. ONLY add the title "${shortTitle}".`;
+
+  return { shortTitle, sizePercent, overlayPrompt };
+}
+
+export function resolveCoverTitlePaintParts(
+  fullTitle: string,
+  overlayEra?: CoverTitleOverlayEra,
+  paint?: CoverTitlePaintRequest,
+): { mainTitle: string; subtitle: string; paintedTitle: string; mode?: CoverTitlePaintMode } {
+  const era = normalizeCoverTitleOverlayEra(overlayEra);
+  const cleanTitle = (fullTitle || "").trim();
+  let mainTitle = cleanTitle;
+  let subtitle = "";
+
+  const customSubtitle = (paint?.customSubtitle || "").trim();
+  if (customSubtitle && paint?.customMainTitle) {
+    mainTitle = usesCurrentCoverTitlePaint(era)
+      ? paint.customMainTitle.replace(/[:\-–—]+$/g, "").trim()
+      : paint.customMainTitle.trim();
+    subtitle = usesCurrentCoverTitlePaint(era)
+      ? customSubtitle.replace(/^[:\-–—]+\s*/, "").trim()
+      : customSubtitle;
+  } else if (paint?.mode === "main-only" && paint.customMainTitle) {
+    mainTitle = usesCurrentCoverTitlePaint(era)
+      ? paint.customMainTitle.replace(/[:\-–—]+$/g, "").trim()
+      : paint.customMainTitle.trim();
+    subtitle = "";
+  } else {
+    const split = splitCoverTitle(cleanTitle);
+    mainTitle = split.mainTitle;
+    subtitle = split.subtitle;
+  }
+
+  if (!customSubtitle && paint?.mode !== "main-only" && mainTitle.length > 60) {
+    const words = mainTitle.split(/\s+/);
+    let truncated = "";
+    for (const w of words) {
+      const next = truncated ? truncated + " " + w : w;
+      if (next.length > 55) break;
+      truncated = next;
+    }
+    subtitle = words.slice(truncated.split(/\s+/).length).join(" ");
+    mainTitle = truncated || words.slice(0, 4).join(" ");
+  }
+
+  let mode = paint?.mode;
+  if (!mode && subtitle) mode = "full-shrink";
+  if (mode === "main-only") subtitle = "";
+  if (mode === "full-shrink" && !subtitle) mode = undefined;
+
+  const paintedTitle = mode === "full-shrink" && subtitle
+    ? (customSubtitle ? `${mainTitle} ${subtitle}`.trim() : cleanTitle)
+    : mainTitle;
+
+  return { mainTitle, subtitle, paintedTitle, mode };
+}
+
+export function buildHistoricalReplaceCoverTitlePrompt(fullTitle: string): { paintedTitle: string; prompt: string } {
+  const full = (fullTitle || "").trim();
+  // Covers carry the MAIN title only (subtitle after ':' stays in the store listing).
+  const mainTitle = full.includes(":") ? full.substring(0, full.indexOf(":")).trim() : full;
+  const spelled = mainTitle.split(/\s+/).map((w) => `"${w}"`).join(", ");
+  return {
+    paintedTitle: mainTitle,
+    prompt: `You are given a finished ebook cover painting. It already contains title lettering (the book's old title), possibly including a single word on a hanging sign or banner.
+
+YOUR ONLY JOB: replace the old title with a new one.
+1. Completely remove ALL of the old title lettering wherever it appears. Repaint those areas so the scenery, texture, light and colors continue naturally (as if the lettering was never there).
+2. Paint the NEW title in the same place, with the same size, lettering style and color treatment as the old title: "${mainTitle}". Spelled exactly, word by word: ${spelled}. Every letter must be correct and clearly legible.
+3. If a small sign or banner in the scene carries a word of the old title, either repaint it as a plain unlettered sign or use the first word of the new title only if it fits — do not leave any old words visible.
+4. Do NOT change anything else: same composition, same characters, same frame, same colors, same style. No author name, no extra text, no new decorative elements.`,
+  };
+}
+
 // AI Title Overlay: Takes an existing cover background and sends it to gpt-image-1
 // to artistically add the title on top without altering the original artwork.
 export function buildAiTitleOverlayPrompt(options: {
+  mainTitle: string;
+  subtitle?: string;
+  mode?: "main-only" | "full-shrink";
+  titleSizePercent?: number | string;
+  selectedFont: string;
+  overlayEra?: CoverTitleOverlayEra;
+  fullTitle?: string;
+}): { shortTitle: string; sizePercent: number; overlayPrompt: string } {
+  const overlayEra = normalizeCoverTitleOverlayEra(options.overlayEra);
+  if (overlayEra === "overlay-pre-2026-12-17" || overlayEra === "replace-2026-12-11") {
+    return buildHistoricalAiTitleOverlayPrompt(options);
+  }
+  if (overlayEra === "overlay-2026-12-17") {
+    return buildDecember17AiTitleOverlayPrompt(options);
+  }
+  if (overlayEra !== "current") {
+    return buildHistoricalAiTitleOverlayPrompt(options);
+  }
+  const { mainTitle, subtitle = "", mode, titleSizePercent, selectedFont } = options;
+  const sizePercent = normalizeCoverTitleSizePercent(titleSizePercent);
+  const scale = sizePercent / 100;
+
+  const mainPxMin = Math.round(76 * scale);
+  const mainPxMax = Math.round(104 * scale);
+  const subPxMin = Math.round(mainPxMin * 0.52);
+  const subPxMax = Math.round(mainPxMax * 0.58);
+  const widthPctMin = Math.min(72, Math.max(28, Math.round(62 * Math.pow(scale, 0.65))));
+  const widthPctMax = Math.min(80, Math.max(38, Math.round(76 * Math.pow(scale, 0.55))));
+  const heightPctMin = Math.min(34, Math.max(6, Math.round(14 * scale)));
+  const heightPctMax = Math.min(40, Math.max(9, Math.round(20 * scale)));
+
+  const sizeDescriptor =
+    sizePercent <= 50
+      ? `DELICATE & SMALL (${sizePercent}%): Render the title in small, compact, understated lettering.`
+      : sizePercent <= 80
+      ? `COMPACT & REFINED (${sizePercent}%): Render the title noticeably smaller and more understated than a standard book-cover headline.`
+      : sizePercent <= 105
+      ? `BOOKSTORE HEADLINE (${sizePercent}%): Render the title as a confident, clearly noticeable published-bestseller headline that enhances the cover and reads effortlessly even at thumbnail size.`
+      : sizePercent <= 125
+      ? `LARGE & PROMINENT (${sizePercent}%): Render the title noticeably LARGER and BOLDER than standard — an eye-catching bestseller display headline that fills the open area with strong visual presence.`
+      : `EXTRA-LARGE COMMANDING DISPLAY (${sizePercent}%): Render the title VERY LARGE, BOLD, and unmistakable — a dramatic marquee book-cover title that still stays inside the side panels.`;
+
+  const openAreaPlacement =
+    `TITLE EMBED PLACEMENT: Use the Title Embed Sync / Classic 239 approach. Inspect THIS artwork and place the title where it belongs on this cover. Do not pin every title to the top edge, and do not place the title at the extreme top edge. Choose the placement that fits this picture: upper open area, center, lower open band, or a side opening beside the subject. Keep the title off faces, characters, and the main focal subject. Keep a clear safe margin of at least 10% empty space on the left and right edges, and at least 8% on the top and bottom. Every letter, including swashes, flourishes, and the last stroke of the first and last letters, must stay fully inside the cover. Do not stretch, widen, or space the letters out to fill the cover width. If the title is long, wrap it onto another line so nothing is cropped. Keep the requested title size.`;
+
+  const visibilityRule =
+    `VISIBILITY & ENHANCEMENT: The title must enhance the book cover and stay crisp, high-contrast, and immediately readable even at small storefront thumbnail size. Harmonize colors with the artwork and add subtle depth (clean drop shadow, gentle glow, or crisp tonal contrast) so every letter stands out cleanly against the background.`;
+
+  if (mode === "full-shrink" && subtitle) {
+    const shortTitle = `${mainTitle}: ${subtitle}`;
+    const mainWords = mainTitle.split(/\s+/).filter(Boolean);
+    const mainSpelled = mainWords.map(w => `"${w}"`).join(", ");
+    const subWords = subtitle.split(/\s+/).filter(Boolean);
+    const subSpelled = subWords.map(w => `"${w}"`).join(", ");
+
+    const mainLinesHint = mainWords.length > 4
+      ? `Arrange the main title across 2 well-balanced lines, and keep the first and last letters fully inside the cover.`
+      : `Arrange the main title on 1-2 well-balanced lines, and keep the first and last letters fully inside the cover.`;
+
+    const overlayPrompt = `You are given an existing ebook cover artwork. Your ONLY job is to add a beautiful, bookstore-quality title to it. DO NOT change, alter, redraw, or modify the artwork in any way. The background artwork must remain EXACTLY as-is, pixel for pixel.
+
+FULL TITLE: "${shortTitle}"
+MAIN TITLE: "${mainTitle}". Spelled: ${mainSpelled}. ${mainLinesHint}
+EXTENDED TITLE: "${subtitle}" in a complementary treatment of the same lettering family. Spelled: ${subSpelled}. The extended title may be smaller than the main title when that helps this cover, and every word must stay crisp and readable.
+
+DESIGN THIS TITLE FOR THIS COVER:
+- Treat the full title as one designed published-book title, not a generic label.
+- Choose line breaks, stacking, curve, or stagger that fit the open space and mood of THIS artwork.
+- The main title and extended title may sit together, or the main title may sit in one open area and the extended title in another, such as main title high and extended title low, when that is the better design for this cover.
+- Wrap long lines so every word, including the first and last letters and any flourishes, stays fully inside the cover with clear side margins.
+- Let color, glow, texture, and rhythm belong to this picture.
+- Give this cover its own title design. Do not stamp a repeated centered headline-over-subtitle layout.
+
+TITLE SIZE TARGET (${sizePercent}%): ${sizeDescriptor}
+- Main title letter height: roughly ${mainPxMin}-${mainPxMax} pixels tall on a 1024px cover, spanning roughly ${widthPctMin}-${widthPctMax}% of the cover width and ${heightPctMin}-${heightPctMax}% of the cover height (including line wrapping).
+- Extended title letter height: roughly ${subPxMin}-${subPxMax} pixels tall (about 50-58% of the main title size), still crisp and legible.
+
+${buildCoverTitleDesignRules()}
+
+${openAreaPlacement}
+
+${visibilityRule}
+
+DO NOT add any other text, author names, or extra captions. ONLY add the full title "${shortTitle}".`;
+
+    return { shortTitle, sizePercent, overlayPrompt };
+  }
+
+  const shortTitle = mainTitle;
+  const titleWords = shortTitle.split(/\s+/).filter(Boolean);
+  const spelledOut = titleWords.map(w => `"${w}"`).join(", ");
+
+  const linesHint = titleWords.length > 6
+    ? `Arrange the title across 3 well-balanced lines so every word stays bold and readable, and keep the first and last letters fully inside the cover.`
+    : titleWords.length > 3
+    ? `Arrange the title across 2 well-balanced lines, and keep the first and last letters fully inside the cover.`
+    : `Arrange the title on 1-2 well-balanced lines, and keep the first and last letters fully inside the cover.`;
+
+  const overlayPrompt = `You are given an existing ebook cover artwork. Your ONLY job is to add a beautiful, bookstore-quality title to it. DO NOT change, alter, redraw, or modify the artwork in any way. The background artwork must remain EXACTLY as-is, pixel for pixel.
+
+TITLE: "${shortTitle}". Spelled: ${spelledOut}. ${linesHint}
+
+TITLE SIZE TARGET (${sizePercent}%): ${sizeDescriptor}
+- Title letter height: roughly ${mainPxMin}-${mainPxMax} pixels tall on a 1024px cover, spanning roughly ${widthPctMin}-${widthPctMax}% of the cover width and ${heightPctMin}-${heightPctMax}% of the cover height (including line wrapping).
+
+${buildCoverTitleDesignRules()}
+
+${openAreaPlacement}
+
+${visibilityRule}
+
+DO NOT add any other text, author names, or decorative elements. ONLY add the title "${shortTitle}".`;
+
+  return { shortTitle, sizePercent, overlayPrompt };
+}
+
+/** Overlay prompt committed on December 17/18, 2026: bookstore headline, open-area placement. */
+export function buildDecember17AiTitleOverlayPrompt(options: {
+  mainTitle: string;
+  subtitle?: string;
+  mode?: "main-only" | "full-shrink";
+  titleSizePercent?: number | string;
+  selectedFont: string;
+}): { shortTitle: string; sizePercent: number; overlayPrompt: string } {
+  const { mainTitle, subtitle = "", mode, titleSizePercent, selectedFont } = options;
+  const sizePercent = normalizeCoverTitleSizePercent(titleSizePercent);
+  const scale = sizePercent / 100;
+  const mainPxMin = Math.round(76 * scale);
+  const mainPxMax = Math.round(104 * scale);
+  const subPxMin = Math.round(mainPxMin * 0.52);
+  const subPxMax = Math.round(mainPxMax * 0.58);
+  const widthPctMin = Math.min(72, Math.max(28, Math.round(62 * Math.pow(scale, 0.65))));
+  const widthPctMax = Math.min(80, Math.max(38, Math.round(76 * Math.pow(scale, 0.55))));
+  const heightPctMin = Math.min(34, Math.max(6, Math.round(14 * scale)));
+  const heightPctMax = Math.min(40, Math.max(9, Math.round(20 * scale)));
+  const sizeDescriptor =
+    sizePercent <= 50
+      ? `DELICATE & SMALL (${sizePercent}%): Render the title in small, compact, understated lettering.`
+      : sizePercent <= 80
+      ? `COMPACT & REFINED (${sizePercent}%): Render the title noticeably smaller and more understated than a standard book-cover headline.`
+      : sizePercent <= 105
+      ? `BOOKSTORE HEADLINE (${sizePercent}%): Render the title as a confident, clearly noticeable published-bestseller headline that enhances the cover and reads effortlessly even at thumbnail size.`
+      : sizePercent <= 125
+      ? `LARGE & PROMINENT (${sizePercent}%): Render the title noticeably LARGER and BOLDER than standard — an eye-catching bestseller display headline that fills the open area with strong visual presence.`
+      : `EXTRA-LARGE COMMANDING DISPLAY (${sizePercent}%): Render the title VERY LARGE, BOLD, and unmistakable — a dramatic marquee book-cover title that still stays inside the side panels.`;
+  const openAreaPlacement =
+    `OPEN-AREA PLACEMENT: Inspect the artwork and place the title cleanly in the clearest open area of the cover (such as the upper open sky/backdrop or lower open band) so it frames and enhances the cover without covering faces, characters, or the main focal subject. Keep at least 10% margin from the left and right edges, and at least 8% from the top and bottom edges.`;
+  const visibilityRule =
+    `VISIBILITY & ENHANCEMENT: The title must enhance the book cover and stay crisp, high-contrast, and immediately readable even at small storefront thumbnail size. Harmonize colors with the artwork and add subtle depth (clean drop shadow, gentle glow, or crisp tonal contrast) so every letter stands out cleanly against the background.`;
+
+  if (mode === "full-shrink" && subtitle) {
+    const shortTitle = `${mainTitle}: ${subtitle}`;
+    const mainWords = mainTitle.split(/\s+/).filter(Boolean);
+    const mainSpelled = mainWords.map(w => `"${w}"`).join(", ");
+    const subWords = subtitle.split(/\s+/).filter(Boolean);
+    const subSpelled = subWords.map(w => `"${w}"`).join(", ");
+    const mainLinesHint = mainWords.length > 4
+      ? `Arrange the main title across 2 well-balanced lines.`
+      : `Arrange the main title on 1-2 well-balanced lines.`;
+    const overlayPrompt = `You are given an existing ebook cover artwork. Your ONLY job is to add a title and subtitle to it. DO NOT change, alter, redraw, or modify the artwork in any way. The background artwork must remain EXACTLY as-is, pixel for pixel.
+
+MAIN TITLE: "${mainTitle}". Spelled: ${mainSpelled}. ${mainLinesHint}
+SUBTITLE: "${subtitle}" in a smaller, lighter complementary version of the same font style. Spelled: ${subSpelled}. Place it cleanly BELOW the main title with balanced spacing.
+
+TITLE SIZE TARGET (${sizePercent}%): ${sizeDescriptor}
+- Main title letter height: roughly ${mainPxMin}-${mainPxMax} pixels tall on a 1024px cover, spanning roughly ${widthPctMin}-${widthPctMax}% of the cover width and ${heightPctMin}-${heightPctMax}% of the cover height (including line wrapping).
+- Subtitle letter height: roughly ${subPxMin}-${subPxMax} pixels tall (about 50-58% of the main title size), still crisp and legible.
+
+${buildCoverTitleDesignRules()}
+
+${openAreaPlacement}
+
+${visibilityRule}
+
+DO NOT add any other text, author names, or decorative elements. ONLY add the main title "${mainTitle}" and subtitle "${subtitle}".`;
+    return { shortTitle, sizePercent, overlayPrompt };
+  }
+
+  const shortTitle = mainTitle;
+  const titleWords = shortTitle.split(/\s+/).filter(Boolean);
+  const spelledOut = titleWords.map(w => `"${w}"`).join(", ");
+  const linesHint = titleWords.length > 6
+    ? `Arrange the title across 3 well-balanced lines so every word stays bold and readable.`
+    : titleWords.length > 3
+    ? `Arrange the title across 2 well-balanced lines.`
+    : `Arrange the title on 1-2 well-balanced lines.`;
+  const overlayPrompt = `You are given an existing ebook cover artwork. Your ONLY job is to add a beautiful, bookstore-quality title to it. DO NOT change, alter, redraw, or modify the artwork in any way. The background artwork must remain EXACTLY as-is, pixel for pixel.
+
+TITLE: "${shortTitle}". Spelled: ${spelledOut}. ${linesHint}
+
+TITLE SIZE TARGET (${sizePercent}%): ${sizeDescriptor}
+- Title letter height: roughly ${mainPxMin}-${mainPxMax} pixels tall on a 1024px cover, spanning roughly ${widthPctMin}-${widthPctMax}% of the cover width and ${heightPctMin}-${heightPctMax}% of the cover height (including line wrapping).
+
+${buildCoverTitleDesignRules()}
+
+${openAreaPlacement}
+
+${visibilityRule}
+
+DO NOT add any other text, author names, or decorative elements. ONLY add the title "${shortTitle}".`;
+  return { shortTitle, sizePercent, overlayPrompt };
+}
+
+/** AI Title Overlay prompt word for word from git c393934 (in use June 26 until the December 17 rewrite). */
+export function buildOriginalJune26OverlayPrompt(options: {
+  mainTitle: string;
+  subtitle?: string;
+  cleanTitle: string;
+  mode?: "main-only" | "full-shrink";
+  titleSizePercent?: number;
+  selectedFont: string;
+}): { shortTitle: string; sizePercent: number; overlayPrompt: string } {
+  const { mainTitle, subtitle = "", cleanTitle, mode, titleSizePercent, selectedFont } = options;
+  let shortTitle: string;
+  let overlayPrompt: string;
+
+  const sizePercent = titleSizePercent && titleSizePercent >= 30 && titleSizePercent <= 150 ? titleSizePercent : 100;
+  const sizeInstruction = sizePercent === 100 ? "" :
+    sizePercent < 100
+      ? `\n\nTITLE SIZE ADJUSTMENT: Scale all title text to ${sizePercent}% of normal size. Make the letters ${Math.round((100 - sizePercent) * 0.6)}% SMALLER than you normally would. ${sizePercent <= 50 ? "The text should be very tiny and delicate — like fine print on a luxury item." : sizePercent <= 70 ? "The text should be noticeably smaller than usual — refined and understated." : "The text should be slightly smaller than usual."}`
+      : `\n\nTITLE SIZE ADJUSTMENT: Scale all title text to ${sizePercent}% of normal size. Make the letters ${Math.round((sizePercent - 100) * 0.6)}% LARGER than you normally would. ${sizePercent >= 140 ? "The title should be bold and prominent — commanding attention." : "The title should be slightly larger than usual."}`;
+
+  if (mode === "full-shrink" && subtitle) {
+    shortTitle = cleanTitle;
+    const mainWords = mainTitle.split(/\s+/);
+    const mainSpelled = mainWords.map(w => `"${w}"`).join(", ");
+    const subWords = subtitle.split(/\s+/);
+    const subSpelled = subWords.map(w => `"${w}"`).join(", ");
+
+    const mainLayout = mainWords.length > 4
+      ? `Main title uses 2 lines of SMALL text in the upper-center area.`
+      : `Main title on 1 line in the upper-center area.`;
+
+    overlayPrompt = `You are given an existing ebook cover artwork. Your ONLY job is to add a title and subtitle to it. DO NOT change, alter, redraw, or modify the artwork in any way. The background artwork must remain EXACTLY as-is, pixel for pixel.
+
+MAIN TITLE: "${mainTitle}" in ${selectedFont}. Spelled: ${mainSpelled}. ${mainLayout}
+SUBTITLE: "${subtitle}" in a MUCH SMALLER, thinner version of the same font style. Spelled: ${subSpelled}. Place it BELOW the main title with some spacing. The subtitle text should be roughly 50-60% the size of the main title text.
+
+LAYOUT: The main title and subtitle together should occupy the CENTER of the image. The main title occupies no more than 8-10% of image height. The subtitle occupies no more than 4-5% of image height. Leave at least 20% blank margin at top and bottom.
+
+CRITICAL SIZE RULE: Make ALL text MUCH SMALLER than your default instinct. The main title letters should be roughly 40-60 pixels tall at most. The subtitle letters should be roughly 20-35 pixels tall. Think of refined lettering on a luxury leather-bound book.
+
+The text must be artistically integrated into the cover - use colors and effects that complement the existing artwork. Use appropriate contrast: light text on dark areas, or add a subtle glow/shadow for readability.
+
+DO NOT add any other text, author names, or decorative elements. ONLY add the main title "${mainTitle}" and subtitle "${subtitle}".${sizeInstruction}`;
+  } else {
+    shortTitle = mainTitle;
+    const titleWords = shortTitle.split(/\s+/);
+    const spelledOut = titleWords.map(w => `"${w}"`).join(", ");
+
+    const titleLayout = titleWords.length > 6
+      ? `This is a long title - use 3-4 lines of VERY SMALL, THIN text, placed in the CENTER of the image. The title must occupy no more than 12-15% of the total image height. Each line should be SHORT. Leave at least 20% blank margin at the top and bottom.`
+      : titleWords.length > 4
+      ? `This is a longer title - use 2-3 lines of SMALL, THIN text, placed in the CENTER of the image. The title must occupy no more than 10-12% of the total image height. Leave at least 25% blank margin at the top and bottom.`
+      : titleWords.length > 2
+      ? `Use 1-2 lines, placed in the CENTER of the image. The title must occupy no more than 8-10% of the total image height. Leave at least 25% blank margin at the top and bottom.`
+      : `Place the title in the CENTER of the image. The title must occupy no more than 7-8% of the total image height. Leave at least 25% blank margin at the top and bottom.`;
+
+    overlayPrompt = `You are given an existing ebook cover artwork. Your ONLY job is to add a beautiful title to it. DO NOT change, alter, redraw, or modify the artwork in any way. The background artwork must remain EXACTLY as-is, pixel for pixel.
+
+TITLE: "${shortTitle}" in ${selectedFont}. Spelled: ${spelledOut}. ${titleLayout}
+
+CRITICAL SIZE RULE: Make the title text MUCH SMALLER than your default instinct. The title should look like subtle, elegant engraving - NOT a large headline. On a 1024x1024 image, the title letters should be roughly 40-60 pixels tall at most. Think of the tiny, refined gold lettering on a luxury leather-bound book. If in doubt, go smaller.
+
+The title must be artistically integrated into the cover - use colors and effects that complement the existing artwork. Use appropriate contrast: light text on dark areas, or add a subtle glow/shadow for readability.
+
+DO NOT add any other text, author names, or decorative elements. ONLY add the title "${shortTitle}".${sizeInstruction}`;
+  }
+
+  return { shortTitle, sizePercent, overlayPrompt };
+}
+
+/** AI Title Overlay prompt word for word from git 6ee927d (the December 17 rewrite, in use Dec 17 10:07 PM – Dec 21 9:43 PM). */
+export function buildOriginalDecember17OverlayPrompt(options: {
   mainTitle: string;
   subtitle?: string;
   mode?: "main-only" | "full-shrink";
@@ -15566,8 +16470,18 @@ DO NOT add any other text, author names, or decorative elements. ONLY add the ti
   return { shortTitle, sizePercent, overlayPrompt };
 }
 
-// Uses Classic 239's title embedding approach (artistic fonts, smart placement).
-export async function aiTitleOverlay(draftId: number, mode?: "main-only" | "full-shrink", titleSizePercent?: number, customMainTitle?: string, customSubtitle?: string): Promise<string> {
+/**
+ * The original aiTitleOverlay path from git (same in c393934 and 6ee927d): clean background when saved,
+ * else the cover; random font from the original list; one image edit; no design rules or old-title removal.
+ */
+async function aiTitleOverlayOriginal(
+  draftId: number,
+  era: "overlay-original-2026-06-26" | "overlay-original-2026-12-17",
+  mode?: "main-only" | "full-shrink",
+  titleSizePercent?: number,
+  customMainTitle?: string,
+  customSubtitle?: string,
+): Promise<string> {
   const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
   if (!draft) throw new Error("Draft not found");
 
@@ -15585,7 +16499,6 @@ export async function aiTitleOverlay(draftId: number, mode?: "main-only" | "full
     if (!fs.existsSync(bgPath)) throw new Error(`Background image file not found on disk: ${bgPath}`);
     imageBuffer = fs.readFileSync(bgPath);
   }
-  const imageBase64 = imageBuffer.toString("base64");
 
   const existingTitle = draft.title || "";
   const sourceText = (!existingTitle || existingTitle.length < 5) ? (draft.topic || existingTitle || "Untitled") : existingTitle;
@@ -15634,21 +16547,345 @@ export async function aiTitleOverlay(draftId: number, mode?: "main-only" | "full
   ];
   const selectedFont = titleFonts[Math.floor(Math.random() * titleFonts.length)];
 
+  const { shortTitle, sizePercent, overlayPrompt } = era === "overlay-original-2026-06-26"
+    ? buildOriginalJune26OverlayPrompt({ mainTitle, subtitle, cleanTitle, mode, titleSizePercent, selectedFont })
+    : buildOriginalDecember17OverlayPrompt({ mainTitle, subtitle, mode, titleSizePercent, selectedFont });
+
+  console.log(`[AI-Title-Overlay] Era: ${era}, Mode: ${mode || "default"}, Size: ${sizePercent}%, Adding title "${shortTitle}" to draft ${draftId} using ${selectedFont}`);
+
+  try {
+    const imageFile = await toFile(imageBuffer, "cover.png", { type: "image/png" });
+    const response = await editImageWithModelFallback(imageFile, overlayPrompt);
+
+    const resultData = response.data?.[0]?.b64_json;
+    if (!resultData) throw new Error("No image data returned from gpt-image-1 edit");
+    const resultBuffer = Buffer.from(resultData, "base64");
+
+    const filename = `ai-overlay-${draftId}-${Date.now()}.png`;
+    const newCoverUrl = await saveCoverFile(resultBuffer, filename);
+
+    await db.update(draftEbooks).set({
+      coverUrl: newCoverUrl,
+    }).where(eq(draftEbooks.id, draftId));
+
+    console.log(`[AI-Title-Overlay] SUCCESS: Cover title "${shortTitle}" added to draft ${draftId}, DB title unchanged: "${cleanTitle}"`);
+    return newCoverUrl;
+  } catch (error: any) {
+    const errorMessage = error?.message || String(error);
+    console.error(`[AI-Title-Overlay Error] Failed for draft ${draftId}: ${errorMessage}`);
+    throw error;
+  }
+}
+
+export function splitCoverTitle(fullTitle: string): { mainTitle: string; subtitle: string } {
+  const clean = (fullTitle || "").trim();
+  if (clean.includes(":")) {
+    return {
+      mainTitle: clean.substring(0, clean.indexOf(":")).trim(),
+      subtitle: clean.substring(clean.indexOf(":") + 1).trim(),
+    };
+  }
+  if (clean.includes(" - ")) {
+    return {
+      mainTitle: clean.substring(0, clean.indexOf(" - ")).trim(),
+      subtitle: clean.substring(clean.indexOf(" - ") + 3).trim(),
+    };
+  }
+  return { mainTitle: clean, subtitle: "" };
+}
+
+const COVER_TITLE_FONTS = [
+  "ornate gold serif lettering with subtle metallic sheen",
+  "weathered carved stone typography with ancient texture",
+  "glowing ethereal script with soft light emanating from letters",
+  "elegant calligraphic brushstroke lettering",
+  "bold art deco geometric typography with gold leaf accents",
+  "delicate silver filigree lettering with intricate detail",
+  "embossed leather-bound typography with rich shadows",
+  "luminous crystal-like lettering refracting prismatic light",
+  "hand-painted watercolor typography blending into the scene",
+  "gothic blackletter with thorny vine embellishments",
+];
+
+const COVER_TITLE_FONT_LOG = path.join(process.cwd(), "uploads", "cover-title-fonts.json");
+
+export function pickCoverTitleFont(excludeFont?: string | null): string {
+  const pool = excludeFont
+    ? COVER_TITLE_FONTS.filter((font) => font !== excludeFont)
+    : COVER_TITLE_FONTS;
+  const choices = pool.length > 0 ? pool : COVER_TITLE_FONTS;
+  return choices[Math.floor(Math.random() * choices.length)];
+}
+
+function readLastCoverTitleFont(draftId: number): string | null {
+  try {
+    if (!fs.existsSync(COVER_TITLE_FONT_LOG)) return null;
+    const data = JSON.parse(fs.readFileSync(COVER_TITLE_FONT_LOG, "utf8"));
+    const font = data?.[String(draftId)];
+    return typeof font === "string" && font.trim() ? font : null;
+  } catch {
+    return null;
+  }
+}
+
+export const COVER_TITLE_COMPLEMENTARY_STYLE =
+  "lettering chosen to complement this cover's palette, mood, and painting style";
+
+export function buildCoverTitleDesignRules(previousFont?: string | null): string {
+  const retryRule = previousFont
+    ? `\n- Choose a complementary style that is different from the previous title lettering (${previousFont}).`
+    : "";
+  return `COVER-WISE TITLE DESIGN:
+- Inspect THIS cover. Choose the font, color, texture, and effects that complement the artwork. Match the palette, lighting, and mood so the title looks born from this painting.
+- Do not use a cold or unrelated style that fights the art. A warm sunset or gold-lit cover needs warm complementary lettering.
+- Keep the whole title, including flourishes and the first and last letters, inside the left and right side panels. Leave at least 10% empty space on the left edge and 10% on the right edge.
+- Do not stretch, widen, or space the letters out to the edges. If the title is long, wrap it onto more lines so it stays inside the side panels.
+- Choose a wise size and placement for THIS cover. Keep the title readable at thumbnail size, and keep it off faces and the main subject.${retryRule}`;
+}
+
+function writeLastCoverTitleFont(draftId: number, font: string) {
+  let data: Record<string, string> = {};
+  try {
+    if (fs.existsSync(COVER_TITLE_FONT_LOG)) {
+      const parsed = JSON.parse(fs.readFileSync(COVER_TITLE_FONT_LOG, "utf8"));
+      if (parsed && typeof parsed === "object") data = parsed;
+    }
+  } catch {
+    data = {};
+  }
+  data[String(draftId)] = font;
+  fs.mkdirSync(path.dirname(COVER_TITLE_FONT_LOG), { recursive: true });
+  fs.writeFileSync(COVER_TITLE_FONT_LOG, JSON.stringify(data, null, 2));
+}
+
+export function findCleanCoverBackgroundUrl(draft: { backgroundUrl?: string | null }): string | null {
+  return isCleanCoverBackgroundUrl(draft.backgroundUrl) ? draft.backgroundUrl! : null;
+}
+
+export function resolveCoverTitleOverlaySource(draft: { coverUrl?: string | null; backgroundUrl?: string | null }): { url: string; clean: boolean } {
+  const cleanUrl = findCleanCoverBackgroundUrl(draft);
+  if (cleanUrl) return { url: cleanUrl, clean: true };
+  if (draft.coverUrl) return { url: draft.coverUrl, clean: false };
+  if (draft.backgroundUrl) return { url: draft.backgroundUrl, clean: false };
+  throw new Error("This ebook has no cover image to edit");
+}
+
+export function resolveCoverTitleBaseUrl(draft: { id: number; coverUrl?: string | null; backgroundUrl?: string | null }): string {
+  return resolveCoverTitleOverlaySource(draft).url;
+}
+
+async function loadCoverTitleImageBuffer(url: string): Promise<Buffer | null> {
+  if (url.startsWith("/objstore/")) {
+    const { downloadBufferFromObjStore } = await import("./objectStorage");
+    return downloadBufferFromObjStore(url);
+  }
+  const filePath = path.join(process.cwd(), url.replace(/^\//, ""));
+  if (!fs.existsSync(filePath)) return null;
+  return fs.readFileSync(filePath);
+}
+
+export function wrapOverlayPromptForTitledCover(
+  overlayPrompt: string,
+  selectedFont?: string,
+  previousFont?: string | null,
+): string {
+  return `You are given a finished ebook cover painting. It already contains title lettering from an earlier title.
+
+FIRST: Completely remove ALL of the old title lettering wherever it appears. Repaint those areas so the scenery, texture, light and colors continue naturally (as if the lettering was never there). If a small sign or banner in the scene carries a word of the old title, repaint it as a plain unlettered sign. After this step the cover must be clean artwork with no leftover title words.
+
+Do not restyle, resize, recolor, or keep the old letters in place. Erase them fully, then design a new title.
+
+THEN add the new title to that cleaned artwork using these overlay instructions:
+${buildCoverTitleDesignRules(previousFont)}
+The new letters must look newly designed for this pass and must complement this cover.
+${overlayPrompt}`;
+}
+
+export function buildReplaceCoverTitlePrompt(
+  fullTitle: string,
+  titleSizePercent?: number | string,
+  selectedFont?: string,
+  overlayEra?: CoverTitleOverlayEra,
+  paint?: CoverTitlePaintRequest,
+): { paintedTitle: string; prompt: string } {
+  const era = normalizeCoverTitleOverlayEra(overlayEra);
+  if (era !== "current") {
+    return buildHistoricalReplaceCoverTitlePrompt(fullTitle);
+  }
+  const font = selectedFont || pickCoverTitleFont();
+  const { mainTitle, subtitle, paintedTitle, mode } = resolveCoverTitlePaintParts(fullTitle, era, paint);
+  const { overlayPrompt } = buildAiTitleOverlayPrompt({
+    mainTitle,
+    subtitle,
+    fullTitle: paintedTitle,
+    mode,
+    titleSizePercent,
+    selectedFont: font,
+    overlayEra: era,
+  });
+  return {
+    paintedTitle,
+    prompt: `You are given a finished ebook cover painting. It already contains title lettering (the book's old title), possibly including a single word on a hanging sign or banner.
+
+FIRST: Completely remove ALL of the old title lettering wherever it appears. Repaint those areas so the scenery, texture, light and colors continue naturally (as if the lettering was never there). If a small sign or banner in the scene carries a word of the old title, repaint it as a plain unlettered sign.
+
+THEN place the new title as a fresh Title Embed Sync overlay on the cleaned artwork. Do not copy the old title's position. An old title sitting at the top is not a reason to put the new title at the top. Inspect the whole cleaned cover and choose the placement that fits this picture.
+
+${buildCoverTitleDesignRules()}
+Choose lettering that complements this cover. Do not copy a previous title style that fights the artwork.
+
+THEN use the established cover-title overlay instructions:
+${overlayPrompt}`,
+  };
+}
+
+// Uses Title Embed Sync / Classic 239 title embedding (artistic fonts, smart placement).
+export async function aiTitleOverlay(
+  draftId: number,
+  mode?: "main-only" | "full-shrink",
+  titleSizePercent?: number | string,
+  customMainTitle?: string,
+  customSubtitle?: string,
+  overlayEra?: CoverTitleOverlayEra,
+  titleDesignSource?: CoverTitleDesignSource | null,
+  titlePaintPath?: CoverTitlePaintPath,
+): Promise<string> {
+  const designSource = normalizeCoverTitleDesignSource(titleDesignSource);
+  const paintPath = normalizeCoverTitlePaintPath(titlePaintPath);
+  const requestedEra = designSource ? "current" : normalizeCoverTitleOverlayEra(overlayEra);
+  const creative = requestedEra === CREATIVE_OVERLAY_ERA;
+  const artStudy = requestedEra === ART_STUDY_OVERLAY_ERA;
+  const composition = requestedEra === COMPOSITION_OVERLAY_ERA;
+  const concepts = requestedEra === CONCEPTS_OVERLAY_ERA;
+  const bookSignature = requestedEra === BOOK_SIGNATURE_OVERLAY_ERA;
+  const signature = requestedEra === SIGNATURE_OVERLAY_ERA || bookSignature;
+  const era: CoverTitleOverlayEra = creative || artStudy || composition || concepts || signature ? "current" : requestedEra;
+  if (designSource && paintPath === "embed") {
+    return applyTitleDesignEmbedExperiment(draftId, designSource, mode, titleSizePercent, customMainTitle, customSubtitle);
+  }
+  if (isTitleEmbedSyncEra(era)) return applyTitleEmbedSyncEra(draftId, era);
+  if (isOriginalOverlayEra(era)) {
+    const size = typeof titleSizePercent === "string" ? Number(titleSizePercent) : titleSizePercent;
+    return aiTitleOverlayOriginal(draftId, era, mode, size, customMainTitle, customSubtitle);
+  }
+  if (era === "replace-2026-12-11") {
+    const replaced = await aiReplaceCoverTitle(draftId, undefined, titleSizePercent, era, { mode, customMainTitle, customSubtitle });
+    return replaced.coverUrl;
+  }
+  const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
+  if (!draft) throw new Error("Draft not found");
+
+  const overlaySource = resolveCoverTitleOverlaySource(draft);
+  const bgUrl = overlaySource.url;
+  if (!bgUrl) throw new Error("No background or cover image found for this ebook");
+
+  let imageBuffer: Buffer;
+  if (bgUrl.startsWith("/objstore/")) {
+    const { downloadBufferFromObjStore } = await import("./objectStorage");
+    const downloaded = await downloadBufferFromObjStore(bgUrl);
+    if (!downloaded) throw new Error(`Background image not found in object storage: ${bgUrl}`);
+    imageBuffer = downloaded;
+  } else {
+    const bgPath = path.join(process.cwd(), bgUrl.replace(/^\//, ""));
+    if (!fs.existsSync(bgPath)) throw new Error(`Background image file not found on disk: ${bgPath}`);
+    imageBuffer = fs.readFileSync(bgPath);
+  }
+  const imageBase64 = imageBuffer.toString("base64");
+
+  const existingTitle = draft.title || "";
+  const sourceText = (!existingTitle || existingTitle.length < 5) ? (draft.topic || existingTitle || "Untitled") : existingTitle;
+  const cleanTitle = extractCleanTitle(sourceText);
+  const historicalParts = usesCurrentCoverTitlePaint(era)
+    ? null
+    : resolveHistoricalCoverTitlePaintParts(cleanTitle, customMainTitle, customSubtitle);
+  const currentParts = usesCurrentCoverTitlePaint(era)
+    ? resolveCoverTitlePaintParts(cleanTitle, era, { mode, customMainTitle, customSubtitle })
+    : null;
+  const mainTitle = historicalParts?.mainTitle || currentParts?.mainTitle || cleanTitle;
+  const subtitle = historicalParts?.subtitle ?? currentParts?.subtitle ?? "";
+  const paintedTitle = currentParts?.paintedTitle || cleanTitle;
+  const resolvedMode = usesCurrentCoverTitlePaint(era) ? currentParts?.mode : mode;
+
+  const previousFont = readLastCoverTitleFont(draftId);
+  const selectedFont = COVER_TITLE_COMPLEMENTARY_STYLE;
   const { shortTitle, sizePercent, overlayPrompt } = buildAiTitleOverlayPrompt({
     mainTitle,
     subtitle,
-    mode,
+    fullTitle: usesCurrentCoverTitlePaint(era) ? paintedTitle : cleanTitle,
+    mode: resolvedMode,
     titleSizePercent,
     selectedFont,
+    overlayEra: era,
   });
 
-  console.log(`[AI-Title-Overlay] Mode: ${mode || "default"}, Size: ${sizePercent}%, Adding title "${shortTitle}" to draft ${draftId} using ${selectedFont}`);
+  const designedPrompt = `${overlayPrompt}
+
+${buildCoverTitleDesignRules(previousFont)}`;
+  let paintPrompt = overlaySource.clean
+    ? designedPrompt
+    : wrapOverlayPromptForTitledCover(designedPrompt, selectedFont, previousFont);
+  if (designSource) {
+    const { buildCoverTitleDesignBrief } = await import("./coverTitleDesignBrief");
+    const brief = await buildCoverTitleDesignBrief({
+      source: designSource,
+      imageBuffer,
+      title: paintedTitle || cleanTitle,
+      genre: draft.genre || "Fiction",
+      description: draft.topic || draft.description || "",
+    });
+    paintPrompt = `${paintPrompt}
+
+${brief}`;
+  }
+  if (signature) {
+    paintPrompt = await withSignatureTitleDirection(paintPrompt, {
+      draftId,
+      imageBuffer,
+      mainTitle,
+      subtitle,
+      genre: draft.genre || "",
+      description: draft.description || draft.topic || "",
+      titledCover: !overlaySource.clean,
+      ...(bookSignature ? { bookConcept: buildBookConceptForTitle(draft) } : {}),
+    });
+  } else if (concepts) {
+    paintPrompt = await withConceptTitleDirection(paintPrompt, {
+      draftId,
+      imageBuffer,
+      mainTitle,
+      subtitle,
+      genre: draft.genre || "",
+      description: draft.description || draft.topic || "",
+      titledCover: !overlaySource.clean,
+    });
+  } else if (composition) {
+    paintPrompt = await withCompositionTitleDirection(paintPrompt, {
+      draftId,
+      imageBuffer,
+      mainTitle,
+      subtitle,
+      genre: draft.genre || "",
+      titledCover: !overlaySource.clean,
+    });
+  } else if (artStudy) {
+    paintPrompt = await withArtStudyTitleDirection(paintPrompt, {
+      draftId,
+      imageBuffer,
+      title: paintedTitle || cleanTitle,
+      genre: draft.genre || "",
+    });
+  } else if (creative) {
+    paintPrompt = `${paintPrompt}
+
+${buildCreativeTitleBrief(draftId, draft.genre || "")}`;
+  }
+  console.log(`[AI-Title-Overlay] Era: ${requestedEra}, Mode: ${resolvedMode || "default"}, Size: ${sizePercent}%, Adding title "${shortTitle}" to draft ${draftId} using cover-complementary lettering${previousFont ? ` (previous font: ${previousFont})` : ""} from ${bgUrl} (${overlaySource.clean ? "clean background" : "titled cover, remove old lettering first"})${designSource ? ` design=${designSource}` : ""}`);
 
   try {
     const imageFile = await toFile(imageBuffer, "cover.png", { type: "image/png" });
     let resultBuffer: Buffer;
 
-    const response = await editImageWithModelFallback(imageFile, overlayPrompt);
+    const response = await editImageWithModelFallback(imageFile, paintPrompt);
 
     const resultData = response.data?.[0]?.b64_json;
     if (!resultData) throw new Error("No image data returned from gpt-image-1 edit");
@@ -15660,6 +16897,7 @@ export async function aiTitleOverlay(draftId: number, mode?: "main-only" | "full
     await db.update(draftEbooks).set({
       coverUrl: newCoverUrl,
     }).where(eq(draftEbooks.id, draftId));
+    writeLastCoverTitleFont(draftId, selectedFont);
 
     console.log(`[AI-Title-Overlay] SUCCESS: Cover title "${shortTitle}" added to draft ${draftId}, DB title unchanged: "${cleanTitle}"`);
     return newCoverUrl;
@@ -15913,39 +17151,84 @@ Return ONLY valid JSON:
  * Replace the title lettering that is ALREADY painted into a finished cover (books that have no saved
  * clean background). One image-edit call. The previous cover file is left on disk, so it is reversible.
  */
-export async function aiReplaceCoverTitle(draftId: number, titleOverride?: string): Promise<{ coverUrl: string; previousCoverUrl: string }> {
+export async function aiReplaceCoverTitle(draftId: number, titleOverride?: string, titleSizePercent?: number | string, overlayEra?: CoverTitleOverlayEra, paint?: CoverTitlePaintRequest): Promise<{ coverUrl: string; previousCoverUrl: string }> {
+  const requestedEra = normalizeCoverTitleOverlayEra(overlayEra);
+  const creative = requestedEra === CREATIVE_OVERLAY_ERA;
+  const artStudy = requestedEra === ART_STUDY_OVERLAY_ERA;
+  const composition = requestedEra === COMPOSITION_OVERLAY_ERA;
+  const concepts = requestedEra === CONCEPTS_OVERLAY_ERA;
+  const bookSignature = requestedEra === BOOK_SIGNATURE_OVERLAY_ERA;
+  const signature = requestedEra === SIGNATURE_OVERLAY_ERA || bookSignature;
+  const era: CoverTitleOverlayEra = creative || artStudy || composition || concepts || signature ? "current" : requestedEra;
   const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
   if (!draft) throw new Error("Draft not found");
   const previousCoverUrl = draft.coverUrl;
   if (!previousCoverUrl) throw new Error("This ebook has no cover image to edit");
+  if (isTitleEmbedSyncEra(era) || era === "overlay-pre-2026-12-17" || isOriginalOverlayEra(era)) {
+    const coverUrl = await aiTitleOverlay(draftId, paint?.mode, titleSizePercent, paint?.customMainTitle, paint?.customSubtitle, era);
+    return { coverUrl, previousCoverUrl };
+  }
+  const sourceCoverUrl = previousCoverUrl;
 
   let imageBuffer: Buffer;
-  if (previousCoverUrl.startsWith("/objstore/")) {
+  if (sourceCoverUrl.startsWith("/objstore/")) {
     const { downloadBufferFromObjStore } = await import("./objectStorage");
-    const downloaded = await downloadBufferFromObjStore(previousCoverUrl);
-    if (!downloaded) throw new Error(`Cover not found in object storage: ${previousCoverUrl}`);
+    const downloaded = await downloadBufferFromObjStore(sourceCoverUrl);
+    if (!downloaded) throw new Error(`Cover not found in object storage: ${sourceCoverUrl}`);
     imageBuffer = downloaded;
   } else {
-    const p = path.join(process.cwd(), previousCoverUrl.replace(/^\//, ""));
+    const p = path.join(process.cwd(), sourceCoverUrl.replace(/^\//, ""));
     if (!fs.existsSync(p)) throw new Error(`Cover file not found on disk: ${p}`);
     imageBuffer = fs.readFileSync(p);
   }
 
   const full = extractCleanTitle(titleOverride || draft.title || "");
   if (!full || full.length < 2) throw new Error("No title to put on the cover");
-  // Covers carry the MAIN title only (subtitle after ':' stays in the store listing).
-  const mainTitle = full.includes(":") ? full.substring(0, full.indexOf(":")).trim() : full;
-  const spelled = mainTitle.split(/\s+/).map((w) => `"${w}"`).join(", ");
+  const sizePercent = usesCurrentCoverTitlePaint(era) ? normalizeCoverTitleSizePercent(titleSizePercent) : 100;
+  const previousFont = readLastCoverTitleFont(draftId);
+  const selectedFont = era === "current" ? COVER_TITLE_COMPLEMENTARY_STYLE : pickCoverTitleFont(previousFont);
+  const replaced = buildReplaceCoverTitlePrompt(full, sizePercent, selectedFont, era, usesCurrentCoverTitlePaint(era) ? paint : undefined);
+  const paintedTitle = replaced.paintedTitle;
+  const compositionParts = composition || concepts || signature ? resolveCoverTitlePaintParts(full, "current", paint) : null;
+  const prompt = compositionParts && signature
+    ? await withSignatureTitleDirection(replaced.prompt, {
+      draftId,
+      imageBuffer,
+      mainTitle: compositionParts.mainTitle,
+      subtitle: compositionParts.subtitle,
+      genre: draft.genre || "",
+      description: draft.description || draft.topic || "",
+      titledCover: true,
+      ...(bookSignature ? { bookConcept: buildBookConceptForTitle(draft) } : {}),
+    })
+    : compositionParts && concepts
+    ? await withConceptTitleDirection(replaced.prompt, {
+      draftId,
+      imageBuffer,
+      mainTitle: compositionParts.mainTitle,
+      subtitle: compositionParts.subtitle,
+      genre: draft.genre || "",
+      description: draft.description || draft.topic || "",
+      titledCover: true,
+    })
+    : compositionParts
+    ? await withCompositionTitleDirection(replaced.prompt, {
+      draftId,
+      imageBuffer,
+      mainTitle: compositionParts.mainTitle,
+      subtitle: compositionParts.subtitle,
+      genre: draft.genre || "",
+      titledCover: true,
+    })
+    : artStudy
+    ? await withArtStudyTitleDirection(replaced.prompt, { draftId, imageBuffer, title: paintedTitle, genre: draft.genre || "" })
+    : creative
+      ? `${replaced.prompt}
 
-  const prompt = `You are given a finished ebook cover painting. It already contains title lettering (the book's old title), possibly including a single word on a hanging sign or banner.
+${buildCreativeTitleBrief(draftId, draft.genre || "")}`
+      : replaced.prompt;
 
-YOUR ONLY JOB: replace the old title with a new one.
-1. Completely remove ALL of the old title lettering wherever it appears. Repaint those areas so the scenery, texture, light and colors continue naturally (as if the lettering was never there).
-2. Paint the NEW title in the same place, with the same size, lettering style and color treatment as the old title: "${mainTitle}". Spelled exactly, word by word: ${spelled}. Every letter must be correct and clearly legible.
-3. If a small sign or banner in the scene carries a word of the old title, either repaint it as a plain unlettered sign or use the first word of the new title only if it fits — do not leave any old words visible.
-4. Do NOT change anything else: same composition, same characters, same frame, same colors, same style. No author name, no extra text, no new decorative elements.`;
-
-  console.log(`[Replace-Cover-Title] Draft ${draftId}: "${draft.title}" → painting "${mainTitle}" onto existing cover ${previousCoverUrl}`);
+  console.log(`[Replace-Cover-Title] Era: ${requestedEra}, Mode: ${paint?.mode || "default"}, Draft ${draftId}: "${draft.title}" → painting "${paintedTitle}" at ${sizePercent}% using ${selectedFont} from ${sourceCoverUrl} (current cover ${previousCoverUrl})`);
   const imageFile = await toFile(imageBuffer, "cover.png", { type: "image/png" });
   const response = await editImageWithModelFallback(imageFile, prompt);
   const b64 = response.data?.[0]?.b64_json;
@@ -15953,13 +17236,14 @@ YOUR ONLY JOB: replace the old title with a new one.
   const filename = `ai-retitle-${draftId}-${Date.now()}.png`;
   const coverUrl = await saveCoverFile(Buffer.from(b64, "base64"), filename);
   await db.update(draftEbooks).set({ coverUrl }).where(eq(draftEbooks.id, draftId));
+  writeLastCoverTitleFont(draftId, selectedFont);
   console.log(`[Replace-Cover-Title] Draft ${draftId}: new cover ${coverUrl} (previous kept at ${previousCoverUrl})`);
   return { coverUrl, previousCoverUrl };
 }
 
 // Classic 239 Title Embedding Instructions - extracted so any style can use them
 // When titleEmbedSync is ON, these instructions are injected into any style's prompt
-function getClassic239TitleInstructions(title: string): { fontDesc: string; layout: string; spelledOut: string; titleSection: string } {
+function getClassic239TitleInstructions(title: string, era: CoverTitleOverlayEra = "current"): { fontDesc: string; layout: string; spelledOut: string; titleSection: string } {
   const shortTitle = title.includes(":") && title.length > 35
     ? title.substring(0, title.indexOf(":")).trim()
     : title;
@@ -15981,13 +17265,22 @@ function getClassic239TitleInstructions(title: string): { fontDesc: string; layo
   ];
   const fontDesc = titleFonts[Math.floor(Math.random() * titleFonts.length)];
 
-  const layout = titleWords.length > 4
-    ? `This is a longer title - use 2-3 lines of SMALLER text, placed in the CENTER of the artwork (not at the extreme top edge). Keep title letters fully inside the art with a little breathing room — but the SCENE must still fill the entire canvas.`
-    : titleWords.length > 2
-    ? `Use 1-2 lines, placed in the CENTER of the artwork (not at the extreme top edge). Keep title letters fully inside the art with a little breathing room — but the SCENE must still fill the entire canvas.`
-    : `Place the title in the CENTER of the artwork. Keep title letters fully inside the art with a little breathing room — but the SCENE must still fill the entire canvas.`;
+  const preJuly15 = era === "embed-pre-2026-07-15";
+  const layout = preJuly15
+    ? (titleWords.length > 4
+      ? `This is a longer title - use 2-3 lines of SMALLER text, placed in the CENTER of the image (not at the top edge). Leave at least 15% blank margin at the top and bottom.`
+      : titleWords.length > 2
+      ? `Use 1-2 lines, placed in the CENTER of the image (not at the top edge). Leave at least 15% blank margin at the top and bottom.`
+      : `Place the title in the CENTER of the image. Leave at least 15% blank margin at the top and bottom.`)
+    : (titleWords.length > 4
+      ? `This is a longer title - use 2-3 lines of SMALLER text, placed in the CENTER of the artwork (not at the extreme top edge). Keep title letters fully inside the art with a little breathing room — but the SCENE must still fill the entire canvas.`
+      : titleWords.length > 2
+      ? `Use 1-2 lines, placed in the CENTER of the artwork (not at the extreme top edge). Keep title letters fully inside the art with a little breathing room — but the SCENE must still fill the entire canvas.`
+      : `Place the title in the CENTER of the artwork. Keep title letters fully inside the art with a little breathing room — but the SCENE must still fill the entire canvas.`);
 
-  const titleSection = `\n\nTITLE (this is the ONLY title — do not leave empty space for a second title): "${shortTitle}" in ${fontDesc}. Spelled: ${spelledOut}. ${layout}`;
+  const titleSection = preJuly15
+    ? `\n\nTITLE: "${shortTitle}" in ${fontDesc}. Spelled: ${spelledOut}. ${layout}`
+    : `\n\nTITLE (this is the ONLY title — do not leave empty space for a second title): "${shortTitle}" in ${fontDesc}. Spelled: ${spelledOut}. ${layout}`;
 
   return { fontDesc, layout, spelledOut, titleSection };
 }
@@ -16544,7 +17837,7 @@ interface VisualConcept {
   atmosphere: string;
 }
 
-async function generateAIVisualConcept(title: string, genre: string, description: string = ""): Promise<VisualConcept> {
+export async function generateAIVisualConcept(title: string, genre: string, description: string = ""): Promise<VisualConcept> {
   const prompt = `You are a Hollywood movie poster designer. Create a SPECIFIC visual concept for this ebook cover that LITERALLY represents the book's title and genre.
 
 Title: "${title}"
@@ -19670,12 +20963,14 @@ CRITICAL: NO TEXT, NO TITLE, NO LETTERS, NO WORDS, NO TYPOGRAPHY. Pure visual ar
 // and generates the cover WITH the title artistically embedded, following Classic 239's approach.
 // Instead of generating a "no text" background, this produces a complete cover with title baked in.
 export async function generateWithTitleEmbedSync(
-  title: string, genre: string, draftId: number, modelStyleId: string, description: string = ""
+  title: string, genre: string, draftId: number, modelStyleId: string, description: string = "",
+  era: CoverTitleOverlayEra = "current",
+  designBrief?: string,
 ): Promise<Buffer> {
-  console.log(`[Title-Embed-Sync] Generating ${modelStyleId} style WITH embedded title for: "${title}"`);
+  console.log(`[Title-Embed-Sync] Generating ${modelStyleId} style WITH embedded title for: "${title}" era=${era}`);
 
   const concept = await generateAIVisualConcept(title, genre, description);
-  const titleInstructions = getClassic239TitleInstructions(title);
+  const titleInstructions = getClassic239TitleInstructions(title, era);
 
   const stylePromptMap: Record<string, string> = {
     "cinematic-openai": `Professional ebook cover, photorealistic CGI render, cinematic movie poster quality. ${concept.focalSubject}. ${concept.sceneDescription}. Color palette: ${concept.colorPalette}. ${concept.atmosphere}. Ultra-detailed, dramatic cinematic lighting, sharp focus, depth of field, volumetric light rays, professional color grading.`,
@@ -19691,7 +20986,24 @@ export async function generateWithTitleEmbedSync(
   const basePrompt = stylePromptMap[modelStyleId] ||
     `Professional ebook cover, cinematic quality. ${concept.focalSubject}. ${concept.sceneDescription}. Color palette: ${concept.colorPalette}. ${concept.atmosphere}. Ultra-detailed, dramatic lighting, sharp focus.`;
 
-  const fullPrompt = `FULL-BLEED ebook cover — the artwork fills the ENTIRE canvas edge to edge.
+  const fullPrompt = era === "embed-pre-2026-07-15"
+    ? `A framed ebook cover design displayed on a dark background. The cover artwork is INSET with a visible dark border/margin on ALL four sides.
+
+COVER ARTWORK: ${basePrompt}
+${titleInstructions.titleSection}
+
+COMPOSITION: The entire cover design including all artwork and title text must float INSIDE the canvas with dark padding around it. Nothing is cropped or cut off.`
+    : era === "embed-2026-07-15"
+    ? `FULL-BLEED ebook cover — the artwork fills the ENTIRE canvas edge to edge.
+
+COVER ARTWORK: ${basePrompt}
+${titleInstructions.titleSection}
+
+COMPOSITION RULES (critical):
+- Fill the entire canvas edge to edge with the scene — NO black bars, NO letterboxing, NO dark padding, NO inset frame, NO floating cover on a dark background.
+- The title in the instructions above is the ONLY title. Do not leave empty black bands for another title overlay.
+- Title lettering sits on top of the full-bleed artwork and must remain fully readable and uncropped.`
+    : `FULL-BLEED ebook cover — the artwork fills the ENTIRE canvas edge to edge.
 
 COVER ARTWORK: ${basePrompt}
 ${titleInstructions.titleSection}
@@ -19702,13 +21014,15 @@ COMPOSITION RULES (critical):
 - Title lettering sits on top of the full-bleed artwork and must remain fully readable and uncropped.
 - Artwork must fill the entire canvas edge-to-edge. Do NOT add a thick picture frame, black matte, gallery border, or empty margin around the scene — the illustration itself is the cover.`;
 
+  const promptWithDesign = designBrief ? `${fullPrompt}\n\n${designBrief}` : fullPrompt;
+
   console.log(`[Title-Embed-Sync] Style: ${modelStyleId}, Font: ${titleInstructions.fontDesc}`);
   console.log(`[Title-Embed-Sync] Prompt length: ${fullPrompt.length}`);
 
   try {
     const response = await openaiDirectForImages.images.generate({
       model: IMAGE_MODEL_PRIMARY,
-      prompt: fullPrompt,
+      prompt: promptWithDesign,
       n: 1,
       size: "1024x1024",
     });
@@ -19722,6 +21036,95 @@ COMPOSITION RULES (critical):
     console.error(`[Title-Embed-Sync Error] Failed for "${title}": ${errorMessage}`);
     throw error;
   }
+}
+
+export async function applyTitleEmbedSyncEra(draftId: number, era: CoverTitleOverlayEra, designBrief?: string): Promise<string> {
+  const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
+  if (!draft) throw new Error("Draft not found");
+  const existingTitle = draft.title || "";
+  const sourceText = (!existingTitle || existingTitle.length < 5) ? (draft.topic || existingTitle || "Untitled") : existingTitle;
+  const cleanTitle = extractCleanTitle(sourceText);
+  const modelStyleId = draft.coverStyleId || "cinematic-openai";
+  const description = draft.topic || draft.description || "";
+  const buffer = await generateWithTitleEmbedSync(cleanTitle, draft.genre || "default", draftId, modelStyleId, description, era, designBrief);
+  const filename = `ai-embed-${draftId}-${Date.now()}.png`;
+  const coverUrl = await saveCoverFile(buffer, filename);
+  await db.update(draftEbooks).set({
+    coverUrl,
+    backgroundUrl: coverUrl,
+    coverStyleId: modelStyleId,
+  }).where(eq(draftEbooks.id, draftId));
+  console.log(`[Title-Embed-Sync] Era ${era} saved cover for draft ${draftId}: ${coverUrl}`);
+  return coverUrl;
+}
+
+async function applyTitleDesignEmbedExperiment(
+  draftId: number,
+  designSource: CoverTitleDesignSource,
+  mode?: "main-only" | "full-shrink",
+  titleSizePercent?: number | string,
+  customMainTitle?: string,
+  customSubtitle?: string,
+): Promise<string> {
+  const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
+  if (!draft) throw new Error("Draft not found");
+  const existingTitle = draft.title || "";
+  const sourceText = (!existingTitle || existingTitle.length < 5) ? (draft.topic || existingTitle || "Untitled") : existingTitle;
+  const cleanTitle = extractCleanTitle(sourceText);
+  const description = draft.topic || draft.description || "";
+
+  if (designSource === "content-studio") {
+    let imageBuffer: Buffer | null = null;
+    try {
+      const sourceUrl = resolveCoverTitleOverlaySource(draft).url;
+      imageBuffer = await loadCoverTitleImageBuffer(sourceUrl);
+    } catch {
+      imageBuffer = null;
+    }
+    const { buildCoverTitleDesignBrief } = await import("./coverTitleDesignBrief");
+    const brief = await buildCoverTitleDesignBrief({
+      source: designSource,
+      imageBuffer,
+      title: cleanTitle,
+      genre: draft.genre || "Fiction",
+      description,
+    });
+    return applyTitleEmbedSyncEra(draftId, "current", brief);
+  }
+
+  const requestedStyle = (draft.coverStyleId || "cinematic-openai") as ModelStyleId;
+  const untitledSafeStyles: ModelStyleId[] = [
+    "replit-cinematic",
+    "cinematic-openai",
+    "artistic-painterly",
+    "artistic-compact",
+    "vivid-atmospheric",
+    "reference-inspired",
+    "vivid-painterly-pro",
+    "atmospheric-cinema",
+    "experimental-239",
+    "classic-library-239",
+    "test-style-a",
+    "test-style-b",
+    "test-style-c",
+    "test-style-d",
+    "test-style-g",
+    "test-style-h",
+  ];
+  // Some styles bake a title into the "background". Use a no-text generator so the analyzer can inspect clean art.
+  const modelStyleId: ModelStyleId = untitledSafeStyles.includes(requestedStyle)
+    ? requestedStyle
+    : "cinematic-openai";
+  console.log(`[Title-Design-Embed] Draft ${draftId}: generating untitled art with ${modelStyleId}, then analyzing with ${designSource}`);
+  const regen = await regenerateSelectedBackgrounds([draftId], modelStyleId, false);
+  if (!regen.generated) {
+    throw new Error(regen.lastError || "Could not generate untitled cover art for this title design experiment");
+  }
+  const [updated] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
+  if (!updated || !isCleanCoverBackgroundUrl(updated.backgroundUrl)) {
+    throw new Error("Untitled cover art was not saved for this title design experiment");
+  }
+  return aiTitleOverlay(draftId, mode, titleSizePercent, customMainTitle, customSubtitle, "current", designSource, "overlay");
 }
 
 // Model style IDs for cover generation

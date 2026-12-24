@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>NSF SBIR Project Pitch &amp; Proposal — LearnForge Ecosystem</title>
+  <style>
+    @page { size: Letter; margin: 0.7in 0.75in; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      color: #1a1a1a;
+      line-height: 1.45;
+      font-size: 10.5pt;
+      margin: 0;
+    }
+    h1 { font-size: 20pt; margin: 0 0 6px; color: #0b1f3a; letter-spacing: -0.02em; }
+    h2 {
+      font-size: 13pt;
+      color: #0b1f3a;
+      border-bottom: 2px solid #c9a971;
+      padding-bottom: 4px;
+      margin: 22px 0 10px;
+      page-break-after: avoid;
+    }
+    h3 { font-size: 11pt; color: #1e3a5f; margin: 14px 0 6px; page-break-after: avoid; }
+    p { margin: 0 0 8px; }
+    ul, ol { margin: 4px 0 10px; padding-left: 1.2em; }
+    li { margin-bottom: 3px; }
+    .cover {
+      min-height: 9.5in;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      page-break-after: always;
+      background: linear-gradient(165deg, #0b1f3a 0%, #1a3a5c 55%, #0f2744 100%);
+      color: #f7f3ea;
+      padding: 48px 40px;
+      margin: -0.7in -0.75in 0;
+      width: calc(100% + 1.5in);
+    }
+    .cover .eyebrow {
+      color: #c9a971;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      font-size: 9pt;
+      font-weight: 600;
+      margin-bottom: 18px;
+    }
+    .cover h1 { color: #fff; font-size: 26pt; line-height: 1.15; margin-bottom: 14px; }
+    .cover .sub { font-size: 12pt; color: #d8e0ea; max-width: 520px; margin-bottom: 28px; }
+    .cover .meta { font-size: 10pt; color: #b8c4d4; line-height: 1.7; }
+    .cover .meta strong { color: #c9a971; font-weight: 600; }
+    .badge {
+      display: inline-block;
+      border: 1px solid #c9a971;
+      color: #c9a971;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 8.5pt;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+    .callout {
+      background: #f7f3ea;
+      border-left: 4px solid #c9a971;
+      padding: 10px 12px;
+      margin: 12px 0;
+    }
+    .warn {
+      background: #fff8f0;
+      border-left: 4px solid #c47a2c;
+      padding: 10px 12px;
+      margin: 12px 0;
+      font-size: 9.5pt;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 14px;
+      font-size: 9.5pt;
+    }
+    th, td {
+      border: 1px solid #d5dbe3;
+      padding: 7px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #0b1f3a; color: #fff; font-weight: 600; }
+    tr:nth-child(even) td { background: #f8fafc; }
+    .apps {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+      margin: 12px 0 16px;
+    }
+    .app-card {
+      border: 1px solid #d5dbe3;
+      border-radius: 8px;
+      padding: 10px;
+      background: #fff;
+    }
+    .app-card strong { display: block; color: #0b1f3a; margin-bottom: 4px; font-size: 10pt; }
+    .app-card span { color: #555; font-size: 9pt; }
+    .pitch-box {
+      border: 1.5px solid #0b1f3a;
+      border-radius: 8px;
+      padding: 12px 14px;
+      background: #fbfdff;
+      margin: 10px 0 16px;
+    }
+    .pitch-box .label {
+      font-size: 8pt;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #c9a971;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .footer-note {
+      margin-top: 24px;
+      font-size: 8.5pt;
+      color: #666;
+      border-top: 1px solid #ddd;
+      padding-top: 8px;
+    }
+    .page-break { page-break-before: always; }
+    .checklist li { list-style: none; padding-left: 0.2em; }
+    .checklist li::before { content: "☐ "; color: #0b1f3a; }
+    code, .mono { font-family: Consolas, "Courier New", monospace; font-size: 9pt; }
+  </style>
+</head>
+<body>
+
+  <!-- COVER -->
+  <section class="cover">
+    <div class="badge">Confidential · Working Draft for Founder Use</div>
+    <div class="eyebrow">NSF SBIR / STTR · Phase I</div>
+    <h1>Project Pitch &amp; Proposal Package<br/>Learning and Cognition Technologies (LC)</h1>
+    <p class="sub">
+      An AI-powered learning ecosystem bridging education and employment —
+      LearnForge (core R&amp;D), EbookGamez (instructional content library),
+      and LinksShrink (engagement &amp; distribution analytics).
+    </p>
+    <div class="meta">
+      <div><strong>Applicant / PI:</strong> Damond Morris</div>
+      <div><strong>Working entity:</strong> EbookGamez / LearnForge ecosystem (U.S. for-profit small business — formation in progress)</div>
+      <div><strong>Contact:</strong> ebookgames@yahoo.com · Las Vegas / Henderson, NV</div>
+      <div><strong>Platforms:</strong> ebookgamez.com · knowledge-builder.replit.app (LearnForge) · linksshrink.com</div>
+      <div><strong>Topic:</strong> LC — Learning and Cognition Technologies</div>
+      <div><strong>Sub-topics:</strong> LC1 Advanced Learning Technologies · LC2 Workforce Development &amp; Upskilling · LC3 Advanced Analytics for Learning</div>
+      <div><strong>Target award:</strong> NSF SBIR Phase I — up to $305,000 (6–18 months)</div>
+      <div><strong>Document date:</strong> August 12, 2026</div>
+    </div>
+  </section>
+
+  <!-- EXEC SUMMARY -->
+  <h2>1. Executive Summary</h2>
+  <p>
+    The United States faces a persistent gap between what schools teach, what employers need,
+    and what working adults can access for affordable upskilling. Our answer is a unified
+    <strong>AI learning ecosystem</strong> that serves students, teachers, employees, and employers
+    — “pre-K to gray” — through three interconnected products already in market:
+  </p>
+  <div class="apps">
+    <div class="app-card">
+      <strong>LearnForge</strong>
+      <span>AI student–teacher knowledge tool: personalized study paths, exam prep, skills practice. <em>Primary Phase I R&amp;D focus.</em></span>
+    </div>
+    <div class="app-card">
+      <strong>EbookGamez</strong>
+      <span>Digital library + generative instructional ebooks for job roles, school subjects, and career pathways.</span>
+    </div>
+    <div class="app-card">
+      <strong>LinksShrink</strong>
+      <span>Business distribution &amp; engagement layer: short links, creative tooling, and measurable learner/campaign analytics.</span>
+    </div>
+  </div>
+  <p>
+    <strong>Phase I ask:</strong> Prove a high-risk technical innovation — adaptive AI learning pathways
+    that personalize for both classroom learners and workforce trainees, grounded in measurable
+    outcomes — then commercialize via SaaS institutional licenses and employer subscriptions.
+  </p>
+  <div class="warn">
+    <strong>Important:</strong> This package is a founder-ready <em>Project Pitch draft</em> and
+    <em>full-proposal framework</em>. NSF awards fund high-risk R&amp;D, not routine product packaging.
+    Before final submission, insert your specific algorithms, PI credentials, pilot partners, and budget numbers.
+    Free help: local SBDC / APEX Accelerator.
+  </div>
+
+  <!-- REALITY CHECK -->
+  <h2>2. Funding Reality Check (What This Is — and Is Not)</h2>
+  <table>
+    <tr><th>Claim you heard</th><th>How federal funding actually works</th></tr>
+    <tr>
+      <td>Government “reviews your app for necessity” and pays monthly/indefinitely</td>
+      <td>No such general review exists. Awards come only through competitive programs with published criteria and deadlines.</td>
+    </tr>
+    <tr>
+      <td>GovPreneurs-style “grant finder” for websites</td>
+      <td>Usually sells training for <em>contracts</em> (selling to government), not free grant eligibility checks. Use Grants.gov / NSF Seed Fund.</td>
+    </tr>
+    <tr>
+      <td>One award = ongoing funding forever</td>
+      <td>SBIR is phased. Phase I → must re-compete for Phase II. Contracts (IDIQ) can span years but are purchases of services, not free money.</td>
+    </tr>
+    <tr>
+      <td>All three apps funded as one vague website grant</td>
+      <td>Pitch one high-risk R&amp;D core (LearnForge AI). Position EbookGamez + LinksShrink as content/distribution ecosystem &amp; commercial path.</td>
+    </tr>
+  </table>
+
+  <!-- PROJECT PITCH -->
+  <h2 class="page-break">3. NSF Project Pitch (Ready to Adapt)</h2>
+  <p>
+    Submit via NSF Seed Fund / Project Pitch portal after Research.gov account setup.
+    Keep within NSF character limits; trim as required. Select topic <strong>Learning and Cognition Technologies (LC)</strong>.
+  </p>
+
+  <div class="pitch-box">
+    <div class="label">Technology Innovation</div>
+    <p>
+      We are developing an AI-powered adaptive learning engine (LearnForge) that generates
+      personalized study and upskilling pathways for two learner populations on one architecture:
+      (1) students preparing for academic assessments with teacher oversight, and (2) employees
+      completing role-based job-duty training using instructional ebooks and practice modules.
+      The Phase I R&amp;D will create a shared learner model that maps goals → content → practice →
+      measured mastery, then uses performance signals to re-sequence content automatically.
+      EbookGamez supplies structured instructional content (including job-duty ebooks);
+      LinksShrink provides engagement and distribution analytics so educators and employers
+      can see which resources drive completion and learning gains — not vanity clicks.
+    </p>
+  </div>
+
+  <div class="pitch-box">
+    <div class="label">Technical Challenges &amp; R&amp;D</div>
+    <p>
+      Routine chatbots and static courseware already exist. Our high-risk R&amp;D targets three
+      unsolved (or weakly solved) problems: (a) reliable personalization across education vs.
+      workforce contexts without catastrophic forgetting or irrelevant recommendations;
+      (b) grounding generative content in verifiable instructional objectives (reducing hallucination
+      for exams and job procedures); (c) an analytics layer that attributes learning outcomes to
+      specific resources and pathways, not just time-on-page. Phase I will prototype the unified
+      learner model, run limited feasibility pilots with human subjects (students + employees),
+      and quantify whether adaptive pathways outperform static baselines on mastery and completion.
+    </p>
+  </div>
+
+  <div class="pitch-box">
+    <div class="label">Market Opportunity</div>
+    <p>
+      Primary markets: K–12 / higher-ed institutional licenses for AI study tools; corporate L&amp;D
+      SaaS for onboarding and role upskilling; workforce programs seeking scalable digital training.
+      Revenue model: freemium → individual subscriptions → school/district licenses → employer seats.
+      Competitive set includes general edtech (Khan Academy, Quizlet) and corporate LMS tools;
+      differentiation is the dual-audience adaptive engine plus an owned instructional library and
+      measurable engagement pipeline — a full ecosystem rather than a single-point app.
+    </p>
+  </div>
+
+  <div class="pitch-box">
+    <div class="label">Company / Team</div>
+    <p>
+      U.S. for-profit small business (&lt;500 employees) building and operating EbookGamez,
+      LearnForge, and LinksShrink. Principal Investigator: Damond Morris (majority time on
+      Phase I if awarded). Phase I will add/contract specialist support for AI evaluation design
+      and education/workforce pilot coordination as needed. Company will complete legal formation
+      and full SAM.gov / SBIR Company Registry before full proposal submission / award.
+    </p>
+  </div>
+
+  <!-- FULL PROPOSAL -->
+  <h2 class="page-break">4. Full Proposal Framework (After Invitation)</h2>
+  <p>
+    If NSF invites a full proposal (Research.gov), expand to ~10–15 pages under Intellectual Merit
+    and Broader Impacts. Suggested structure:
+  </p>
+
+  <h3>4.1 Intellectual Merit — Technical Approach</h3>
+  <ol>
+    <li><strong>Problem:</strong> One-size curricula fail students; employers lack affordable, role-specific upskilling tied to real job duties.</li>
+    <li><strong>Hypothesis:</strong> A dual-context adaptive engine improves mastery and completion vs. static content for both students and employees.</li>
+    <li><strong>Innovation:</strong> Shared learner-state model + grounded generation from instructional objectives + outcome-linked analytics.</li>
+    <li><strong>System components:</strong>
+      <ul>
+        <li>LC1 — LearnForge advanced learning delivery (AI pathways, teacher/student workflows)</li>
+        <li>LC2 — EbookGamez workforce/job-duty instructional library</li>
+        <li>LC3 — LinksShrink engagement &amp; learning analytics signals</li>
+      </ul>
+    </li>
+    <li><strong>Risks:</strong> Integration complexity; algorithm effectiveness; content grounding. Mitigate via modular APIs, baseline A/B pilots, human review gates.</li>
+  </ol>
+
+  <h3>4.2 Broader Impacts</h3>
+  <ul>
+    <li>Improve accessible learning support for diverse students</li>
+    <li>Help workers reskill for emerging roles without expensive campus programs</li>
+    <li>Give SMBs practical employee-assist training content at digital scale</li>
+    <li>Advance applied knowledge on AI multimodal / adaptive learning effectiveness</li>
+  </ul>
+
+  <h3>4.3 Phase I Work Plan (12 months illustrative)</h3>
+  <table>
+    <tr><th>Months</th><th>Milestone</th><th>Success metric</th></tr>
+    <tr><td>1–3</td><td>Unify APIs / shared learner identity &amp; analytics schema across three apps</td><td>Working integrated prototype environment</td></tr>
+    <tr><td>4–6</td><td>Build adaptive pathway engine + grounded content hooks from EbookGamez library</td><td>Offline eval vs. static baseline on held-out tasks</td></tr>
+    <tr><td>7–9</td><td>Pilot A: school/classroom · Pilot B: employer/employee cohort</td><td>Completion, mastery deltas, survey usability</td></tr>
+    <tr><td>10–12</td><td>Analyze results; Phase II plan; commercialization package</td><td>Feasibility report + LOIs from pilot partners</td></tr>
+  </table>
+
+  <h3>4.4 Commercial Path</h3>
+  <ul>
+    <li><strong>Near-term:</strong> LearnForge SaaS + EbookGamez catalog upsell</li>
+    <li><strong>Mid-term:</strong> Employer training seats; white-label for workforce agencies</li>
+    <li><strong>Later contracts:</strong> Sell proven training capability to agencies (procurement) — separate from SBIR grant path</li>
+  </ul>
+
+  <h3>4.5 Budget Sketch (fill exact numbers before submit)</h3>
+  <p>Phase I ceiling: up to <strong>$305,000</strong> inclusive of direct/indirect, fee, optional TABA / I-Corps.</p>
+  <table>
+    <tr><th>Category</th><th>Illustrative share</th><th>Notes</th></tr>
+    <tr><td>PI / technical labor</td><td>45–55%</td><td>R&amp;D, not marketing</td></tr>
+    <tr><td>Contract specialists</td><td>15–25%</td><td>Eval design, domain experts</td></tr>
+    <tr><td>Cloud / compute / tools</td><td>10–15%</td><td>Model inference, pilots</td></tr>
+    <tr><td>Pilot support / IRB-like safeguards</td><td>5–10%</td><td>As applicable</td></tr>
+    <tr><td>TABA / commercialization assist</td><td>as allowed</td><td>Market research, IP coaching</td></tr>
+  </table>
+
+  <!-- MAPPING -->
+  <h2>5. Why Students AND Employees Is a Strength</h2>
+  <table>
+    <tr><th>Audience</th><th>Product role</th><th>NSF LC fit</th></tr>
+    <tr><td>Students / teachers</td><td>LearnForge AI learning &amp; practice</td><td>LC1 Advanced Learning Technologies</td></tr>
+    <tr><td>Employees / job seekers</td><td>Job-duty ebooks + upskilling paths</td><td>LC2 Workforce Development &amp; Upskilling</td></tr>
+    <tr><td>Employers / instructors</td><td>Engagement + outcome analytics</td><td>LC3 Advanced Analytics for Learning</td></tr>
+  </table>
+  <div class="callout">
+    Grants develop and prove the innovation for public benefit.
+    Later contracts can sell the proven tool to a specific agency’s own workforce.
+    Start with SBIR (assistance); pursue contracts after evidence and SAM contracting readiness.
+  </div>
+
+  <!-- NEXT STEPS -->
+  <h2 class="page-break">6. Exact Next Steps Checklist</h2>
+  <ol class="checklist">
+    <li>Finish / confirm UEI and keep SAM status path ready for Financial Assistance (full Active registration before award)</li>
+    <li>Create Research.gov account for PI + company</li>
+    <li>Register in SBIR Company Registry (get SBC Control ID)</li>
+    <li>Submit Project Pitch under <strong>Learning and Cognition Technologies (LC)</strong></li>
+    <li>Contact local Nevada SBDC / SCORE for free proposal mentoring</li>
+    <li>If invited: form LLC (if not done), complete SAM, write full proposal with technical depth + budget</li>
+    <li>Secure 1 school pilot partner + 1 employer pilot partner (letters of interest)</li>
+    <li>Document PI time commitment (&gt;50% on award) and technical résumé</li>
+  </ol>
+
+  <h3>Official links</h3>
+  <ul>
+    <li>NSF Seed Fund / SBIR: <span class="mono">https://seedfund.nsf.gov/</span></li>
+    <li>LC topic: <span class="mono">https://seedfund.nsf.gov/topics/learning-cognition-technologies/</span></li>
+    <li>NSF solicitation NSF 26-510: <span class="mono">https://www.nsf.gov/funding/opportunities/.../nsf26-510/solicitation</span></li>
+    <li>SAM.gov · Research.gov · SBIR.gov Company Registry (all free)</li>
+    <li>SBA SBDC locator: <span class="mono">https://www.sba.gov/local-assistance</span></li>
+  </ul>
+
+  <h2>7. Gaps to Fill Before You Call This “Submission-Ready”</h2>
+  <table>
+    <tr><th>Gap</th><th>Why NSF cares</th><th>Your action</th></tr>
+    <tr><td>Specific AI methods</td><td>Intellectual Merit</td><td>Name models, eval metrics, novelty vs. off-the-shelf chatbots</td></tr>
+    <tr><td>PI / team credentials</td><td>Can you execute?</td><td>Attach résumé; add advisors if needed</td></tr>
+    <tr><td>Customer discovery</td><td>Market pull</td><td>Interviews + LOIs from schools/employers</td></tr>
+    <tr><td>Competitive matrix</td><td>Durable advantage</td><td>Compare to 4–6 real products</td></tr>
+    <tr><td>Detailed budget</td><td>Feasibility</td><td>Line-item Research.gov budget</td></tr>
+  </table>
+
+  <div class="footer-note">
+    Prepared for Damond Morris / EbookGamez–LearnForge–LinksShrink · August 12, 2026 ·
+    This document is a strategic proposal package for NSF SBIR Phase I planning. It is not legal advice,
+    not a government form, and not a guarantee of funding. Always verify current solicitation text on NSF.gov before submitting.
+  </div>
+
+</body>
+</html>

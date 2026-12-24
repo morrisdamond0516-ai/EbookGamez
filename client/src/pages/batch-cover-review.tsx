@@ -14,12 +14,68 @@ import { Link } from "wouter";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { LOST_COVER_REGEN_IDS } from "@shared/coverConstants";
+import { hasCleanCoverBackground } from "@shared/coverTitleBackground";
+import { COVER_TITLE_DESIGN_EXPERIMENTS, type CoverTitleDesignSource, type CoverTitlePaintPath } from "@shared/coverTitleDesignSource";
+import { REPLIT_TITLE_PROMPTS, replitModelNote, type ReplitTitlePrompt } from "@shared/replitTitlePromptHistory";
+import { describeCoverTitleSource, titleSourceTag, type CoverTitleSourceRecord } from "@shared/coverTitleSource";
 import { getEffectClass, getColorVariables } from "@/lib/typography-effects";
 import { analyzeForTypography, enhanceTypographyOptions, getComplexityBreakdown, type VisualIntelligenceResult } from "@/lib/visual-intelligence";
 import { titlePerfectionEngine, type PerfectTitleDesign } from "@/lib/title-perfection-engine";
 import { ensureCoverPreviewFontsLoaded } from "@/lib/coverPreviewFonts";
 import { CHILD_AUDIENCE_PROFILES, type ChildAudienceBand } from "@shared/childrensBookProfiles";
+import { isExactTitleAdjustmentMatch } from "@shared/titleReminderMatch";
+import { isPresentableReviewTitle } from "@shared/titleWorkshopReview";
 import "@/styles/visual-title-enhancement.css";
+
+type CoverTitleOverlayEra =
+  | "current"
+  | "overlay-2026-12-17"
+  | "overlay-pre-2026-12-17"
+  | "overlay-original-2026-06-26"
+  | "overlay-original-2026-12-17"
+  | "overlay-creative-2026-12-24"
+  | "overlay-art-study-2026-12-24"
+  | "overlay-composition-2026-12-24"
+  | "overlay-concepts-2026-12-24"
+  | "overlay-signature-2026-12-24"
+  | "overlay-book-signature-2026-12-24"
+  | "replace-2026-12-11"
+  | "embed-pre-2026-07-15"
+  | "embed-2026-07-15"
+  | "embed-2026-12-11";
+
+const COVER_TITLE_OVERLAY_ERAS: { id: CoverTitleOverlayEra; buttonLabel: string; detail: string; kind: "overlay" | "replace" | "embed" }[] = [
+  { id: "current", buttonLabel: `${titleSourceTag("Overlay", "current")} · AI Title Overlay`, detail: "Current overlay code", kind: "overlay" },
+  { id: "overlay-creative-2026-12-24", buttonLabel: `${titleSourceTag("Overlay", "overlay-creative-2026-12-24")} · AI Title Overlay — Creative (from #14)`, detail: "Overlay #14 plus researched cover typography: mixed word sizes, colors sampled from the art with an accent word, and a different layout each try (split, stacked, asymmetric, pyramid, woven, diagonal).", kind: "overlay" },
+  { id: "overlay-art-study-2026-12-24", buttonLabel: `${titleSourceTag("Overlay", "overlay-art-study-2026-12-24")} · AI Title Overlay — Art study (from #15)`, detail: "Overlay #15 plus a study of this cover: measures the art's real palette and the light/dark of each area, picks readable title, accent and shadow colors from it, and pairs real typefaces with the art's style and mood.", kind: "overlay" },
+  { id: "overlay-composition-2026-12-24", buttonLabel: `${titleSourceTag("Overlay", "overlay-composition-2026-12-24")} · AI Title Overlay — Composition (from #16)`, detail: "Overlay #16 plus a placement plan learned from 22 exemplar covers: finds the pocket the painting creates (often middle, lower or beside the subject), locks the title inside a box with 12% side margins, and sets line breaks and letter sizes that fit.", kind: "overlay" },
+  { id: "overlay-concepts-2026-12-24", buttonLabel: `${titleSourceTag("Overlay", "overlay-concepts-2026-12-24")} · AI Title Overlay — Design concepts (from #17)`, detail: "An art director studies this cover's medium, light and materials and proposes 4 different title designs (different typeface families, placements, hierarchy, and a finish that interacts with the art). Picks one this cover has not had yet, so every run explores something new. Keeps #17's bounds.", kind: "overlay" },
+  { id: "overlay-signature-2026-12-24", buttonLabel: `${titleSourceTag("Overlay", "overlay-signature-2026-12-24")} · AI Title Overlay — Signature blend (from #14–#18)`, detail: "The art director gets every style we liked (the #14–#18 research plus the Dec 21 lettering styles behind 275's blended title), this cover's measured colors, and the title designs you approved. It blends them into its own signature title for this cover, using a short prompt with only the bounds as fixed rules. Approving a #18/#19 cover teaches it your taste.", kind: "overlay" },
+  { id: "overlay-book-signature-2026-12-24", buttonLabel: `${titleSourceTag("Overlay", "overlay-book-signature-2026-12-24")} · AI Title Overlay — Book signature (variant of #19)`, detail: "A variant of #19 (#19 stays unchanged). Everything #19 does, plus the art director reads the book's concept, description and outline and designs lettering that expresses the book's central idea. Learns from your signature covers (238, 234, 233). Every title line stays on one centered axis; the title never starts off on the left.", kind: "overlay" },
+  { id: "overlay-original-2026-12-17", buttonLabel: `${titleSourceTag("Overlay", "overlay-original-2026-12-17")} · AI Title Overlay — December 17, 2026 (original)`, detail: "Word for word from git: the December 17 prompt and path, in use Dec 17 10:07 PM – Dec 21 9:43 PM.", kind: "overlay" },
+  { id: "overlay-original-2026-06-26", buttonLabel: `${titleSourceTag("Overlay", "overlay-original-2026-06-26")} · AI Title Overlay — June 26, 2026 (original)`, detail: "Word for word from git: the small centered overlay prompt and path, in use until the December 17 rewrite.", kind: "overlay" },
+  { id: "overlay-2026-12-17", buttonLabel: `${titleSourceTag("Overlay", "overlay-2026-12-17")} · AI Title Overlay — December 17, 2026 (edited Dec 22)`, detail: "December 17 prompt with the Dec 22 edits: narrower width, side-panel margins, design rules, font chosen to fit the art.", kind: "overlay" },
+  { id: "overlay-pre-2026-12-17", buttonLabel: `${titleSourceTag("Overlay", "overlay-pre-2026-12-17")} · AI Title Overlay — June 26, 2026 (edited Dec 21)`, detail: "June 26 centered overlay with the small-size rules removed on Dec 21. Uses a clean background when one exists, and paints a readable bookstore title.", kind: "overlay" },
+  { id: "replace-2026-12-11", buttonLabel: `${titleSourceTag("Replace", "replace:replace-2026-12-11")} · Replace Title — December 11, 2026`, detail: "Word for word December 11 replace prompt: removes the old title lettering and paints the new title in the same place and style.", kind: "replace" },
+  { id: "embed-pre-2026-07-15", buttonLabel: `${titleSourceTag("Embed", "embed-pre-2026-07-15")} · Title Embed Sync — June 26, 2026`, detail: "Exact June 26 framed Title Embed Sync prompt. Remakes the cover art.", kind: "embed" },
+  { id: "embed-2026-07-15", buttonLabel: `${titleSourceTag("Embed", "embed-2026-07-15")} · Title Embed Sync — July 15, 2026`, detail: "Exact July 15 full-bleed Title Embed Sync prompt. Remakes the cover art.", kind: "embed" },
+  { id: "embed-2026-12-11", buttonLabel: `${titleSourceTag("Embed", "embed-2026-12-11")} · Title Embed Sync — December 11, 2026`, detail: "Exact December 11 Title Embed Sync prompt. Remakes the cover art.", kind: "embed" },
+];
+
+/** Overlays #15–#20 run the current (#14) path, so they get the same size, subtitle, and replace handling. */
+function usesCurrentOverlayPath(era: CoverTitleOverlayEra) {
+  return era === "current"
+    || era === "overlay-creative-2026-12-24"
+    || era === "overlay-art-study-2026-12-24"
+    || era === "overlay-composition-2026-12-24"
+    || era === "overlay-concepts-2026-12-24"
+    || era === "overlay-signature-2026-12-24"
+    || era === "overlay-book-signature-2026-12-24";
+}
+
+function coverTitleEraKind(era: CoverTitleOverlayEra) {
+  return COVER_TITLE_OVERLAY_ERAS.find((item) => item.id === era)?.kind || "overlay";
+}
 
 interface DraftEbook {
   id: number;
@@ -32,6 +88,7 @@ interface DraftEbook {
   coverStyleId: string | null;
   overlayApproved: boolean;
   publishedAt: string | null;
+  createdAt?: string | null;
   /** False when cover URLs point at missing files (local disk / GCS). */
   coverReachable?: boolean;
   /** True when cover was lost or deleted — show in Awaiting AI Style & Cover. */
@@ -204,6 +261,41 @@ function coverReviewFallbackUrl(
     return normalizeLocalCoverUrl(draft.coverUrl);
   }
   return normalizeLocalCoverUrl(draft.backgroundUrl);
+}
+
+function CoverTitleSourceLine({
+  draft,
+  variant = "card",
+}: {
+  draft?: Pick<DraftEbook, "id" | "coverUrl" | "coverStyleId" | "createdAt"> | null;
+  variant?: "card" | "light" | "inline";
+}) {
+  const { data } = useQuery<Record<string, CoverTitleSourceRecord>>({
+    queryKey: ["/api/content-studio/cover-title-provenance"],
+    staleTime: 15_000,
+  });
+  const { data: frames } = useQuery<Record<string, { framed: boolean }>>({
+    queryKey: ["/api/content-studio/cover-frame-scan"],
+    staleTime: 5 * 60_000,
+  });
+  const source = describeCoverTitleSource(draft, data, frames);
+  if (!draft || !source) return null;
+  if (variant === "inline") {
+    return (
+      <p className="w-full px-3 py-1.5 text-[11px] text-amber-200 bg-amber-950/60 border-b border-amber-800/50" data-testid="text-cover-title-source">
+        Title made by: {source.detail}
+      </p>
+    );
+  }
+  return (
+    <p
+      className={`text-[9px] truncate ${variant === "light" ? "text-amber-700" : source.exact ? "text-amber-300" : "text-amber-300/70"}`}
+      title={`Title made by: ${source.detail}`}
+      data-testid={`text-cover-title-source-${draft.id}`}
+    >
+      Title: {source.short}
+    </p>
+  );
 }
 
 function CoverReviewImage({
@@ -397,6 +489,120 @@ const getGenreTypography = (genre: string): GenreTypography => {
   };
 };
 
+const TITLE_WORKSHOP_SESSION_KEY = "ebgz-title-workshop-session";
+
+type TitleWorkshopReviewTitle = { title: string; craftScore: number; why: string; collision?: string | null };
+type TitleWorkshopRowState = {
+  proposed: string;
+  searching: boolean;
+  error: string | null;
+  why?: string;
+  reviewTitles?: TitleWorkshopReviewTitle[];
+};
+type TitleWorkshopSession = {
+  groupMode: boolean;
+  groupLabel?: string;
+  open: boolean;
+  ids: number[];
+  rows: Record<number, TitleWorkshopRowState>;
+};
+
+function readTitleWorkshopSession(): TitleWorkshopSession | null {
+  try {
+    const raw = localStorage.getItem(TITLE_WORKSHOP_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      groupMode?: boolean;
+      groupLabel?: string;
+      open?: boolean;
+      ids?: unknown[];
+      rows?: Record<string, TitleWorkshopRowState>;
+    };
+    if (!parsed || !Array.isArray(parsed.ids)) return null;
+    const rows: Record<number, TitleWorkshopRowState> = {};
+    for (const [key, value] of Object.entries(parsed.rows || {})) {
+      const id = Number(key);
+      if (!Number.isInteger(id) || !value || typeof value !== "object") continue;
+      rows[id] = {
+        proposed: typeof value.proposed === "string" ? value.proposed : "",
+        searching: false,
+        error: typeof value.error === "string" ? value.error : null,
+        reviewTitles: Array.isArray(value.reviewTitles)
+          ? value.reviewTitles.filter((item) => isPresentableReviewTitle(item))
+          : [],
+      };
+    }
+    return {
+      groupMode: parsed.groupMode === true,
+      groupLabel: typeof parsed.groupLabel === "string" ? parsed.groupLabel : undefined,
+      open: parsed.open === true,
+      ids: parsed.ids.map(Number).filter((id) => Number.isInteger(id) && id > 0),
+      rows,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeTitleWorkshopSession(session: TitleWorkshopSession) {
+  localStorage.setItem(TITLE_WORKSHOP_SESSION_KEY, JSON.stringify({
+    savedAt: new Date().toISOString(),
+    ...session,
+  }));
+}
+
+const COVER_TITLE_PENDING_KEY = "ebgz-cover-title-pending";
+
+type CoverTitlePendingItem = {
+  id: number;
+  oldTitle: string;
+  newTitle: string;
+};
+
+function readCoverTitlePending(): CoverTitlePendingItem[] {
+  try {
+    const raw = localStorage.getItem(COVER_TITLE_PENDING_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item) => ({
+        id: Number(item?.id),
+        oldTitle: typeof item?.oldTitle === "string" ? item.oldTitle : "",
+        newTitle: typeof item?.newTitle === "string" ? item.newTitle : "",
+      }))
+      .filter((item) => Number.isInteger(item.id) && item.id > 0 && item.newTitle.trim());
+  } catch {
+    return [];
+  }
+}
+
+function writeCoverTitlePending(items: CoverTitlePendingItem[]) {
+  localStorage.setItem(COVER_TITLE_PENDING_KEY, JSON.stringify(items));
+}
+
+const COVER_TITLE_DONE_KEY = "ebgz-cover-title-done";
+
+function readCoverTitleDone(): number[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(COVER_TITLE_DONE_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed.map(Number).filter((id) => Number.isInteger(id) && id > 0) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeCoverTitleDone(ids: number[]) {
+  localStorage.setItem(COVER_TITLE_DONE_KEY, JSON.stringify(ids));
+}
+
+function setCoverReviewFilter(filter: string | null) {
+  const url = new URL(window.location.href);
+  if (filter) url.searchParams.set("filter", filter);
+  else url.searchParams.delete("filter");
+  window.history.replaceState({}, "", url);
+}
+
 export default function BatchCoverReview() {
   const hasToken = typeof window !== "undefined" && !!localStorage.getItem("ebgz_admin_token");
   if (!hasToken) {
@@ -429,11 +635,21 @@ export default function BatchCoverReview() {
   // Filter: show ebooks missing covers
   const [showMissingCovers, setShowMissingCovers] = useState(false);
 
-  // Filter: show ebooks flagged for Title Adjustment (zero-cost saved reminders + on-demand Group AI Retitle)
+  // Filter: show ebooks flagged for Title Adjustment (saved reminders + reviewed title workshop)
   const [showTitleAdjustments, setShowTitleAdjustments] = useState(() => {
     if (typeof window === "undefined") return false;
     return new URLSearchParams(window.location.search).get("filter") === "title-adjustments";
   });
+  const [showApplyAiTitles, setShowApplyAiTitles] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return new URLSearchParams(window.location.search).get("filter") === "apply-ai-titles";
+  });
+  const [showChangeCoverTitle, setShowChangeCoverTitle] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return new URLSearchParams(window.location.search).get("filter") === "change-cover-title";
+  });
+  const [coverTitlePending, setCoverTitlePending] = useState<CoverTitlePendingItem[]>(() => readCoverTitlePending());
+  const [coverTitleDoneIds, setCoverTitleDoneIds] = useState<number[]>(() => readCoverTitleDone());
   const [titleReminders, setTitleReminders] = useState<{
     draftId: number;
     title: string;
@@ -465,16 +681,6 @@ export default function BatchCoverReview() {
     partialTitles: number;
     sourcesChecked: string[];
   } | null>(null);
-  const [groupRetitleConfirmOpen, setGroupRetitleConfirmOpen] = useState(false);
-  const [groupRetitleRunning, setGroupRetitleRunning] = useState(false);
-  const [groupRetitleResults, setGroupRetitleResults] = useState<Array<{
-    draftId: number;
-    ok: boolean;
-    oldTitle?: string;
-    newTitle?: string;
-    error?: string;
-  }>>([]);
-
   const loadTitleReminders = async () => {
     const adminToken = localStorage.getItem("ebgz_admin_token") || "";
     try {
@@ -524,6 +730,33 @@ export default function BatchCoverReview() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onlineTitleSearch?.running, onlineTitleSearch?.checkedTitles]);
 
+  useEffect(() => {
+    if (!onlineTitleSearch?.running) {
+      if (scanningTitleReminders && onlineTitleSearch && !onlineTitleSearch.running) {
+        setScanningTitleReminders(false);
+        loadTitleReminders();
+        if (onlineTitleSearch.error) {
+          toast({ title: "Title search failed", description: onlineTitleSearch.error, variant: "destructive" });
+        } else if (onlineTitleSearch.requestedTitles > 0) {
+          toast({
+            title: onlineTitleSearch.scanScope === "full_external_catalog" ? "Full library title search complete" : "Title search finished with partial coverage",
+            description: `Checked ${onlineTitleSearch.checkedTitles}/${onlineTitleSearch.requestedTitles} titles` +
+              (onlineTitleSearch.sourcesChecked.length ? ` · ${onlineTitleSearch.sourcesChecked.join(" + ")}` : "") +
+              (onlineTitleSearch.failedTitles ? ` · ${onlineTitleSearch.failedTitles} unavailable` : "") +
+              (onlineTitleSearch.partialTitles ? ` · ${onlineTitleSearch.partialTitles} partial` : ""),
+          });
+        }
+      }
+      return;
+    }
+    setScanningTitleReminders(true);
+    const timer = window.setInterval(() => {
+      pollOnlineTitleSearch().catch(() => {});
+    }, 2000);
+    return () => window.clearInterval(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onlineTitleSearch?.running, onlineTitleSearch?.checkedTitles]);
+
   const titleReminderByDraftId = useMemo(() => {
     const map = new Map<number, (typeof titleReminders)[number]>();
     for (const item of titleReminders) map.set(item.draftId, item);
@@ -543,7 +776,7 @@ export default function BatchCoverReview() {
 
   const runFullLibraryTitleSearch = async () => {
     const confirmed = confirm(
-      "Search every eligible book title on the web?\n\nThis checks all non-classic books against Open Library, Google Books, Amazon, Barnes & Noble, Goodreads, Apple Books, the Internet Archive, and the Library of Congress, and keeps the saved collision list. Classic reprints are skipped. No titles are renamed. This can take a while.",
+      "Search every eligible book title on the web?\n\nThis checks all eligible fiction and non-school books against Open Library, Google Books, Amazon, Barnes & Noble, Goodreads, Apple Books, the Internet Archive, and the Library of Congress, and keeps the saved collision list. Classic reprints and educational books are skipped. No titles are renamed. This can take a while.",
     );
     if (!confirmed) return;
     const adminToken = localStorage.getItem("ebgz_admin_token") || "";
@@ -588,45 +821,380 @@ export default function BatchCoverReview() {
     }
   };
 
-  const runGroupAiRetitle = async (regenerateCovers: boolean) => {
-    const selectedIds = Array.from(selectedDraftIds).filter(id => titleReminderByDraftId.has(id));
+  const TITLE_WORKSHOP_MAX = 20;
+  const [titleWorkshopOpen, setTitleWorkshopOpen] = useState(false);
+  const [titleWorkshopIds, setTitleWorkshopIds] = useState<number[]>([]);
+  const [titleWorkshopRows, setTitleWorkshopRows] = useState<Record<number, TitleWorkshopRowState>>({});
+  const titleWorkshopRowsRef = useRef(titleWorkshopRows);
+  titleWorkshopRowsRef.current = titleWorkshopRows;
+  const [titleWorkshopHydrated, setTitleWorkshopHydrated] = useState(false);
+  const [titleWorkshopSearchingAll, setTitleWorkshopSearchingAll] = useState(false);
+  const [titleWorkshopApplying, setTitleWorkshopApplying] = useState(false);
+  const [titleWorkshopGroupMode, setTitleWorkshopGroupMode] = useState(false);
+  const [titleWorkshopGroupLabel, setTitleWorkshopGroupLabel] = useState("Group Title Search");
+  const [titleWorkshopNewTitlesOnly, setTitleWorkshopNewTitlesOnly] = useState(false);
+  const [titleWorkshopSearchProgress, setTitleWorkshopSearchProgress] = useState({ done: 0, total: 0 });
+  const titleWorkshopBusy = titleWorkshopSearchingAll || titleWorkshopApplying
+    || titleWorkshopIds.some((id) => titleWorkshopRows[id]?.searching);
+
+  const openTitleWorkshop = (ids?: number[], options?: { allowAll?: boolean; groupMode?: boolean }) => {
+    const selectedIds = (ids && ids.length > 0 ? ids : Array.from(selectedDraftIds))
+      .filter((id) => drafts.some((d) => d.id === id));
     if (selectedIds.length === 0) {
-      toast({ title: "Select books first", description: "Select one or more flagged books in the Title Adjustments list." });
+      toast({ title: "Select books first", description: "Select 1 to 20 ebooks, then open the title window." });
       return;
     }
-    const batch = selectedIds.slice(0, 25);
-    const adminToken = localStorage.getItem("ebgz_admin_token") || "";
-    setGroupRetitleRunning(true);
-    setGroupRetitleConfirmOpen(false);
-    try {
-      const r = await fetch("/api/content-studio/title-reminders/retitle-batch", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
-        body: JSON.stringify({ draftIds: batch, regenerateCovers }),
-      });
-      const data = await r.json();
-      if (!r.ok) throw new Error(data.error || "Group retitle failed");
-      if (Array.isArray(data.results)) {
-        setGroupRetitleResults(data.results);
-      }
+    if (!options?.allowAll && selectedIds.length > TITLE_WORKSHOP_MAX) {
       toast({
-        title: `Group AI Retitle finished (${data.succeeded}/${batch.length})`,
-        description: data.failed > 0
-          ? `${data.succeeded} renamed, ${data.failed} failed.`
-          : regenerateCovers
-            ? `${data.succeeded} book(s) renamed and covers regenerated.`
-            : `${data.succeeded} book(s) renamed (titles only — covers unchanged until you regenerate or re-overlay).`,
+        title: "Select 20 books or fewer",
+        description: `You selected ${selectedIds.length} ebooks. The title window fits up to ${TITLE_WORKSHOP_MAX} on one page.`,
       });
-      await loadTitleReminders();
-      queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts-with-backgrounds"] });
-      setSelectedDraftIds(new Set());
-    } catch (e: any) {
-      toast({ title: "Group AI Retitle failed", description: e?.message || "Could not retitle", variant: "destructive" });
+      return;
+    }
+    const saved = options?.groupMode ? readTitleWorkshopSession() : null;
+    const nextRows: typeof titleWorkshopRows = {};
+    for (const id of selectedIds) {
+      const draft = drafts.find((d) => d.id === id);
+      const savedRow = saved?.rows[id];
+      const reviewTitles = (savedRow?.reviewTitles || []).filter((item) => isPresentableReviewTitle(item));
+      const proposed = (savedRow?.proposed || "").trim();
+      const proposedStillListed = reviewTitles.some((item) => item.title.trim().toLowerCase() === proposed.toLowerCase());
+      nextRows[id] = savedRow
+        ? {
+            ...savedRow,
+            searching: false,
+            reviewTitles,
+            proposed: proposedStillListed || proposed.toLowerCase() === (draft?.title || "").trim().toLowerCase()
+              ? proposed
+              : (draft?.title || proposed),
+          }
+        : { proposed: draft?.title || "", searching: false, error: null };
+    }
+    setTitleWorkshopIds(selectedIds);
+    setTitleWorkshopRows(nextRows);
+    setTitleWorkshopGroupMode(options?.groupMode === true);
+    if (options?.groupMode !== true) setTitleWorkshopGroupLabel("Group Title Search");
+    setTitleWorkshopSearchProgress({ done: 0, total: selectedIds.length });
+    if (options?.groupMode === true) {
+      const hasNewTitles = selectedIds.some((id) => (nextRows[id]?.reviewTitles || []).some((item) => isPresentableReviewTitle(item)));
+      if (!hasNewTitles) setTitleWorkshopNewTitlesOnly(false);
+    }
+    setTitleWorkshopOpen(true);
+  };
+
+  const openGroupTitleSearch = (ids: number[], label: string) => {
+    if (ids.length === 0) {
+      toast({ title: "No books in this color", description: `There are no ${label.toLowerCase()} books in the title adjustments list.` });
+      return;
+    }
+    setTitleWorkshopGroupLabel(label);
+    openTitleWorkshop(ids, { allowAll: true, groupMode: true });
+  };
+
+  const workshopErrorMessage = (error: unknown) => {
+    const raw = error instanceof Error
+      ? error.message
+      : typeof error === "string" && error.trim()
+        ? error
+        : "Could not search for a better title.";
+    const jsonStart = raw.indexOf("{");
+    if (jsonStart >= 0) {
+      try {
+        const parsed = JSON.parse(raw.slice(jsonStart));
+        if (typeof parsed?.error === "string" && parsed.error.trim()) return parsed.error.trim();
+      } catch {
+        // Keep the readable fallback below.
+      }
+    }
+    if (/no credits remaining|credit_balance_exhausted|insufficient_quota/i.test(raw)) {
+      return "OpenAI credits are used up, so this book was not searched. Titles you already chose are still saved.";
+    }
+    if (/NEAR\s+"/i.test(raw) || /partial catalog outage/i.test(raw) || /Google Books returned HTTP 429/i.test(raw)) {
+      const near = raw.match(/NEAR\s+"([^"]+)"\s+\(([^)]+)\)/i);
+      const googleBusy = /Google Books returned HTTP 429/i.test(raw);
+      const nearText = near
+        ? `A public catalog found a nearby title, “${near[1].replace(/,+$/, "")}” (${near[2]}).`
+        : "A public catalog found a nearby title.";
+      const busyText = googleBusy
+        ? " Google Books was busy, so the originality check stopped before it finished."
+        : "";
+      return `This title was not applied. ${nearText}${busyText} The book still has its old title, and your chosen title is still selected.`;
+    }
+    return raw.replace(/^\d+:\s*/, "") || "Could not search for a better title.";
+  };
+
+  const workshopBookHasNewTitles = (id: number) =>
+    (titleWorkshopRows[id]?.reviewTitles || []).some((item) => isPresentableReviewTitle(item));
+  const workshopNewTitleIds = titleWorkshopIds.filter((id) => workshopBookHasNewTitles(id));
+  const workshopDisplayIds = (titleWorkshopGroupMode && titleWorkshopNewTitlesOnly
+    ? workshopNewTitleIds
+    : [
+        ...workshopNewTitleIds,
+        ...titleWorkshopIds.filter((id) => !workshopBookHasNewTitles(id)),
+      ]);
+
+  const jumpToWorkshopBook = (id: number) => {
+    setTitleWorkshopNewTitlesOnly(false);
+    window.setTimeout(() => {
+      document.querySelector(`[data-testid="card-title-workshop-${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 50);
+  };
+
+  const workshopBookHasPassableTitles = (id: number) =>
+    (titleWorkshopRowsRef.current[id]?.reviewTitles || []).some((item) => isPresentableReviewTitle(item));
+
+  const titleSearchCanRetry = (error: string | null | undefined) =>
+    /No original titles|8\.5 or above|fresh set|quality check/i.test(error || "");
+
+  const searchBetterTitleForWorkshopBook = async (draftId: number, options?: { retries?: number }) => {
+    const maxAttempts = 1 + Math.max(0, options?.retries ?? 1);
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      setTitleWorkshopRows((prev) => ({
+        ...prev,
+        [draftId]: { ...(prev[draftId] || { proposed: "", searching: false, error: null }), searching: true, error: null },
+      }));
+      try {
+        const res = await apiRequest("POST", `/api/content-studio/regenerate-title/${draftId}`, { previewOnly: true });
+        const data = await res.json();
+        const reviewTitles = Array.isArray(data.reviewTitles)
+          ? data.reviewTitles.filter((item: { craftScore?: number; title?: string; collision?: string | null }) => isPresentableReviewTitle(item))
+          : [];
+        if (reviewTitles.length === 0) throw new Error("No original titles scored 8.5 or above. Click search again for a fresh set.");
+        setTitleWorkshopRows((prev) => ({
+          ...prev,
+          [draftId]: {
+            ...(prev[draftId] || { proposed: "", searching: false, error: null }),
+            searching: false,
+            error: null,
+            reviewTitles,
+          },
+        }));
+        return true;
+      } catch (error) {
+        const message = workshopErrorMessage(error);
+        const canRetry = attempt < maxAttempts && titleSearchCanRetry(message);
+        setTitleWorkshopRows((prev) => ({
+          ...prev,
+          [draftId]: { ...(prev[draftId] || { proposed: "", searching: false, error: null }), searching: canRetry, error: canRetry ? null : message },
+        }));
+        if (!canRetry) return false;
+      }
+    }
+    return false;
+  };
+
+  const searchBetterTitlesForWorkshop = async () => {
+    if (titleWorkshopIds.length === 0) return;
+    setTitleWorkshopSearchingAll(true);
+    setTitleWorkshopSearchProgress({ done: 0, total: titleWorkshopIds.length });
+    try {
+      let failedIds: number[] = [];
+      for (let index = 0; index < titleWorkshopIds.length; index++) {
+        const ok = await searchBetterTitleForWorkshopBook(titleWorkshopIds[index], { retries: 1 });
+        if (!ok) failedIds.push(titleWorkshopIds[index]);
+        setTitleWorkshopSearchProgress({ done: index + 1, total: titleWorkshopIds.length });
+      }
+      for (let pass = 1; pass <= 2; pass++) {
+        failedIds = failedIds.filter((id) => titleSearchCanRetry(titleWorkshopRowsRef.current[id]?.error) || !workshopBookHasPassableTitles(id));
+        if (failedIds.length === 0) break;
+        const stillFailed: number[] = [];
+        setTitleWorkshopSearchProgress({ done: 0, total: failedIds.length });
+        for (let index = 0; index < failedIds.length; index++) {
+          const ok = await searchBetterTitleForWorkshopBook(failedIds[index], { retries: 1 });
+          if (!ok) stillFailed.push(failedIds[index]);
+          setTitleWorkshopSearchProgress({ done: index + 1, total: failedIds.length });
+        }
+        failedIds = stillFailed;
+      }
     } finally {
-      setGroupRetitleRunning(false);
+      setTitleWorkshopSearchingAll(false);
     }
   };
-  
+
+  const chosenWorkshopItems = () => titleWorkshopIds.flatMap((id) => {
+    const title = (titleWorkshopRowsRef.current[id]?.proposed || "").trim();
+    const current = (drafts.find((draft) => draft.id === id)?.title || "").trim();
+    if (!title || title.toLowerCase() === current.toLowerCase()) return [];
+    const review = (titleWorkshopRowsRef.current[id]?.reviewTitles || []).find(
+      (item) => item.title.trim().toLowerCase() === title.toLowerCase(),
+    );
+    if (review && !isPresentableReviewTitle(review)) return [];
+    return [{ id, title }];
+  });
+
+  const postReviewedTitles = async (items: { id: number; title: string }[]) => {
+    const results: { draftId: number; ok: boolean; skipped?: boolean; error?: string }[] = [];
+    let succeeded = 0;
+    let failed = 0;
+    let skipped = 0;
+    for (let index = 0; index < items.length; index += TITLE_WORKSHOP_MAX) {
+      const batch = items.slice(index, index + TITLE_WORKSHOP_MAX);
+      const res = await apiRequest("POST", "/api/content-studio/apply-reviewed-titles", { items: batch });
+      const data = await res.json();
+      succeeded += data.succeeded || 0;
+      failed += data.failed || 0;
+      skipped += data.skipped || 0;
+      if (Array.isArray(data.results)) results.push(...data.results);
+    }
+    return { succeeded, failed, skipped, results };
+  };
+
+  const markCoverTitlePending = (items: CoverTitlePendingItem[]) => {
+    if (items.length === 0) return;
+    setCoverTitleDoneIds((prev) => {
+      const next = prev.filter((id) => !items.some((item) => item.id === id));
+      writeCoverTitleDone(next);
+      return next;
+    });
+    setCoverTitlePending((prev) => {
+      const next = [...prev];
+      for (const item of items) {
+        const index = next.findIndex((row) => row.id === item.id);
+        if (index >= 0) next[index] = item;
+        else next.push(item);
+      }
+      writeCoverTitlePending(next);
+      return next;
+    });
+  };
+
+  const applyPreviewTitlePaintMode = (draft: DraftEbook) => {
+    const title = (draft.title || "").trim();
+    if (title.includes(":")) {
+      const mainWords = title.substring(0, title.indexOf(":")).trim().split(/\s+/).filter(Boolean).length;
+      setPreviewTitleCutoff(Math.max(1, mainWords));
+      setPreviewOverlayMode("full-shrink");
+    } else {
+      setPreviewTitleCutoff(null);
+      setPreviewOverlayMode("main-only");
+    }
+  };
+
+  const openCoverTitlePreview = (draft: DraftEbook) => {
+    setPreviewDraft(draft);
+    setPreviewEditTitle(draft.title);
+    setPreviewTitleMismatch(true);
+    setPreviewTitleSaved(false);
+    applyPreviewTitlePaintMode(draft);
+  };
+
+  const openAllCoversPreview = (draft: DraftEbook) => {
+    if (previewAutoSaveTimer.current) clearTimeout(previewAutoSaveTimer.current);
+    userEditedTitleRef.current = false;
+    lastSavedDraftIdRef.current = null;
+    setPreviewDraft(draft);
+    setPreviewEditTitle(draft.title);
+    setPreviewTitleMismatch(true);
+    setPreviewTitleSaved(false);
+    applyPreviewTitlePaintMode(draft);
+  };
+
+  const markCoverTitleDone = (draftId: number) => {
+    setCoverTitlePending((prev) => {
+      const next = prev.filter((item) => item.id !== draftId);
+      writeCoverTitlePending(next);
+      return next;
+    });
+    setCoverTitleDoneIds((prev) => {
+      if (prev.includes(draftId)) return prev;
+      const next = [...prev, draftId];
+      writeCoverTitleDone(next);
+      return next;
+    });
+  };
+
+  const recordAppliedTitles = (results: { draftId: number; ok: boolean; skipped?: boolean; error?: string; oldTitle?: string; newTitle?: string }[]) => {
+    const failed = results.filter((row) => !row.ok);
+    if (failed.length > 0) {
+      setTitleWorkshopRows((prev) => {
+        const next = { ...prev };
+        for (const row of failed) {
+          next[row.draftId] = {
+            ...(next[row.draftId] || { proposed: "", searching: false, error: null }),
+            error: row.error || "Could not apply this title.",
+          };
+        }
+        return next;
+      });
+    }
+    const applied = results.filter((row) => row.ok && !row.skipped);
+    const appliedIds = new Set(applied.map((row) => row.draftId));
+    if (appliedIds.size > 0) {
+      setTitleReminders((prev) => prev.filter((item) => !appliedIds.has(item.draftId)));
+      markCoverTitlePending(applied.map((row) => ({
+        id: row.draftId,
+        oldTitle: row.oldTitle || "",
+        newTitle: row.newTitle || titleWorkshopRowsRef.current[row.draftId]?.proposed || "",
+      })).filter((item) => item.newTitle.trim()));
+    }
+    queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts"] });
+  };
+
+  const applyTitleWorkshop = async () => {
+    const items = chosenWorkshopItems();
+    if (items.length === 0) {
+      toast({ title: "Choose a title first", description: "Click a review title to select it. Click that same title again to apply it." });
+      return;
+    }
+    setTitleWorkshopApplying(true);
+    try {
+      const data = await postReviewedTitles(items);
+      recordAppliedTitles(data.results);
+      toast({
+        title: data.failed > 0 ? "Some titles were not applied" : "Titles applied",
+        description: `${data.succeeded || 0} updated, ${data.skipped || 0} unchanged, ${data.failed || 0} failed.`,
+        variant: data.failed > 0 ? "destructive" : "default",
+      });
+      if ((data.failed || 0) === 0 && !titleWorkshopGroupMode) {
+        setTitleWorkshopOpen(false);
+      }
+    } catch (error) {
+      toast({
+        title: "Could not apply titles",
+        description: error instanceof Error ? error.message.replace(/^\d+:\s*/, "") : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setTitleWorkshopApplying(false);
+    }
+  };
+
+  const applyChosenTitleForBook = async (draftId: number, title: string) => {
+    const nextTitle = title.trim();
+    if (!nextTitle || titleWorkshopBusy) return;
+    const review = (titleWorkshopRowsRef.current[draftId]?.reviewTitles || []).find(
+      (item) => item.title.trim().toLowerCase() === nextTitle.toLowerCase(),
+    );
+    if (review && !isPresentableReviewTitle(review)) {
+      toast({
+        title: "This title cannot be applied",
+        description: "It is already close to a published title. Search again for an original title.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setTitleWorkshopApplying(true);
+    try {
+      const data = await postReviewedTitles([{ id: draftId, title: nextTitle }]);
+      recordAppliedTitles(data.results);
+      const failed = data.results.find((row) => row.draftId === draftId && !row.ok);
+      toast({
+        title: failed ? "This title was not applied" : "Title applied",
+        description: failed?.error || `Book #${draftId} is now “${nextTitle}”.`,
+        variant: failed ? "destructive" : "default",
+      });
+    } catch (error) {
+      toast({
+        title: "Could not apply this title",
+        description: error instanceof Error ? error.message.replace(/^\d+:\s*/, "") : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setTitleWorkshopApplying(false);
+    }
+  };
+
   // Filter: hide classics by default (they belong in Author Library unless experimenting)
   const [showClassics, setShowClassics] = useState(false);
   
@@ -1593,6 +2161,93 @@ export default function BatchCoverReview() {
     });
   }, [rawDrafts]);
 
+  const titleAdjustmentGroupIds = useMemo(() => {
+    const exact: number[] = [];
+    const high: number[] = [];
+    const review: number[] = [];
+    for (const item of titleReminders) {
+      if (!drafts.some((draft) => draft.id === item.draftId)) continue;
+      if (isExactTitleAdjustmentMatch(item)) exact.push(item.draftId);
+      else if (item.risk === "high") high.push(item.draftId);
+      else review.push(item.draftId);
+    }
+    return { exact, high, review, all: [...exact, ...high, ...review] };
+  }, [titleReminders, drafts]);
+
+  useEffect(() => {
+    if (titleWorkshopHydrated || drafts.length === 0) return;
+    const saved = readTitleWorkshopSession();
+    if (saved?.ids.length) {
+      const cleanedRows: typeof saved.rows = {};
+      for (const id of saved.ids) {
+        const draft = drafts.find((item) => item.id === id);
+        const row = saved.rows[id];
+        if (!row) continue;
+        const reviewTitles = (row.reviewTitles || []).filter((item) => isPresentableReviewTitle(item));
+        const proposed = (row.proposed || "").trim();
+        const proposedStillListed = reviewTitles.some((item) => item.title.trim().toLowerCase() === proposed.toLowerCase());
+        cleanedRows[id] = {
+          ...row,
+          reviewTitles,
+          proposed: proposedStillListed || proposed.toLowerCase() === (draft?.title || "").trim().toLowerCase()
+            ? proposed
+            : (draft?.title || proposed),
+        };
+      }
+      setTitleWorkshopIds(saved.ids);
+      setTitleWorkshopRows(cleanedRows);
+      setTitleWorkshopGroupMode(saved.groupMode);
+      setTitleWorkshopGroupLabel(saved.groupLabel || (saved.groupMode ? "Exact Match Group Title Search" : "Group Title Search"));
+      setTitleWorkshopSearchProgress({ done: 0, total: saved.ids.length });
+      if (saved.open) setTitleWorkshopOpen(true);
+    }
+    setTitleWorkshopHydrated(true);
+  }, [drafts.length, titleWorkshopHydrated]);
+
+  useEffect(() => {
+    if (!titleWorkshopHydrated) return;
+    if (!titleWorkshopOpen) {
+      const saved = readTitleWorkshopSession();
+      if (saved) writeTitleWorkshopSession({ ...saved, open: false });
+      return;
+    }
+    if (titleWorkshopIds.length === 0) return;
+    writeTitleWorkshopSession({
+      groupMode: titleWorkshopGroupMode,
+      groupLabel: titleWorkshopGroupLabel,
+      open: true,
+      ids: titleWorkshopIds,
+      rows: titleWorkshopRows,
+    });
+  }, [titleWorkshopHydrated, titleWorkshopOpen, titleWorkshopIds, titleWorkshopRows, titleWorkshopGroupMode, titleWorkshopGroupLabel]);
+
+  useEffect(() => {
+    if (!titleWorkshopHydrated || drafts.length === 0) return;
+    const seeded: CoverTitlePendingItem[] = [];
+    for (const draft of drafts) {
+      const reviews = titleWorkshopRows[draft.id]?.reviewTitles || [];
+      const current = (draft.title || "").trim();
+      if (!current || reviews.length === 0) continue;
+      if (coverTitleDoneIds.includes(draft.id)) continue;
+      if (reviews.some((item) => item.title.trim().toLowerCase() === current.toLowerCase())) {
+        seeded.push({ id: draft.id, oldTitle: "", newTitle: current });
+      }
+    }
+    if (seeded.length === 0) return;
+    setCoverTitlePending((prev) => {
+      const next = [...prev];
+      let changed = false;
+      for (const item of seeded) {
+        if (!next.some((row) => row.id === item.id)) {
+          next.push(item);
+          changed = true;
+        }
+      }
+      if (changed) writeCoverTitlePending(next);
+      return changed ? next : prev;
+    });
+  }, [titleWorkshopHydrated, drafts, titleWorkshopRows, coverTitleDoneIds]);
+
   // Auto-enable refresh when regenerating, auto-disable after 5 minutes
   useEffect(() => {
     if (isRegeneratingSelected || isRegeneratingAll) {
@@ -1993,13 +2648,16 @@ export default function BatchCoverReview() {
     }
   };
 
-  const handleAiTitleOverlay = async (draftId: number) => {
+  const handleAiTitleOverlay = async (draftId: number, overlayEra: CoverTitleOverlayEra = "current") => {
+    if (coverTitleEraKind(overlayEra) === "embed" && !confirm(`Remake this cover with ${COVER_TITLE_OVERLAY_ERAS.find((item) => item.id === overlayEra)?.buttonLabel}?\n\nThis uses one image-AI credit and paints a new cover with the title baked in.`)) return;
     setAiTitleOverlayLoading(prev => new Set(prev).add(draftId));
     try {
-      const response = await apiRequest("POST", `/api/content-studio/ai-title-overlay/${draftId}`);
+      const eraLabel = COVER_TITLE_OVERLAY_ERAS.find((item) => item.id === overlayEra)?.buttonLabel || "AI Title Overlay";
+      const response = await apiRequest("POST", `/api/content-studio/ai-title-overlay/${draftId}`, usesCurrentOverlayPath(overlayEra) ? { overlayEra, titleSizePercent: previewTitleSize, buttonLabel: eraLabel } : { overlayEra, buttonLabel: eraLabel });
       const data = await response.json();
-      toast({ title: "AI Title Overlay Applied", description: "Title has been artistically added to the cover" });
+      toast({ title: `${eraLabel} applied`, description: "Title has been artistically added to the cover. Check the full title, then click Cover title is done." });
       queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/content-studio/cover-title-provenance"] });
     } catch (error: any) {
       toast({ title: "Error", description: error?.message || "Failed to apply AI title overlay", variant: "destructive" });
     } finally {
@@ -2007,25 +2665,359 @@ export default function BatchCoverReview() {
     }
   };
 
+  const handleTitleDesignExperiment = async (
+    draftId: number,
+    source: CoverTitleDesignSource,
+    paintPath: CoverTitlePaintPath,
+    buttonLabel: string,
+  ) => {
+    const creditNote = paintPath === "embed" && source !== "content-studio"
+      ? "This uses 2 image-AI credits: one to make untitled art, then one to paint the title."
+      : "This uses one image-AI credit.";
+    if (!confirm(`${buttonLabel}\n\n${creditNote}`)) return;
+    setAiTitleOverlayLoading(prev => new Set(prev).add(draftId));
+    try {
+      const response = await apiRequest("POST", `/api/content-studio/ai-title-overlay/${draftId}`, {
+        overlayEra: "current",
+        titleSizePercent: previewTitleSize,
+        titleDesignSource: source,
+        titlePaintPath: paintPath,
+        buttonLabel,
+      });
+      const data = await response.json();
+      toast({ title: `${buttonLabel} applied`, description: "Check the title placement, color, and lettering on the cover." });
+      queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/content-studio/cover-title-provenance"] });
+      return data.coverUrl as string | undefined;
+    } catch (error: any) {
+      toast({ title: "Error", description: error?.message || "Failed to apply title design experiment", variant: "destructive" });
+    } finally {
+      setAiTitleOverlayLoading(prev => { const next = new Set(prev); next.delete(draftId); return next; });
+    }
+  };
+
+  const replitHistoryRequestBody = (entry: ReplitTitlePrompt, draft?: { title?: string | null } | null) => {
+    if (entry.kind === "embed") return { replitPromptId: entry.id };
+    const title = (draft?.title || "").trim();
+    return {
+      replitPromptId: entry.id,
+      titleSizePercent: previewTitleSize,
+      mode: title.includes(":") || title.includes(" - ") ? "full-shrink" : undefined,
+    };
+  };
+
+  const confirmReplitHistory = (entry: ReplitTitlePrompt) =>
+    confirm(`${entry.buttonLabel}\n\nIn use: ${entry.inUse}\nModel: ${replitModelNote(entry.model)}\n\n${entry.kind === "embed" ? "This paints a brand-new cover with the title baked in." : "This paints the title onto the saved cover art, exactly as the old prompt did."} It uses one image-AI credit. The current cover file is kept on disk.`);
+
+  const handleReplitHistoryPrompt = async (draftId: number, entry: ReplitTitlePrompt) => {
+    if (!confirmReplitHistory(entry)) return;
+    const draft = rawDrafts.find((item) => item.id === draftId);
+    setAiTitleOverlayLoading(prev => new Set(prev).add(draftId));
+    try {
+      const response = await apiRequest("POST", `/api/content-studio/ai-title-overlay/${draftId}`, replitHistoryRequestBody(entry, draft));
+      await response.json();
+      toast({ title: `${entry.buttonLabel} applied`, description: "The cover now shows a Made by label with this button's name." });
+      queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/content-studio/cover-title-provenance"] });
+    } catch (error: any) {
+      toast({ title: "Error", description: error?.message || "Failed to run the Replit history prompt", variant: "destructive" });
+    } finally {
+      setAiTitleOverlayLoading(prev => { const next = new Set(prev); next.delete(draftId); return next; });
+    }
+  };
+
   const [batchAiOverlayPending, setBatchAiOverlayPending] = useState(false);
-  const batchAiTitleOverlay = async () => {
+  const [groupCoverTitlePending, setGroupCoverTitlePending] = useState(false);
+  const [groupCoverTitleProgress, setGroupCoverTitleProgress] = useState({ done: 0, total: 0 });
+  const batchAiTitleOverlay = async (overlayEra: CoverTitleOverlayEra = "current") => {
     const selectedIds = Array.from(selectedDraftIds);
     if (selectedIds.length === 0) {
       toast({ title: "No covers selected", description: "Select covers first", variant: "destructive" });
       return;
     }
+    if (coverTitleEraKind(overlayEra) === "embed" && !confirm(`Remake ${selectedIds.length} cover${selectedIds.length === 1 ? "" : "s"} with ${COVER_TITLE_OVERLAY_ERAS.find((item) => item.id === overlayEra)?.buttonLabel}?\n\nThis uses image credits and paints new covers with the title baked in.`)) return;
     setBatchAiOverlayPending(true);
     selectedIds.forEach(id => setAiTitleOverlayLoading(prev => new Set(prev).add(id)));
     try {
-      const response = await apiRequest("POST", "/api/content-studio/ai-title-overlay-batch", { draftIds: selectedIds });
+      const response = await apiRequest("POST", "/api/content-studio/ai-title-overlay-batch", usesCurrentOverlayPath(overlayEra) ? { draftIds: selectedIds, overlayEra, titleSizePercent: previewTitleSize } : { draftIds: selectedIds, overlayEra });
       const data = await response.json();
-      toast({ title: "Batch AI Title Overlay Complete", description: data.message });
+      const eraLabel = COVER_TITLE_OVERLAY_ERAS.find((item) => item.id === overlayEra)?.buttonLabel || "AI Title Overlay";
+      toast({ title: `${eraLabel} batch complete`, description: data.message });
+      queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts"] });
       queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
     } catch (error: any) {
       toast({ title: "Error", description: error?.message || "Failed to apply batch AI title overlay", variant: "destructive" });
     } finally {
       setBatchAiOverlayPending(false);
       setAiTitleOverlayLoading(new Set());
+    }
+  };
+
+  const changeAllCoverTitles = async (
+    overlayEra: CoverTitleOverlayEra = "current",
+    titleDesignSource?: CoverTitleDesignSource,
+    titlePaintPath?: CoverTitlePaintPath,
+    experimentLabel?: string,
+  ) => {
+    const books = changeCoverTitleDrafts;
+    if (books.length === 0) {
+      toast({ title: "No covers waiting", description: "There are no books waiting for a cover title change." });
+      return;
+    }
+    const eraLabel = experimentLabel || COVER_TITLE_OVERLAY_ERAS.find((item) => item.id === overlayEra)?.buttonLabel || "AI Title Overlay";
+    const embedWarning = titlePaintPath === "embed" || coverTitleEraKind(overlayEra) === "embed" ? " Title Embed Sync remakes the cover art." : "";
+    if (!confirm(`Put the new titles on ${books.length} cover${books.length === 1 ? "" : "s"} using ${eraLabel}?\n\nThis uses image credits.${embedWarning} Each cover keeps its old file.`)) return;
+    setGroupCoverTitlePending(true);
+    setGroupCoverTitleProgress({ done: 0, total: books.length });
+    let succeeded = 0;
+    let failed = 0;
+    let lastError = "";
+    let sameErrorCount = 0;
+    try {
+      for (let index = 0; index < books.length; index++) {
+        const draft = books[index];
+        try {
+          const titleHasSubtitle = /[:]| - /.test(draft.title || "");
+          const overlayMode = usesCurrentOverlayPath(overlayEra) && titleHasSubtitle ? "full-shrink" : undefined;
+          const kind = coverTitleEraKind(overlayEra);
+          if (!titleDesignSource && (kind === "replace" || (usesCurrentOverlayPath(overlayEra) && !hasCleanCoverBackground(draft)))) {
+            await apiRequest("POST", `/api/content-studio/ai-replace-cover-title/${draft.id}`, {
+              title: draft.title,
+              overlayEra,
+              titleSizePercent: usesCurrentOverlayPath(overlayEra) ? previewTitleSize : undefined,
+            });
+          } else {
+            await apiRequest("POST", `/api/content-studio/ai-title-overlay/${draft.id}`, {
+              overlayEra,
+              mode: overlayMode,
+              titleSizePercent: previewTitleSize,
+              titleDesignSource,
+              titlePaintPath,
+            });
+          }
+          succeeded++;
+          sameErrorCount = 0;
+        } catch (error) {
+          failed++;
+          const message = error instanceof Error ? error.message : "Could not change this cover title.";
+          if (message === lastError) sameErrorCount++;
+          else {
+            lastError = message;
+            sameErrorCount = 1;
+          }
+          if (sameErrorCount >= 2) {
+            toast({
+              title: "Stopped after the same cover error twice",
+              description: message.replace(/^\d+:\s*/, ""),
+              variant: "destructive",
+            });
+            break;
+          }
+        }
+        setGroupCoverTitleProgress({ done: index + 1, total: books.length });
+      }
+      queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts"] });
+      toast({
+        title: failed > 0 ? "Some cover titles were not changed" : "Cover titles changed",
+        description: `${succeeded} updated, ${failed} failed.`,
+        variant: failed > 0 ? "destructive" : "default",
+      });
+    } finally {
+      setGroupCoverTitlePending(false);
+    }
+  };
+
+  const previewTitlePaintRequest = () => {
+    const titleToUse = (previewEditTitle.trim() || previewDraft?.title || "").trim();
+    const titleWords = titleToUse.split(/\s+/).filter((w: string) => w.length > 0);
+    const hasCutoff = previewTitleCutoff !== null && previewTitleCutoff < titleWords.length;
+    return {
+      titleToUse,
+      mode: previewOverlayMode,
+      customMainTitle: hasCutoff ? titleWords.slice(0, previewTitleCutoff).join(" ") : titleToUse,
+      customSubtitle: hasCutoff ? titleWords.slice(previewTitleCutoff).join(" ") : "",
+    };
+  };
+
+  const generatePreviewDesignExperiment = async (
+    source: CoverTitleDesignSource,
+    paintPath: CoverTitlePaintPath,
+    buttonLabel: string,
+  ) => {
+    if (!previewDraft) return;
+    if (paintPath !== "embed" && !previewOverlayMode) return;
+    if (paintPath === "overlay" && !(previewDraft.backgroundUrl || previewDraft.coverUrl)) return;
+    const creditNote = paintPath === "embed" && source !== "content-studio"
+      ? "This uses 2 image-AI credits: one to make untitled art, then one to paint the title."
+      : paintPath === "embed"
+        ? "This uses one image-AI credit and remakes the cover with the title baked in."
+        : "This uses one image-AI credit.";
+    if (!confirm(`${buttonLabel}\n\n${creditNote}`)) return;
+    if (previewEditTitle.trim() !== previewDraft.title && previewEditTitle.trim().length > 0) {
+      try {
+        const res = await apiRequest("PATCH", `/api/content-studio/drafts/${previewDraft.id}`, {
+          title: previewEditTitle.trim(),
+        });
+        const updated = await res.json();
+        setPreviewDraft((prev) => prev ? { ...prev, title: updated.title } : null);
+      } catch {
+        toast({ title: "Error", description: "Failed to save title before generating.", variant: "destructive" });
+        return;
+      }
+    }
+    setPreviewGeneratingOverlay(true);
+    try {
+      const { mode, customMainTitle, customSubtitle } = previewTitlePaintRequest();
+      const res = await apiRequest("POST", `/api/content-studio/ai-title-overlay/${previewDraft.id}`, {
+        mode,
+        titleSizePercent: previewTitleSize,
+        customMainTitle,
+        customSubtitle,
+        overlayEra: "current",
+        titleDesignSource: source,
+        titlePaintPath: paintPath,
+        buttonLabel,
+      });
+      const data = await res.json();
+      if (data.coverUrl) {
+        setPreviewDraft({ ...previewDraft, coverUrl: data.coverUrl });
+        toast({ title: "Cover updated", description: `${buttonLabel} applied to ID ${previewDraft.id}. Check the full title on the cover, then click Cover title is done.` });
+        queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts", "published"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/content-studio/cover-title-provenance"] });
+      }
+    } catch (error: any) {
+      toast({ title: "Error", description: error?.message || "Failed to generate title design experiment.", variant: "destructive" });
+    } finally {
+      setPreviewGeneratingOverlay(false);
+    }
+  };
+
+  const generatePreviewReplitHistory = async (entry: ReplitTitlePrompt) => {
+    if (!previewDraft) return;
+    if (!confirmReplitHistory(entry)) return;
+    if (previewEditTitle.trim() !== previewDraft.title && previewEditTitle.trim().length > 0) {
+      try {
+        const res = await apiRequest("PATCH", `/api/content-studio/drafts/${previewDraft.id}`, {
+          title: previewEditTitle.trim(),
+        });
+        const updated = await res.json();
+        setPreviewDraft((prev) => prev ? { ...prev, title: updated.title } : null);
+      } catch {
+        toast({ title: "Error", description: "Failed to save title before generating.", variant: "destructive" });
+        return;
+      }
+    }
+    setPreviewGeneratingOverlay(true);
+    try {
+      const { mode, customMainTitle, customSubtitle } = previewTitlePaintRequest();
+      const body = entry.kind === "embed"
+        ? { replitPromptId: entry.id }
+        : {
+          replitPromptId: entry.id,
+          titleSizePercent: previewTitleSize,
+          mode: mode || undefined,
+          customMainTitle: customSubtitle ? customMainTitle : undefined,
+          customSubtitle: customSubtitle || undefined,
+        };
+      const res = await apiRequest("POST", `/api/content-studio/ai-title-overlay/${previewDraft.id}`, body);
+      const data = await res.json();
+      if (data.coverUrl) {
+        setPreviewDraft({ ...previewDraft, coverUrl: data.coverUrl });
+        toast({ title: "Cover updated", description: `${entry.buttonLabel} applied to ID ${previewDraft.id}. The Made by label under the cover shows which button made it.` });
+        queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts", "published"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/content-studio/cover-title-provenance"] });
+      }
+    } catch (error: any) {
+      toast({ title: "Error", description: error?.message || "Failed to run the Replit history prompt.", variant: "destructive" });
+    } finally {
+      setPreviewGeneratingOverlay(false);
+    }
+  };
+
+  const generatePreviewCoverTitle = async (overlayEra: CoverTitleOverlayEra) => {
+    if (!previewDraft) return;
+    const kind = coverTitleEraKind(overlayEra);
+    if (kind !== "embed" && !previewOverlayMode) return;
+    if (kind === "overlay" && !(previewDraft.backgroundUrl || previewDraft.coverUrl)) return;
+    if (kind === "embed" && !confirm(`Remake this cover with ${COVER_TITLE_OVERLAY_ERAS.find((item) => item.id === overlayEra)?.buttonLabel}?\n\nThis uses one image-AI credit and paints a new cover with the title baked in.`)) return;
+    if (previewEditTitle.trim() !== previewDraft.title && previewEditTitle.trim().length > 0) {
+      try {
+        const res = await apiRequest("PATCH", `/api/content-studio/drafts/${previewDraft.id}`, {
+          title: previewEditTitle.trim(),
+        });
+        const updated = await res.json();
+        setPreviewDraft((prev) => prev ? { ...prev, title: updated.title } : null);
+        queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts", "published"] });
+      } catch {
+        toast({ title: "Error", description: "Failed to save title before generating.", variant: "destructive" });
+        return;
+      }
+    }
+    setPreviewGeneratingOverlay(true);
+    try {
+      const { mode, customMainTitle, customSubtitle } = previewTitlePaintRequest();
+      const res = await apiRequest("POST", `/api/content-studio/ai-title-overlay/${previewDraft.id}`, {
+        mode,
+        titleSizePercent: previewTitleSize,
+        customMainTitle,
+        customSubtitle,
+        overlayEra,
+        buttonLabel: COVER_TITLE_OVERLAY_ERAS.find((item) => item.id === overlayEra)?.buttonLabel || "Generate Cover Title",
+      });
+      const data = await res.json();
+      if (data.coverUrl) {
+        const eraLabel = COVER_TITLE_OVERLAY_ERAS.find((item) => item.id === overlayEra)?.buttonLabel || "AI Title Overlay";
+        setPreviewDraft({ ...previewDraft, coverUrl: data.coverUrl });
+        toast({ title: "Cover updated", description: `${eraLabel} applied to ID ${previewDraft.id}. Check the full title on the cover, then click Cover title is done.` });
+        queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts", "published"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/content-studio/cover-title-provenance"] });
+      }
+    } catch {
+      toast({ title: "Error", description: "Failed to generate AI title overlay.", variant: "destructive" });
+    } finally {
+      setPreviewGeneratingOverlay(false);
+    }
+  };
+
+  const replacePreviewCoverTitle = async (overlayEra: CoverTitleOverlayEra) => {
+    if (!previewDraft) return;
+    const kind = coverTitleEraKind(overlayEra);
+    if (kind !== "embed" && usesCurrentOverlayPath(overlayEra) && !previewOverlayMode) return;
+    if (kind === "replace" && overlayEra !== "replace-2026-12-11" && !previewOverlayMode) return;
+    const { titleToUse: newTitle, mode, customMainTitle, customSubtitle } = previewTitlePaintRequest();
+    if (!newTitle) return;
+    const eraLabel = COVER_TITLE_OVERLAY_ERAS.find((item) => item.id === overlayEra)?.buttonLabel || "AI Title Overlay";
+    const paintLabel = usesCurrentOverlayPath(overlayEra) && mode === "full-shrink" && customSubtitle
+      ? `"${customMainTitle}" large, "${customSubtitle}" smaller`
+      : `"${newTitle}"`;
+    if (!confirm(`Repaint the cover title as ${paintLabel} using ${eraLabel}?\n\nThis uses one image-AI credit. The old cover file is kept.`)) return;
+    setPreviewGeneratingOverlay(true);
+    try {
+      if (newTitle !== previewDraft.title) {
+        await apiRequest("PATCH", `/api/content-studio/drafts/${previewDraft.id}`, { title: newTitle });
+      }
+      const paintBody = usesCurrentOverlayPath(overlayEra)
+        ? { titleSizePercent: previewTitleSize, overlayEra, mode, customMainTitle, customSubtitle, buttonLabel: `Replace title: ${eraLabel}` }
+        : { overlayEra, mode, titleSizePercent: previewTitleSize, customMainTitle, customSubtitle, buttonLabel: `Replace title: ${eraLabel}` };
+      const res = kind === "replace" || (usesCurrentOverlayPath(overlayEra) && !hasCleanCoverBackground(previewDraft))
+        ? await apiRequest("POST", `/api/content-studio/ai-replace-cover-title/${previewDraft.id}`, { title: newTitle, ...paintBody })
+        : await apiRequest("POST", `/api/content-studio/ai-title-overlay/${previewDraft.id}`, paintBody);
+      const data = await res.json();
+      if (data.coverUrl) {
+        setPreviewDraft({ ...previewDraft, title: newTitle, coverUrl: data.coverUrl });
+        toast({ title: "Cover title replaced", description: `${eraLabel} saved a new cover for ID ${previewDraft.id}. Check the spelling before approving.` });
+        queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts", "published"] });
+      }
+    } catch {
+      toast({ title: "Error", description: "Failed to replace the cover title.", variant: "destructive" });
+    } finally {
+      setPreviewGeneratingOverlay(false);
     }
   };
 
@@ -2316,6 +3308,28 @@ export default function BatchCoverReview() {
     return filtered;
   }, [drafts, showMissingCovers, showTitleAdjustments, titleReminderByDraftId, coverFilter, showClassics]);
 
+  const applyAiTitleDrafts = useMemo(() => {
+    return drafts.filter((draft) => {
+      const row = titleWorkshopRows[draft.id];
+      const reviews = row?.reviewTitles || [];
+      if (reviews.length === 0) return false;
+      const current = (draft.title || "").trim().toLowerCase();
+      return !reviews.some((item) => item.title.trim().toLowerCase() === current);
+    });
+  }, [drafts, titleWorkshopRows]);
+
+  const changeCoverTitleDrafts = useMemo(() => {
+    const pendingIds = new Set(coverTitlePending.map((item) => item.id));
+    const doneIds = new Set(coverTitleDoneIds);
+    return drafts.filter((draft) => {
+      if (doneIds.has(draft.id)) return false;
+      if (pendingIds.has(draft.id)) return true;
+      const reviews = titleWorkshopRows[draft.id]?.reviewTitles || [];
+      const current = (draft.title || "").trim().toLowerCase();
+      return reviews.some((item) => item.title.trim().toLowerCase() === current);
+    });
+  }, [drafts, coverTitlePending, coverTitleDoneIds, titleWorkshopRows]);
+
   const searchResults = useMemo(() => {
     if (!searchQuery.trim()) return [];
     const q = searchQuery.toLowerCase();
@@ -2592,17 +3606,78 @@ export default function BatchCoverReview() {
               </Button>
             )}
             <Button
+              variant={!showTitleAdjustments && !showApplyAiTitles && !showChangeCoverTitle && !showMissingCovers ? "default" : "outline"}
+              size="sm"
+              onClick={() => {
+                setShowTitleAdjustments(false);
+                setShowApplyAiTitles(false);
+                setShowChangeCoverTitle(false);
+                setShowMissingCovers(false);
+                setTitleWorkshopOpen(false);
+                setCoverReviewFilter(null);
+              }}
+              className={!showTitleAdjustments && !showApplyAiTitles && !showChangeCoverTitle && !showMissingCovers ? "bg-slate-700 hover:bg-slate-800 text-white" : "border-slate-400 text-slate-800 hover:bg-slate-50"}
+              data-testid="button-show-all-covers"
+            >
+              All Covers
+            </Button>
+            <Button
               variant={showTitleAdjustments ? "default" : "outline"}
               size="sm"
               onClick={() => {
                 setShowTitleAdjustments(prev => !prev);
-                if (!showTitleAdjustments) setShowMissingCovers(false);
+                if (!showTitleAdjustments) {
+                  setShowMissingCovers(false);
+                  setShowApplyAiTitles(false);
+                  setShowChangeCoverTitle(false);
+                  setCoverReviewFilter("title-adjustments");
+                } else {
+                  setCoverReviewFilter(null);
+                }
               }}
               className={showTitleAdjustments ? "bg-amber-600 hover:bg-amber-700 text-white" : "border-amber-500 text-amber-800 hover:bg-amber-50"}
               data-testid="button-toggle-title-adjustments"
             >
               <AlertTriangle className="w-4 h-4 mr-1" />
               Title Adjustments ({titleReminders.length})
+            </Button>
+            <Button
+              variant={showApplyAiTitles ? "default" : "outline"}
+              size="sm"
+              onClick={() => {
+                setShowApplyAiTitles((prev) => {
+                  const next = !prev;
+                  setCoverReviewFilter(next ? "apply-ai-titles" : null);
+                  return next;
+                });
+                setShowTitleAdjustments(false);
+                setShowMissingCovers(false);
+                setShowChangeCoverTitle(false);
+                setTitleWorkshopOpen(false);
+              }}
+              className={showApplyAiTitles ? "bg-cyan-600 hover:bg-cyan-700 text-white" : "border-cyan-500 text-cyan-800 hover:bg-cyan-50"}
+              data-testid="button-toggle-apply-ai-titles"
+            >
+              Apply AI Titles ({applyAiTitleDrafts.length})
+            </Button>
+            <Button
+              variant={showChangeCoverTitle ? "default" : "outline"}
+              size="sm"
+              onClick={() => {
+                setShowChangeCoverTitle((prev) => {
+                  const next = !prev;
+                  setCoverReviewFilter(next ? "change-cover-title" : null);
+                  return next;
+                });
+                setShowTitleAdjustments(false);
+                setShowMissingCovers(false);
+                setShowApplyAiTitles(false);
+                setTitleWorkshopOpen(false);
+              }}
+              className={showChangeCoverTitle ? "bg-fuchsia-600 hover:bg-fuchsia-700 text-white" : "border-fuchsia-500 text-fuchsia-800 hover:bg-fuchsia-50"}
+              data-testid="button-toggle-change-cover-title"
+            >
+              Change Cover Title ({changeCoverTitleDrafts.length})
             </Button>
             <Button
               variant={showClassics ? "default" : "outline"}
@@ -2814,6 +3889,18 @@ export default function BatchCoverReview() {
               </Button>
             );
           })()}
+          {selectedDraftIds.size > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-amber-500 text-amber-800 hover:bg-amber-50"
+              onClick={() => openTitleWorkshop()}
+              data-testid="button-open-title-workshop"
+            >
+              <Type className="w-4 h-4 mr-1" />
+              Change Titles ({Math.min(selectedDraftIds.size, TITLE_WORKSHOP_MAX)}{selectedDraftIds.size > TITLE_WORKSHOP_MAX ? "+" : ""})
+            </Button>
+          )}
           {selectedDraftIds.size === 2 && (
             <Button
               variant="outline"
@@ -3702,36 +4789,102 @@ export default function BatchCoverReview() {
                   )}
                 </Button>
 
-                <Button
-                  className="w-full"
-                  variant="outline"
-                  onClick={() => {
-                    if (selectedDraftIds.size > 1) {
-                      batchAiTitleOverlay();
-                    } else if (selectedDraftId) {
-                      handleAiTitleOverlay(selectedDraftId);
-                    }
-                  }}
-                  disabled={(!selectedDraftId && selectedDraftIds.size === 0) || batchAiOverlayPending || (selectedDraftId && selectedDraftIds.size <= 1 ? aiTitleOverlayLoading.has(selectedDraftId || 0) : false)}
-                  data-testid="button-ai-title-overlay"
-                >
-                  {batchAiOverlayPending ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      AI Overlay ({selectedDraftIds.size})...
-                    </>
-                  ) : selectedDraftId && aiTitleOverlayLoading.has(selectedDraftId) ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      AI Adding Title...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-4 h-4 mr-2" />
-                      AI Title Overlay{selectedDraftIds.size > 1 ? ` (${selectedDraftIds.size})` : ''}
-                    </>
-                  )}
-                </Button>
+                <div className="space-y-2" data-testid="panel-ai-title-overlay-eras">
+                  {COVER_TITLE_OVERLAY_ERAS.map((era) => (
+                    <div key={era.id} className="space-y-1">
+                      <Button
+                        className="w-full h-auto min-h-10 py-2 whitespace-normal text-left justify-start"
+                        variant="outline"
+                        onClick={() => {
+                          if (selectedDraftIds.size > 1) {
+                            batchAiTitleOverlay(era.id);
+                          } else if (selectedDraftId) {
+                            handleAiTitleOverlay(selectedDraftId, era.id);
+                          }
+                        }}
+                        disabled={(!selectedDraftId && selectedDraftIds.size === 0) || batchAiOverlayPending || (selectedDraftId && selectedDraftIds.size <= 1 ? aiTitleOverlayLoading.has(selectedDraftId || 0) : false)}
+                        data-testid={era.id === "current" ? "button-ai-title-overlay" : `button-ai-title-overlay-${era.id}`}
+                      >
+                        {batchAiOverlayPending ? (
+                          <>
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin shrink-0" />
+                            AI Overlay ({selectedDraftIds.size})...
+                          </>
+                        ) : selectedDraftId && aiTitleOverlayLoading.has(selectedDraftId) ? (
+                          <>
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin shrink-0" />
+                            AI Adding Title...
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="w-4 h-4 mr-2 shrink-0" />
+                            <span>
+                              {era.buttonLabel}{selectedDraftIds.size > 1 ? ` (${selectedDraftIds.size})` : ""}
+                            </span>
+                          </>
+                        )}
+                      </Button>
+                      <p className="text-[10px] text-gray-400 leading-snug px-1">{era.detail}</p>
+                    </div>
+                  ))}
+                  <div className="space-y-2 pt-2 border-t border-gray-700" data-testid="panel-title-design-experiments">
+                    <p className="text-[10px] uppercase tracking-wider text-amber-300 font-bold">Title design experiments</p>
+                    {COVER_TITLE_DESIGN_EXPERIMENTS.map((experiment) => (
+                      <div key={`${experiment.paintPath}-${experiment.source}`} className="space-y-1">
+                        <Button
+                          className="w-full h-auto min-h-10 py-2 whitespace-normal text-left justify-start"
+                          variant="outline"
+                          onClick={() => {
+                            if (selectedDraftId) {
+                              void handleTitleDesignExperiment(selectedDraftId, experiment.source, experiment.paintPath, experiment.buttonLabel);
+                            }
+                          }}
+                          disabled={!selectedDraftId || (selectedDraftId ? aiTitleOverlayLoading.has(selectedDraftId) : false)}
+                          data-testid={`button-title-design-${experiment.paintPath}-${experiment.source}`}
+                        >
+                          <Sparkles className="w-4 h-4 mr-2 shrink-0" />
+                          <span>{experiment.buttonLabel}</span>
+                        </Button>
+                        <p className="text-[10px] text-gray-400 leading-snug px-1">{experiment.detail}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="space-y-2 pt-2 border-t border-gray-700" data-testid="panel-replit-history-prompts">
+                    <p className="text-[10px] uppercase tracking-wider text-emerald-300 font-bold">Replit history prompts (before July)</p>
+                    <p className="text-[10px] text-gray-400 leading-snug px-1">Exact old prompts and the model used at the time. Every cover they make gets a Made by label.</p>
+                    {REPLIT_TITLE_PROMPTS.map((entry) => (
+                      <div key={entry.id} className="space-y-1">
+                        <Button
+                          className="w-full h-auto min-h-10 py-2 whitespace-normal text-left justify-start"
+                          variant="outline"
+                          onClick={() => { if (selectedDraftId) void handleReplitHistoryPrompt(selectedDraftId, entry); }}
+                          disabled={!selectedDraftId || (selectedDraftId ? aiTitleOverlayLoading.has(selectedDraftId) : false)}
+                          data-testid={`button-${entry.id}`}
+                        >
+                          <Sparkles className="w-4 h-4 mr-2 shrink-0" />
+                          <span>{entry.buttonLabel}</span>
+                        </Button>
+                        <p className="text-[10px] text-gray-400 leading-snug px-1">{entry.detail} Model: {replitModelNote(entry.model)}.</p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="bg-gray-900 rounded p-3 border border-gray-700" data-testid="panel-sidebar-title-size">
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-[10px] uppercase tracking-wider text-cyan-400 font-bold">Title Size</p>
+                      <span className="text-sm font-mono font-bold text-cyan-300">{previewTitleSize}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={30}
+                      max={150}
+                      step={5}
+                      value={previewTitleSize}
+                      onChange={(e) => setPreviewTitleSize(Number(e.target.value))}
+                      className="w-full h-2 rounded-lg appearance-none cursor-pointer accent-cyan-500 bg-gray-700"
+                      data-testid="slider-sidebar-title-size"
+                    />
+                  </div>
+                </div>
 
                 <Button
                   className="w-full"
@@ -4020,14 +5173,7 @@ export default function BatchCoverReview() {
                               setSelectedDraftId(draft.id);
                             }}
                             onDoubleClick={() => {
-                              setPreviewDraft(draft);
-                              setPreviewTitleMismatch(false);
-                              setPreviewEditTitle(draft.title);
-                              setPreviewTitleSaved(false);
-                              setPreviewOverlayMode(null);
-                              setPreviewTitleSize(100);
-                              setPreviewTitleCutoff(null);
-                              userEditedTitleRef.current = false;
+                              openAllCoversPreview(draft);
                             }}
                             data-testid={`card-draft-${draft.id}`}
                           >
@@ -4082,9 +5228,166 @@ export default function BatchCoverReview() {
                             <div className="absolute bottom-0 left-0 right-0 bg-black/80 p-1.5">
                               <p className="text-[10px] text-white font-medium truncate">{draft.title}</p>
                               <p className="text-[9px] text-gray-400">ID: {draft.id} · {draft.genre}{draft.publishedAt ? " · Published" : ""}</p>
+                              <CoverTitleSourceLine draft={draft} />
                             </div>
                           </div>
                         ))}
+                      </div>
+                    )}
+                  </div>
+                ) : showApplyAiTitles ? (
+                  <div data-testid="panel-cover-review-apply-ai-titles">
+                    <div className="bg-cyan-50 border border-cyan-300 rounded-lg p-4 mb-4">
+                      <p className="text-sm font-semibold text-cyan-950">
+                        Apply AI Titles ({applyAiTitleDrafts.length} book{applyAiTitleDrafts.length !== 1 ? "s" : ""})
+                      </p>
+                      <p className="text-xs text-cyan-900/80 mt-0.5">
+                        These books already have new titles. Open a book, click a review title once to choose it, then click that same title again to apply it.
+                      </p>
+                    </div>
+                    {applyAiTitleDrafts.length === 0 ? (
+                      <div className="text-center py-12 text-gray-500 text-sm">No books are waiting for an AI title to be applied.</div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                        {applyAiTitleDrafts.map((draft) => {
+                          const row = titleWorkshopRows[draft.id];
+                          const proposed = (row?.proposed || "").trim();
+                          const chosen = proposed && proposed.toLowerCase() !== draft.title.trim().toLowerCase();
+                          const imgSrc = draft.coverUrl || draft.backgroundUrl;
+                          return (
+                            <div key={draft.id} className="rounded-lg overflow-hidden border-2 border-cyan-400 bg-white shadow-sm flex flex-col" data-testid={`card-apply-ai-title-${draft.id}`}>
+                              <div className="relative w-full aspect-[2/3] bg-gray-900">
+                                {imgSrc ? <img src={imgSrc} alt={draft.title} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-gray-400 text-xs">No cover</div>}
+                                <span className="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-bold shadow bg-cyan-600 text-white">
+                                  {chosen ? "Chosen · apply title" : "Choose title"}
+                                </span>
+                              </div>
+                              <div className="p-2.5 flex-1 flex flex-col gap-2">
+                                <p className="text-xs font-semibold text-gray-900 line-clamp-2">{draft.title}</p>
+                                <p className="text-[10px] text-gray-500">ID #{draft.id} · {draft.genre}</p>
+                                <CoverTitleSourceLine draft={draft} variant="light" />
+                                {chosen && <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded p-1.5">Chosen: {proposed}</p>}
+                                <Button
+                                  size="sm"
+                                  className="bg-cyan-600 hover:bg-cyan-700 text-white text-xs"
+                                  onClick={() => openTitleWorkshop([draft.id], { allowAll: true, groupMode: true })}
+                                  data-testid={`button-open-apply-ai-title-${draft.id}`}
+                                >
+                                  Open title window
+                                </Button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ) : showChangeCoverTitle ? (
+                  <div data-testid="panel-cover-review-change-cover-title">
+                    <div className="bg-fuchsia-50 border border-fuchsia-300 rounded-lg p-4 mb-4">
+                      <p className="text-sm font-semibold text-fuchsia-950">
+                        Change Cover Title ({changeCoverTitleDrafts.length} book{changeCoverTitleDrafts.length !== 1 ? "s" : ""})
+                      </p>
+                      <p className="text-xs text-fuchsia-900/80 mt-0.5">
+                        These books already have the new title. Pick a dated AI Title Overlay button to try that code on every waiting cover. Click Open cover to change title if you want to review one book first. When the cover looks right, click Cover title is done.
+                      </p>
+                      <div className="mt-3 bg-white/70 rounded p-3 border border-fuchsia-200" data-testid="panel-change-all-title-size">
+                        <div className="flex items-center justify-between mb-2">
+                          <p className="text-[10px] uppercase tracking-wider text-fuchsia-800 font-bold">Title Size</p>
+                          <span className="text-sm font-mono font-bold text-fuchsia-900">{previewTitleSize}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={30}
+                          max={150}
+                          step={5}
+                          value={previewTitleSize}
+                          onChange={(e) => setPreviewTitleSize(Number(e.target.value))}
+                          className="w-full h-2 rounded-lg appearance-none cursor-pointer accent-fuchsia-600 bg-fuchsia-100"
+                          data-testid="slider-change-all-title-size"
+                        />
+                      </div>
+                      <div className="mt-3 space-y-2" data-testid="panel-change-all-cover-title-eras">
+                        {COVER_TITLE_OVERLAY_ERAS.map((era) => (
+                          <div key={era.id} className="space-y-1">
+                            <Button
+                              size="sm"
+                              className="bg-fuchsia-600 hover:bg-fuchsia-700 text-white h-auto min-h-9 py-2 whitespace-normal"
+                              disabled={groupCoverTitlePending || changeCoverTitleDrafts.length === 0}
+                              onClick={() => { void changeAllCoverTitles(era.id); }}
+                              data-testid={era.id === "current" ? "button-group-change-cover-titles" : `button-group-change-cover-titles-${era.id}`}
+                            >
+                              {groupCoverTitlePending
+                                ? `Changing cover titles ${groupCoverTitleProgress.done}/${groupCoverTitleProgress.total}`
+                                : era.id === "current"
+                                  ? `Change all cover titles (${changeCoverTitleDrafts.length})`
+                                  : `Change all cover titles — ${era.buttonLabel.replace("AI Title Overlay — ", "")} (${changeCoverTitleDrafts.length})`}
+                            </Button>
+                            <p className="text-[11px] text-fuchsia-900/80">{era.buttonLabel}: {era.detail}</p>
+                          </div>
+                        ))}
+                        <p className="text-[10px] uppercase tracking-wider text-fuchsia-800 font-bold pt-2">Title design experiments</p>
+                        {COVER_TITLE_DESIGN_EXPERIMENTS.map((experiment) => (
+                          <div key={`${experiment.paintPath}-${experiment.source}`} className="space-y-1">
+                            <Button
+                              size="sm"
+                              className="bg-amber-700 hover:bg-amber-800 text-white h-auto min-h-9 py-2 whitespace-normal"
+                              disabled={groupCoverTitlePending || changeCoverTitleDrafts.length === 0}
+                              onClick={() => { void changeAllCoverTitles("current", experiment.source, experiment.paintPath, experiment.buttonLabel); }}
+                              data-testid={`button-group-title-design-${experiment.paintPath}-${experiment.source}`}
+                            >
+                              {experiment.buttonLabel} ({changeCoverTitleDrafts.length})
+                            </Button>
+                            <p className="text-[11px] text-fuchsia-900/80">{experiment.detail}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    {changeCoverTitleDrafts.length === 0 ? (
+                      <div className="text-center py-12 text-gray-500 text-sm">No books are waiting for a cover title change.</div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                        {changeCoverTitleDrafts.map((draft) => {
+                          const pending = coverTitlePending.find((item) => item.id === draft.id);
+                          const imgSrc = draft.coverUrl || draft.backgroundUrl;
+                          return (
+                            <div
+                              key={draft.id}
+                              className="rounded-lg overflow-hidden border-2 border-fuchsia-400 bg-white shadow-sm flex flex-col"
+                              data-testid={`card-change-cover-title-${draft.id}`}
+                              onDoubleClick={() => openCoverTitlePreview(draft)}
+                            >
+                              <div className="relative w-full aspect-[2/3] bg-gray-900">
+                                {imgSrc ? <img src={imgSrc} alt={draft.title} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-gray-400 text-xs">No cover</div>}
+                                <span className="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-bold shadow bg-fuchsia-600 text-white">
+                                  Cover title needed
+                                </span>
+                              </div>
+                              <div className="p-2.5 flex-1 flex flex-col gap-2">
+                                <p className="text-xs font-semibold text-gray-900 line-clamp-2">{draft.title}</p>
+                                <p className="text-[10px] text-gray-500">ID #{draft.id} · {draft.genre}</p>
+                                <CoverTitleSourceLine draft={draft} variant="light" />
+                                {pending?.oldTitle ? <p className="text-[11px] text-gray-600">Was: {pending.oldTitle}</p> : null}
+                                <Button
+                                  size="sm"
+                                  className="bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs"
+                                  onClick={() => openCoverTitlePreview(draft)}
+                                  data-testid={`button-open-change-cover-title-${draft.id}`}
+                                >
+                                  Open cover to change title
+                                </Button>
+                                <button
+                                  type="button"
+                                  className="text-[11px] text-gray-500 hover:text-gray-800 underline"
+                                  onClick={() => markCoverTitleDone(draft.id)}
+                                  data-testid={`button-cover-title-done-${draft.id}`}
+                                >
+                                  Cover title is done
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -4097,7 +5400,12 @@ export default function BatchCoverReview() {
                             Title Adjustments Queue ({draftsForReview.length} book{draftsForReview.length !== 1 ? "s" : ""})
                           </p>
                           <p className="text-xs text-amber-900/80 mt-0.5">
-                            Search All Titles on the Web checks every eligible non-classic book against Open Library, Google Books, Amazon, Barnes & Noble, Goodreads, Apple Books, the Internet Archive, and the Library of Congress, plus the saved collision list. Classic reprints are skipped. Group AI Retitle is a separate action and is the only step that renames books.
+                            Search All Titles on the Web checks every eligible fiction and non-school book against Open Library, Google Books, Amazon, Barnes & Noble, Goodreads, Apple Books, the Internet Archive, and the Library of Congress, plus the saved collision list. Classic reprints and educational books are skipped. Use Group Title Search to open one color, or all colors, in one window, then click Search for a better title. You can also select 1 to 20 books and open the title window. Titles change only after you apply them.
+                          </p>
+                          <p className="text-[11px] text-amber-950/80 mt-1 flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-violet-600" /> Exact match</span>
+                            <span className="inline-flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-red-600" /> High risk</span>
+                            <span className="inline-flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-amber-500" /> Review</span>
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -4135,13 +5443,53 @@ export default function BatchCoverReview() {
                           </Button>
                           <Button
                             size="sm"
-                            className="bg-amber-600 hover:bg-amber-700 text-white text-xs"
-                            disabled={groupRetitleRunning || draftsForReview.filter(d => selectedDraftIds.has(d.id)).length === 0}
-                            onClick={() => setGroupRetitleConfirmOpen(prev => !prev)}
-                            data-testid="button-group-ai-retitle"
+                            className="bg-slate-700 hover:bg-slate-800 text-white text-xs"
+                            disabled={titleAdjustmentGroupIds.all.length === 0}
+                            onClick={() => openGroupTitleSearch(titleAdjustmentGroupIds.all, "All Colors Group Title Search")}
+                            data-testid="button-group-title-search-all-colors"
                           >
-                            {groupRetitleRunning ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Sparkles className="w-3 h-3 mr-1" />}
-                            Group AI Retitle ({draftsForReview.filter(d => selectedDraftIds.has(d.id)).length})
+                            <Search className="w-3 h-3 mr-1" />
+                            Group Title Search for All Colors ({titleAdjustmentGroupIds.all.length})
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="bg-violet-600 hover:bg-violet-700 text-white text-xs"
+                            disabled={titleAdjustmentGroupIds.exact.length === 0}
+                            onClick={() => openGroupTitleSearch(titleAdjustmentGroupIds.exact, "Exact Match Group Title Search")}
+                            data-testid="button-group-title-search-exact-matches"
+                          >
+                            <Search className="w-3 h-3 mr-1" />
+                            Exact Matches ({titleAdjustmentGroupIds.exact.length})
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="bg-red-600 hover:bg-red-700 text-white text-xs"
+                            disabled={titleAdjustmentGroupIds.high.length === 0}
+                            onClick={() => openGroupTitleSearch(titleAdjustmentGroupIds.high, "High Risk Group Title Search")}
+                            data-testid="button-group-title-search-high-risk"
+                          >
+                            <Search className="w-3 h-3 mr-1" />
+                            High Risk ({titleAdjustmentGroupIds.high.length})
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="bg-amber-500 hover:bg-amber-600 text-white text-xs"
+                            disabled={titleAdjustmentGroupIds.review.length === 0}
+                            onClick={() => openGroupTitleSearch(titleAdjustmentGroupIds.review, "Review Group Title Search")}
+                            data-testid="button-group-title-search-review"
+                          >
+                            <Search className="w-3 h-3 mr-1" />
+                            Review ({titleAdjustmentGroupIds.review.length})
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="bg-blue-600 hover:bg-blue-700 text-white text-xs"
+                            disabled={draftsForReview.filter(d => selectedDraftIds.has(d.id)).length === 0}
+                            onClick={() => openTitleWorkshop(draftsForReview.filter(d => selectedDraftIds.has(d.id)).map(d => d.id))}
+                            data-testid="button-open-title-workshop-adjustments"
+                          >
+                            <Type className="w-3 h-3 mr-1" />
+                            Open Selected Titles ({draftsForReview.filter(d => selectedDraftIds.has(d.id)).length})
                           </Button>
                         </div>
                       </div>
@@ -4160,76 +5508,6 @@ export default function BatchCoverReview() {
                         </p>
                       )}
 
-                      {groupRetitleConfirmOpen && (
-                        <div className="rounded-md border border-amber-400 bg-white p-3 space-y-2" data-testid="confirm-group-ai-retitle">
-                          <p className="text-xs font-semibold text-gray-900">
-                            Confirm Group AI Retitle ({Math.min(25, draftsForReview.filter(d => selectedDraftIds.has(d.id)).length)} selected book{draftsForReview.filter(d => selectedDraftIds.has(d.id)).length !== 1 ? "s" : ""})
-                          </p>
-                          <p className="text-xs text-gray-600">
-                            This uses OpenAI credits to read each selected book&apos;s outline and manuscript and create a brand-new original title. Choose whether to update titles only (lowest cost) or also regenerate cover artwork now:
-                          </p>
-                          <div className="flex flex-wrap items-center gap-2 pt-1">
-                            <Button
-                              size="sm"
-                              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
-                              disabled={groupRetitleRunning}
-                              onClick={() => runGroupAiRetitle(false)}
-                              data-testid="button-confirm-retitle-titles-only"
-                            >
-                              Rename Titles Only (Lowest Cost)
-                            </Button>
-                            <Button
-                              size="sm"
-                              className="bg-amber-600 hover:bg-amber-700 text-white text-xs"
-                              disabled={groupRetitleRunning}
-                              onClick={() => runGroupAiRetitle(true)}
-                              data-testid="button-confirm-retitle-with-covers"
-                            >
-                              Rename Titles + Regenerate Covers
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="text-gray-600 text-xs"
-                              onClick={() => setGroupRetitleConfirmOpen(false)}
-                            >
-                              Cancel (Keep Reminders for Later)
-                            </Button>
-                          </div>
-                        </div>
-                      )}
-
-                      {groupRetitleResults.length > 0 && (
-                        <div className="rounded-md border border-emerald-300 bg-emerald-50 p-3 space-y-1.5" data-testid="panel-group-retitle-results">
-                          <div className="flex items-center justify-between">
-                            <p className="text-xs font-semibold text-emerald-950">Latest Group AI Retitle Results</p>
-                            <button
-                              type="button"
-                              className="text-[11px] text-emerald-800 underline"
-                              onClick={() => setGroupRetitleResults([])}
-                            >
-                              Dismiss
-                            </button>
-                          </div>
-                          <ul className="space-y-1 text-xs">
-                            {groupRetitleResults.map(res => (
-                              <li key={res.draftId} className={res.ok ? "text-emerald-900" : "text-red-700"}>
-                                {res.ok ? (
-                                  <>
-                                    <span className="font-semibold">#{res.draftId}:</span>{" "}
-                                    <span className="line-through opacity-70">{res.oldTitle}</span>{" "}
-                                    &rarr; <span className="font-semibold">{res.newTitle}</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <span className="font-semibold">#{res.draftId} failed:</span> {res.error}
-                                  </>
-                                )}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
                     </div>
 
                     {draftsForReview.length === 0 ? (
@@ -4240,6 +5518,7 @@ export default function BatchCoverReview() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                         {draftsForReview.map((draft) => {
                           const rem = titleReminderByDraftId.get(draft.id);
+                          const exactMatch = rem ? isExactTitleAdjustmentMatch(rem) : false;
                           const imgSrc = showCleanBackgrounds
                             ? (draft.backgroundUrl || draft.coverUrl)
                             : (draft.coverUrl || draft.backgroundUrl);
@@ -4249,7 +5528,9 @@ export default function BatchCoverReview() {
                               className={`relative rounded-lg overflow-hidden border-2 bg-white shadow-sm transition-all cursor-pointer flex flex-col ${
                                 selectedDraftIds.has(draft.id)
                                   ? "border-blue-500 ring-2 ring-blue-200"
-                                  : rem?.risk === "high"
+                                  : exactMatch
+                                    ? "border-violet-400 hover:border-violet-500"
+                                    : rem?.risk === "high"
                                     ? "border-red-300 hover:border-red-400"
                                     : "border-amber-300 hover:border-amber-400"
                               }`}
@@ -4284,18 +5565,30 @@ export default function BatchCoverReview() {
                                     </div>
                                   )}
                                   <span className={`px-2 py-0.5 rounded text-[10px] font-bold shadow ${
-                                    rem?.risk === "high" ? "bg-red-600 text-white" : "bg-amber-500 text-white"
+                                    exactMatch
+                                      ? "bg-violet-600 text-white"
+                                      : rem?.risk === "high" ? "bg-red-600 text-white" : "bg-amber-500 text-white"
                                   }`}>
-                                    {rem?.risk === "high" ? "High Risk" : "Review"}
+                                    {exactMatch ? "Exact Match" : rem?.risk === "high" ? "High Risk" : "Review"}
                                   </span>
+                                  {(titleWorkshopRows[draft.id]?.reviewTitles || []).length > 0 && (
+                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold shadow bg-cyan-500 text-white" data-testid={`badge-new-titles-${draft.id}`}>
+                                      New titles
+                                    </span>
+                                  )}
                                 </div>
                               </div>
                               <div className="p-2.5 flex-1 flex flex-col justify-between gap-2 bg-white">
                                 <div>
                                   <p className="text-xs font-semibold text-gray-900 line-clamp-2">{draft.title}</p>
                                   <p className="text-[10px] text-gray-500 mt-0.5">ID #{draft.id} · {draft.genre}</p>
+                                  <CoverTitleSourceLine draft={draft} variant="light" />
                                   {rem && (
-                                    <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded p-1.5 mt-1.5 leading-snug">
+                                    <p className={`text-[11px] rounded p-1.5 mt-1.5 leading-snug border ${
+                                      exactMatch
+                                        ? "text-violet-950 bg-violet-50 border-violet-200"
+                                        : "text-amber-900 bg-amber-50 border-amber-200"
+                                    }`}>
                                       {rem.reason}
                                     </p>
                                   )}
@@ -4361,6 +5654,7 @@ export default function BatchCoverReview() {
                           <div className="absolute bottom-0 left-0 right-0 bg-black/80 p-1.5">
                             <p className="text-[10px] text-white font-medium truncate">{draft.title}</p>
                             <p className="text-[9px] text-gray-400">ID: {draft.id} · {draft.genre}{draft.publishedAt ? " · Published" : ""}</p>
+                            <CoverTitleSourceLine draft={draft} />
                           </div>
                         </div>
                       ))}
@@ -4486,7 +5780,7 @@ export default function BatchCoverReview() {
                         }}
                         onDoubleClick={(e) => {
                           e.stopPropagation();
-                          { if (previewAutoSaveTimer.current) clearTimeout(previewAutoSaveTimer.current); userEditedTitleRef.current = false; lastSavedDraftIdRef.current = null; setPreviewDraft(draft); setPreviewEditTitle(draft.title); setPreviewTitleMismatch(false); setPreviewTitleCutoff(null); setPreviewOverlayMode(null); setPreviewTitleSize(100); };
+                          openAllCoversPreview(draft);
                         }}
                         data-testid={`card-draft-${draft.id}`}
                       >
@@ -4828,8 +6122,9 @@ export default function BatchCoverReview() {
                             );
                           })()}
                           {/* Title name tag at bottom */}
-                          <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[9px] p-1 text-center truncate">
-                            {draft.title}
+                          <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[9px] p-1 text-center">
+                            <p className="truncate">{draft.title}</p>
+                            <CoverTitleSourceLine draft={draft} />
                           </div>
                         </div>
                         {selectedDraftIds.has(draft.id) && (
@@ -4958,6 +6253,7 @@ export default function BatchCoverReview() {
                                   <div className="absolute bottom-0 left-0 right-0 bg-black/80 p-1.5">
                                     <p className="text-[10px] text-white font-medium truncate">{draft.title}</p>
                                     <p className="text-[9px] text-gray-400">ID: {draft.id} · {draft.genre}</p>
+                                    <CoverTitleSourceLine draft={draft} />
                                   </div>
                                 </div>
                               ))}
@@ -5022,6 +6318,7 @@ export default function BatchCoverReview() {
                                   <div className="absolute bottom-0 left-0 right-0 bg-black/80 p-1.5">
                                     <p className="text-[10px] text-white font-medium truncate">{draft.title}</p>
                                     <p className="text-[9px] text-gray-400">ID: {draft.id} · {draft.genre}</p>
+                                    <CoverTitleSourceLine draft={draft} />
                                   </div>
                                 </div>
                               ))}
@@ -5170,7 +6467,7 @@ export default function BatchCoverReview() {
                             }}
                             onDoubleClick={(e) => {
                               e.stopPropagation();
-                              { if (previewAutoSaveTimer.current) clearTimeout(previewAutoSaveTimer.current); userEditedTitleRef.current = false; lastSavedDraftIdRef.current = null; setPreviewDraft(draft); setPreviewEditTitle(draft.title); setPreviewTitleMismatch(false); setPreviewTitleCutoff(null); setPreviewOverlayMode(null); setPreviewTitleSize(100); };
+                              openAllCoversPreview(draft);
                             }}
                             data-testid={`popup-duplicate-${draft.id}`}
                           >
@@ -5200,6 +6497,7 @@ export default function BatchCoverReview() {
                             <div className="p-2 bg-white">
                               <p className="text-xs font-medium truncate">{draft.title}</p>
                               <p className="text-[10px] text-gray-500">ID: {draft.id} · {draft.genre}</p>
+                              <CoverTitleSourceLine draft={draft} variant="light" />
                               <p className="text-[10px] text-purple-600">{draft.coverStyleId || "no style"}</p>
                               {isChosen && (
                                 <p className="text-[10px] text-blue-600 mt-0.5 font-medium">Will be retitled for duplicate resolution</p>
@@ -5466,7 +6764,250 @@ export default function BatchCoverReview() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!previewDraft} onOpenChange={(open) => { if (!open) { if (previewAutoSaveTimer.current) clearTimeout(previewAutoSaveTimer.current); userEditedTitleRef.current = false; lastSavedDraftIdRef.current = null; setPreviewDraft(null); setPreviewTitleMismatch(false); setPreviewSavingTitle(false); setPreviewGeneratingOverlay(false); setPreviewTitleCutoff(null); setPreviewOverlayMode(null); setPreviewTitleSize(100); setPreviewGeneratedTitles([]); } }}>
+      <Dialog open={titleWorkshopOpen} onOpenChange={(open) => { if (!open && !titleWorkshopBusy) setTitleWorkshopOpen(false); }}>
+        <DialogContent
+          className="max-w-[96vw] w-[96vw] h-[94vh] max-h-[94vh] p-0 overflow-hidden bg-gray-950 border-gray-700 flex flex-col"
+          data-testid="dialog-title-workshop"
+        >
+          <DialogHeader className="px-4 pt-4 pb-3 border-b border-gray-800 text-left">
+            <DialogTitle className="text-white">
+              {titleWorkshopGroupMode
+                ? `${titleWorkshopGroupLabel} (${titleWorkshopIds.length})`
+                : `Change Titles (${titleWorkshopIds.length})`}
+            </DialogTitle>
+            <DialogDescription className="text-gray-400">
+              {titleWorkshopGroupMode
+                ? "Only original titles that score 8.5 or above are shown. Click a review title once to select it. Click that same title again to apply it to that book. Apply chosen titles saves every title you selected."
+                : "Only original titles that score 8.5 or above stay here for you to review. Click one to use it, then apply the titles you keep."}
+            </DialogDescription>
+            <div className="flex flex-wrap items-center gap-2 pt-2">
+              <Button
+                size="sm"
+                className="bg-amber-600 hover:bg-amber-700 text-white"
+                disabled={titleWorkshopBusy || titleWorkshopIds.length === 0}
+                onClick={searchBetterTitlesForWorkshop}
+                data-testid="button-search-better-titles-all"
+              >
+                {titleWorkshopSearchingAll ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Search className="w-3 h-3 mr-1" />}
+                {titleWorkshopSearchingAll
+                  ? `Searching ${titleWorkshopSearchProgress.done}/${titleWorkshopSearchProgress.total}`
+                  : "Search for a better title"}
+              </Button>
+              <Button
+                size="sm"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                disabled={titleWorkshopBusy || titleWorkshopIds.length === 0}
+                onClick={applyTitleWorkshop}
+                data-testid="button-apply-title-workshop"
+              >
+                {titleWorkshopApplying ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Check className="w-3 h-3 mr-1" />}
+                {titleWorkshopGroupMode
+                  ? `Apply chosen titles (${titleWorkshopIds.filter((id) => {
+                      const current = (drafts.find((draft) => draft.id === id)?.title || "").trim().toLowerCase();
+                      const proposed = (titleWorkshopRows[id]?.proposed || "").trim().toLowerCase();
+                      return proposed && proposed !== current;
+                    }).length})`
+                  : "Apply titles to all selected books"}
+              </Button>
+              {titleWorkshopGroupMode && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-cyan-400 text-cyan-200 hover:bg-cyan-500/10 text-xs"
+                  onClick={() => setTitleWorkshopNewTitlesOnly((prev) => !prev)}
+                  data-testid="button-filter-new-title-books"
+                >
+                  {titleWorkshopNewTitlesOnly
+                    ? `Showing books with new titles (${workshopNewTitleIds.length})`
+                    : `Show only books with new titles (${workshopNewTitleIds.length})`}
+                </Button>
+              )}
+            </div>
+            {titleWorkshopGroupMode && workshopNewTitleIds.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-2" data-testid="list-new-title-jump">
+                {workshopNewTitleIds.map((id) => {
+                  const draft = drafts.find((item) => item.id === id);
+                  const proposed = (titleWorkshopRows[id]?.proposed || "").trim();
+                  const current = (draft?.title || "").trim();
+                  const reviewTitles = (titleWorkshopRows[id]?.reviewTitles || []).map((item) => item.title.trim().toLowerCase());
+                  const chosen = proposed && proposed.toLowerCase() !== current.toLowerCase();
+                  const applied = reviewTitles.includes(current.toLowerCase());
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`rounded-full px-2 py-0.5 text-[10px] border ${
+                        chosen
+                          ? "border-amber-400 bg-amber-500/20 text-amber-100"
+                          : applied
+                            ? "border-emerald-400 bg-emerald-500/15 text-emerald-100"
+                            : "border-cyan-400 bg-cyan-500/15 text-cyan-100"
+                      }`}
+                      onClick={() => jumpToWorkshopBook(id)}
+                      data-testid={`button-jump-new-title-${id}`}
+                    >
+                      #{id} {chosen ? "chosen" : applied ? "applied" : "new titles"}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </DialogHeader>
+          <div className="flex-1 overflow-y-auto p-3">
+            {workshopDisplayIds.length === 0 && (
+              <div className="h-full min-h-[240px] flex flex-col items-center justify-center gap-3 text-center px-6">
+                <p className="text-sm text-gray-300">
+                  {titleWorkshopGroupMode && titleWorkshopNewTitlesOnly
+                    ? "No books in this color have new titles yet. Show all books in this color, then search for better titles."
+                    : "No books are in this title window."}
+                </p>
+                {titleWorkshopGroupMode && titleWorkshopNewTitlesOnly && titleWorkshopIds.length > 0 && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="border-cyan-400 text-cyan-200 hover:bg-cyan-500/10"
+                    onClick={() => setTitleWorkshopNewTitlesOnly(false)}
+                    data-testid="button-show-all-workshop-books"
+                  >
+                    Show all {titleWorkshopIds.length} books
+                  </Button>
+                )}
+              </div>
+            )}
+            <div
+              className={`grid gap-3 ${
+                workshopDisplayIds.length <= 2 ? "grid-cols-1 sm:grid-cols-2"
+                  : workshopDisplayIds.length <= 4 ? "grid-cols-2"
+                    : workshopDisplayIds.length <= 9 ? "grid-cols-2 md:grid-cols-3"
+                      : workshopDisplayIds.length <= 16 ? "grid-cols-3 md:grid-cols-4"
+                        : "grid-cols-4 md:grid-cols-5"
+              }`}
+            >
+              {workshopDisplayIds.map((id) => {
+                const draft = drafts.find((d) => d.id === id);
+                const row = titleWorkshopRows[id];
+                const imgSrc = showCleanBackgrounds
+                  ? (draft?.backgroundUrl || draft?.coverUrl)
+                  : (draft?.coverUrl || draft?.backgroundUrl);
+                const coverHeight = workshopDisplayIds.length <= 4 ? "h-40" : workshopDisplayIds.length <= 9 ? "h-28" : workshopDisplayIds.length <= 16 ? "h-24" : "h-20";
+                const hasNewTitles = (row?.reviewTitles || []).length > 0;
+                const proposed = (row?.proposed || "").trim();
+                const current = (draft?.title || "").trim();
+                const reviewTitleNames = (row?.reviewTitles || []).map((item) => item.title.trim().toLowerCase());
+                const chosenNotApplied = hasNewTitles && proposed && proposed.toLowerCase() !== current.toLowerCase();
+                const titleApplied = hasNewTitles && reviewTitleNames.includes(current.toLowerCase());
+                return (
+                  <div key={id} className={`rounded-lg border overflow-hidden flex flex-col ${
+                    chosenNotApplied
+                      ? "border-amber-400 bg-amber-950/40"
+                      : titleApplied
+                        ? "border-emerald-500 bg-gray-900"
+                        : hasNewTitles
+                          ? "border-cyan-400 bg-gray-900"
+                          : "border-gray-700 bg-gray-900"
+                  }`} data-testid={`card-title-workshop-${id}`}>
+                    <div className={`w-full ${coverHeight} bg-black`}>
+                      {imgSrc ? (
+                        <img src={imgSrc} alt={draft?.title || `Book ${id}`} className="w-full h-full object-contain" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-gray-500 text-xs">No cover</div>
+                      )}
+                    </div>
+                    <div className="p-2 space-y-1.5 flex-1 flex flex-col">
+                      {hasNewTitles && (
+                        <p className={`text-[10px] font-bold uppercase tracking-wide ${
+                          chosenNotApplied ? "text-amber-300" : titleApplied ? "text-emerald-300" : "text-cyan-300"
+                        }`} data-testid={`marker-new-titles-${id}`}>
+                          {chosenNotApplied ? "Chosen · not applied yet" : titleApplied ? "Title applied" : "New titles ready"}
+                        </p>
+                      )}
+                      {titleApplied && draft && (
+                        <Button
+                          size="sm"
+                          className="h-7 text-[11px] bg-fuchsia-600 hover:bg-fuchsia-700 text-white"
+                          onClick={() => {
+                            setTitleWorkshopOpen(false);
+                            setShowChangeCoverTitle(true);
+                            setShowApplyAiTitles(false);
+                            setShowTitleAdjustments(false);
+                            openCoverTitlePreview(draft);
+                          }}
+                          data-testid={`button-workshop-change-cover-title-${id}`}
+                        >
+                          Change cover title
+                        </Button>
+                      )}
+                      <p className="text-[10px] text-gray-400">ID #{id} · {draft?.genre}</p>
+                      <p className="text-[11px] text-gray-300 line-clamp-2" data-testid={`text-workshop-current-title-${id}`}>
+                        Current: {draft?.title}
+                      </p>
+                      <Input
+                        value={row?.proposed || ""}
+                        onChange={(e) => setTitleWorkshopRows((prev) => ({
+                          ...prev,
+                          [id]: { ...(prev[id] || { proposed: "", searching: false, error: null }), proposed: e.target.value, error: null },
+                        }))}
+                        className="h-8 text-xs bg-gray-950 border-gray-600 text-white"
+                        data-testid={`input-workshop-title-${id}`}
+                      />
+                      {row?.reviewTitles && row.reviewTitles.length > 0 && (
+                        <div className="space-y-1" data-testid={`list-workshop-review-titles-${id}`}>
+                          <p className="text-[10px] uppercase tracking-wide text-amber-300">Original review titles at 8.5 or above</p>
+                          {row.reviewTitles.filter((item) => isPresentableReviewTitle(item)).map((item) => (
+                            <button
+                              key={item.title}
+                              type="button"
+                              className={`w-full text-left rounded border px-2 py-1 text-[11px] ${
+                                row.proposed === item.title
+                                  ? "border-emerald-500 bg-emerald-500/15 text-emerald-200"
+                                  : "border-gray-600 bg-gray-950 text-white hover:border-amber-500"
+                              }`}
+                              onClick={() => {
+                                const alreadyChosen = titleWorkshopRowsRef.current[id]?.proposed === item.title;
+                                if (alreadyChosen) {
+                                  void applyChosenTitleForBook(id, item.title);
+                                  return;
+                                }
+                                titleWorkshopRowsRef.current = {
+                                  ...titleWorkshopRowsRef.current,
+                                  [id]: { ...(titleWorkshopRowsRef.current[id] || { proposed: "", searching: false, error: null }), proposed: item.title, error: null },
+                                };
+                                setTitleWorkshopRows((prev) => ({
+                                  ...prev,
+                                  [id]: { ...(prev[id] || { proposed: "", searching: false, error: null }), proposed: item.title, error: null },
+                                }));
+                              }}
+                              data-testid={`button-pick-review-title-${id}`}
+                            >
+                              <span className="font-semibold">{item.craftScore.toFixed(1)}</span> {item.title}
+                              {row.proposed === item.title ? <span className="block text-[10px] text-emerald-300">Selected · click again to apply</span> : null}
+                              {item.why ? <span className="block text-[10px] text-gray-400">{item.why}</span> : null}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {row?.error && <p className="text-[10px] text-red-400">{workshopErrorMessage(row.error)}</p>}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="mt-auto h-7 text-[11px] border-amber-500/60 text-amber-300 hover:bg-amber-500/10"
+                        disabled={titleWorkshopBusy}
+                        onClick={() => searchBetterTitleForWorkshopBook(id)}
+                        data-testid={`button-search-better-title-${id}`}
+                      >
+                        {row?.searching ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Search className="w-3 h-3 mr-1" />}
+                        Search for a better title
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!previewDraft} onOpenChange={(open) => { if (!open) { if (previewAutoSaveTimer.current) clearTimeout(previewAutoSaveTimer.current); userEditedTitleRef.current = false; lastSavedDraftIdRef.current = null; setPreviewDraft(null); setPreviewTitleMismatch(false); setPreviewSavingTitle(false); setPreviewGeneratingOverlay(false); setPreviewTitleCutoff(null); setPreviewOverlayMode(null); setPreviewGeneratedTitles([]); } }}>
         <DialogContent className="max-w-2xl p-0 overflow-hidden bg-gray-950 border-gray-700 max-h-[95vh] overflow-y-auto" data-testid="dialog-cover-preview">
           <div className="flex flex-col items-center">
             {previewDraft && coverReviewHasImage(previewDraft) && (
@@ -5477,6 +7018,7 @@ export default function BatchCoverReview() {
                 data-testid="img-cover-preview"
               />
             )}
+            <CoverTitleSourceLine draft={previewDraft} variant="inline" />
             <div className="w-full p-4 space-y-3 border-t border-gray-800">
               <div className="bg-gray-900 rounded p-3 border border-gray-700">
                 <div className="flex flex-wrap gap-2 text-xs text-gray-300 mb-2">
@@ -5485,7 +7027,7 @@ export default function BatchCoverReview() {
                   <span>ID: {previewDraft?.id}</span>
                   <span className="text-gray-600">|</span>
                   <span className="text-blue-300">{previewDraft?.coverStyleId ? (allStyleNames[previewDraft.coverStyleId] || previewDraft.coverStyleId) : "No style"}</span>
-                  {previewDraft?.backgroundUrl && (
+                  {hasCleanCoverBackground(previewDraft || {}) && (
                     <>
                       <span className="text-gray-600">|</span>
                       <span className="text-green-400">Has clean background</span>
@@ -5769,104 +7311,107 @@ export default function BatchCoverReview() {
 
                   <button
                     className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-purple-700 hover:bg-purple-600 text-white rounded font-medium text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                    disabled={previewGeneratingOverlay || !previewDraft?.backgroundUrl || previewSavingTitle || !previewOverlayMode}
-                    title={!previewDraft?.backgroundUrl ? "No clean background available" : !previewOverlayMode ? "Select a cover title option above" : "Generate AI title overlay on cover"}
-                    onClick={async () => {
-                      if (!previewDraft || !previewOverlayMode) return;
-                      if (previewEditTitle.trim() !== previewDraft.title && previewEditTitle.trim().length > 0) {
-                        try {
-                          const res = await apiRequest("PATCH", `/api/content-studio/drafts/${previewDraft.id}`, {
-                            title: previewEditTitle.trim(),
-                          });
-                          const updated = await res.json();
-                          setPreviewDraft((prev) => prev ? { ...prev, title: updated.title } : null);
-                          queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
-              queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts", "published"] });
-                        } catch {
-                          toast({ title: "Error", description: "Failed to save title before generating.", variant: "destructive" });
-                          return;
-                        }
-                      }
-                      setPreviewGeneratingOverlay(true);
-                      try {
-                        const titleToUse = previewEditTitle.trim() || previewDraft.title || "";
-                        const titleWords = titleToUse.split(/\s+/).filter((w: string) => w.length > 0);
-                        const hasCutoff = previewTitleCutoff !== null && previewTitleCutoff < titleWords.length;
-                        const customMainTitle = hasCutoff ? titleWords.slice(0, previewTitleCutoff).join(" ") : titleToUse;
-                        const customSubtitle = hasCutoff ? titleWords.slice(previewTitleCutoff).join(" ") : "";
-                        const res = await apiRequest("POST", `/api/content-studio/ai-title-overlay/${previewDraft.id}`, {
-                          mode: previewOverlayMode,
-                          titleSizePercent: previewTitleSize,
-                          customMainTitle,
-                          customSubtitle,
-                        });
-                        const data = await res.json();
-                        if (data.coverUrl) {
-                          setPreviewDraft({ ...previewDraft, coverUrl: data.coverUrl });
-                          toast({ title: "Cover updated", description: `AI title overlay applied to ID ${previewDraft.id}` });
-                          queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
-              queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts", "published"] });
-                        }
-                      } catch {
-                        toast({ title: "Error", description: "Failed to generate AI title overlay.", variant: "destructive" });
-                      } finally {
-                        setPreviewGeneratingOverlay(false);
-                      }
-                    }}
+                    disabled={previewGeneratingOverlay || !(previewDraft?.backgroundUrl || previewDraft?.coverUrl) || previewSavingTitle || !previewOverlayMode}
+                    title={!(previewDraft?.backgroundUrl || previewDraft?.coverUrl) ? "No cover available" : !previewOverlayMode ? "Select a cover title option above" : "Generate AI title overlay on cover"}
+                    onClick={() => { void generatePreviewCoverTitle("current"); }}
                     data-testid="button-generate-overlay"
                   >
                     {previewGeneratingOverlay ? (
                       <><Loader2 className="w-4 h-4 animate-spin" /> Generating Cover Title...</>
                     ) : (
-                      <><Wand2 className="w-4 h-4" /> Generate Cover Title</>
+                      <><Wand2 className="w-4 h-4" /> {titleSourceTag("Overlay", "current")} · Generate Cover Title</>
                     )}
                   </button>
+                  {COVER_TITLE_OVERLAY_ERAS.filter((era) => era.id !== "current").map((era) => (
+                    <button
+                      key={era.id}
+                      className="w-full flex flex-col items-center justify-center gap-0.5 px-4 py-2.5 bg-purple-900 hover:bg-purple-800 text-white rounded font-medium text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      disabled={previewGeneratingOverlay || previewSavingTitle || ((era.kind === "overlay" || era.kind === "replace") && !previewOverlayMode) || (era.kind === "replace" ? !previewDraft?.coverUrl : era.kind === "embed" ? false : !(previewDraft?.backgroundUrl || previewDraft?.coverUrl))}
+                      title={(era.kind === "overlay" || era.kind === "replace") && !previewOverlayMode ? "Select a cover title option above" : era.detail}
+                      onClick={() => { void generatePreviewCoverTitle(era.id); }}
+                      data-testid={`button-generate-overlay-${era.id}`}
+                    >
+                      <span>{era.buttonLabel}</span>
+                      <span className="text-[10px] font-normal text-purple-100">{era.detail}</span>
+                    </button>
+                  ))}
+                  <p className="text-[10px] uppercase tracking-wider text-amber-300 font-bold pt-1">Title design experiments</p>
+                  {COVER_TITLE_DESIGN_EXPERIMENTS.map((experiment) => (
+                    <button
+                      key={`${experiment.paintPath}-${experiment.source}`}
+                      className="w-full flex flex-col items-center justify-center gap-0.5 px-4 py-2.5 bg-amber-800 hover:bg-amber-700 text-white rounded font-medium text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      disabled={previewGeneratingOverlay || previewSavingTitle || (experiment.paintPath === "overlay" && (!previewOverlayMode || !(previewDraft?.backgroundUrl || previewDraft?.coverUrl)))}
+                      title={experiment.detail}
+                      onClick={() => { void generatePreviewDesignExperiment(experiment.source, experiment.paintPath, experiment.buttonLabel); }}
+                      data-testid={`button-preview-title-design-${experiment.paintPath}-${experiment.source}`}
+                    >
+                      <span>{experiment.buttonLabel}</span>
+                      <span className="text-[10px] font-normal text-amber-100">{experiment.detail}</span>
+                    </button>
+                  ))}
+                  <p className="text-[10px] uppercase tracking-wider text-emerald-300 font-bold pt-1">Replit history prompts (before July)</p>
+                  {REPLIT_TITLE_PROMPTS.map((entry) => (
+                    <button
+                      key={entry.id}
+                      className="w-full flex flex-col items-center justify-center gap-0.5 px-4 py-2.5 bg-emerald-900 hover:bg-emerald-800 text-white rounded font-medium text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      disabled={previewGeneratingOverlay || previewSavingTitle || (entry.kind === "overlay" && !(previewDraft?.backgroundUrl || previewDraft?.coverUrl))}
+                      title={`${entry.detail} In use: ${entry.inUse}. Model: ${replitModelNote(entry.model)}.`}
+                      onClick={() => { void generatePreviewReplitHistory(entry); }}
+                      data-testid={`button-preview-${entry.id}`}
+                    >
+                      <span>{entry.buttonLabel}</span>
+                      <span className="text-[10px] font-normal text-emerald-100">{entry.detail} Model: {replitModelNote(entry.model)}.</span>
+                    </button>
+                  ))}
 
                   {!previewOverlayMode && (
                     <p className="text-[10px] text-gray-400 text-center">Select a cover title option above to enable generation</p>
                   )}
-                  {!previewDraft?.backgroundUrl && (
+                  {!hasCleanCoverBackground(previewDraft || {}) && (
                     <div className="space-y-2">
                       <p className="text-[10px] text-amber-400 text-center">
-                        This cover was painted with its title built in (no clean background saved). Use the button below to repaint the title on the existing cover.
+                        This cover has no clean untitled background saved. Overlay will first remove the old title lettering, then paint the new title.
                       </p>
                       <button
                         className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-amber-700 hover:bg-amber-600 text-white rounded font-medium text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                        disabled={previewGeneratingOverlay || previewSavingTitle || !previewDraft?.coverUrl}
-                        title="Uses one image-AI credit. The previous cover file is kept on disk."
+                        disabled={previewGeneratingOverlay || previewSavingTitle || !previewDraft?.coverUrl || !previewOverlayMode}
+                        title={!previewOverlayMode ? "Select a cover title option above" : "Uses one image-AI credit. The previous cover file is kept on disk."}
                         data-testid="button-replace-cover-title"
-                        onClick={async () => {
-                          if (!previewDraft) return;
-                          const newTitle = (previewEditTitle.trim() || previewDraft.title || "").trim();
-                          if (!newTitle) return;
-                          if (!confirm(`Repaint the cover title as "${newTitle}"?\n\nThis uses one image-AI credit. The old cover file is kept.`)) return;
-                          setPreviewGeneratingOverlay(true);
-                          try {
-                            if (newTitle !== previewDraft.title) {
-                              await apiRequest("PATCH", `/api/content-studio/drafts/${previewDraft.id}`, { title: newTitle });
-                            }
-                            const res = await apiRequest("POST", `/api/content-studio/ai-replace-cover-title/${previewDraft.id}`, { title: newTitle });
-                            const data = await res.json();
-                            if (data.coverUrl) {
-                              setPreviewDraft({ ...previewDraft, title: newTitle, coverUrl: data.coverUrl });
-                              toast({ title: "Cover title replaced", description: `New cover saved for ID ${previewDraft.id}. Check the spelling before approving.` });
-                              queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
-                              queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts", "published"] });
-                            }
-                          } catch {
-                            toast({ title: "Error", description: "Failed to replace the cover title.", variant: "destructive" });
-                          } finally {
-                            setPreviewGeneratingOverlay(false);
-                          }
-                        }}
+                        onClick={() => { void replacePreviewCoverTitle("current"); }}
                       >
                         {previewGeneratingOverlay ? (
                           <><Loader2 className="w-4 h-4 animate-spin" /> Repainting title...</>
                         ) : (
-                          <><Wand2 className="w-4 h-4" /> Replace Title on Existing Cover (1 image credit)</>
+                          <><Wand2 className="w-4 h-4" /> {titleSourceTag("Replace", "replace:current")} · Replace Title on Existing Cover (1 image credit)</>
                         )}
                       </button>
+                      {COVER_TITLE_OVERLAY_ERAS.filter((era) => era.kind === "replace").map((era) => (
+                        <button
+                          key={era.id}
+                          className="w-full flex flex-col items-center justify-center gap-0.5 px-4 py-2.5 bg-amber-900 hover:bg-amber-800 text-white rounded font-medium text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                          disabled={previewGeneratingOverlay || previewSavingTitle || !previewDraft?.coverUrl}
+                          title={era.detail}
+                          data-testid={`button-replace-cover-title-${era.id}`}
+                          onClick={() => { void replacePreviewCoverTitle(era.id); }}
+                        >
+                          <span>{era.buttonLabel}</span>
+                          <span className="text-[10px] font-normal text-amber-100">{era.detail}</span>
+                        </button>
+                      ))}
                     </div>
+                  )}
+                  {previewDraft && (
+                    <button
+                      type="button"
+                      className="w-full text-[11px] text-gray-300 hover:text-white underline"
+                      onClick={() => {
+                        markCoverTitleDone(previewDraft.id);
+                        toast({ title: "Cover title marked done", description: `ID ${previewDraft.id} is off the Change Cover Title list.` });
+                      }}
+                      data-testid="button-preview-cover-title-done"
+                    >
+                      Cover title is done
+                    </button>
                   )}
                 </div>
               )}

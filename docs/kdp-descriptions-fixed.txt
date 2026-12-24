@@ -1,0 +1,164 @@
+CLEAN DESCRIPTIONS — UPLOAD THESE
+=================================
+Do NOT paste PROD_SYNC blocks into Amazon.
+Title on KDP: use the exact Title line only (do not repeat subtitle fragments).
+
+01. The Bookshop on Maple Street: A Small-Town Romance
+    descChars=236
+    A big-city editor relocates to a small Vermont town to save her grandmother's failing bookshop. The stubborn local carpenter hired for renovations challenges ev...
+
+02. Dancing in the Rain at Midnight: A Second-Chance Love Story
+    descChars=267
+    Two former college sweethearts — now a divorced architect and a widowed chef — reconnect at a mutual friend's wedding in Charleston. Over one transformative wee...
+
+03. The House That Remembers: A Gothic Horror Novel
+    descChars=232
+    A family inherits a Victorian mansion that seems to replay traumatic events from its 150-year history. As the walls bleed memories and rooms rearrange themselve...
+
+04. The Memory Merchant: A Cyberpunk Noir
+    descChars=244
+    In a future where memories can be extracted, edited, and sold, a black-market memory dealer stumbles onto a memory that proves a powerful politician murdered so...
+
+05. The Neighbor's Lie
+    descChars=787
+    ---WRITING_BRIEF_START--- {"targetAudience":"Women 25–54 who read Reese's Book Club and domestic suspense","marketRationale":"Domestic thrillers with unreliable...
+
+06. The Last Upload
+    descChars=770
+    ---WRITING_BRIEF_START--- {"targetAudience":"YA/crossover sci-fi readers, gaming culture fans 16–35","marketRationale":"AI/gaming anxiety + creator culture is h...
+
+07. Readathon Rivals on Paper Street
+    descChars=805
+    ---WRITING_BRIEF_START--- {"targetAudience":"Romance readers, BookTok shop romcom fans","marketRationale":"Bookstore romance is perennial; enemies-to-lovers is ...
+
+08. Letters Across the Lavender Fields: A Provence Love Story
+    descChars=228
+    An American bookshop owner inherits a crumbling estate in Provence and discovers a cache of passionate love letters from the 1940s — leading her to the elderly ...
+
+09. The Lighthouse Keeper's Promise: A Coastal Romance
+    descChars=227
+    A marine biologist stationed at a remote lighthouse meets the reclusive keeper — a man haunted by a promise to his late wife. As storms isolate them, they disco...
+
+10. Fated Threads
+    descChars=253
+    Fated Threads: A romance novel inspired by the interconnected storytelling format of 'Love Actually.' Multiple couples explore various dimensions of love—new be...
+
+11. Time Traveler's Heart: A Love Story Across Centuries
+    descChars=522
+    --- The key tasted like pennies and grief. Mara Ellery held it between her teeth because both hands were full—one with a canvas tote digging a strap into her sh...
+
+12. The House on Briar Lane
+    descChars=667
+    ---WRITING_BRIEF_START--- {"targetAudience":"Romance readers who like light paranormal / cozy ghost elements","marketRationale":"Renovation + ghost lightly tren...
+
+13. The Echo of Us
+    descChars=116
+    The Echo of Us: A romance novel modeled on the time-bending structure seen in movies like 'The Time Traveler's Wife....
+
+14. Love in Extra Innings
+    descChars=746
+    ---WRITING_BRIEF_START--- {"targetAudience":"Romance readers 25–45, sports romance and second-chance trope fans","marketRationale":"Sports romance resurgence; w...
+
+15. Forbidden Chemistry
+    descChars=556
+    --- The storm didn’t knock on Astraea Lab. Wind shoved itself against the cliffside glass like a shoulder in a crowded bar, impatient and wet and convinced it b...
+
+16. Love Beyond Algorithms
+    descChars=548
+    --- The drone found us the way mosquitoes find ankles—by heat, by breath, by the simple audacity of being alive. It hovered just beyond my balcony rail, a matte...
+
+17. The Last Transmission from Colony Seven: A Deep Space Mystery
+    descChars=235
+    When Earth receives a garbled final transmission from its most distant colony — 'They were already here when we arrived' — a rescue ship crew must travel 40 lig...
+
+18. The Cipher in the Clocktower: A Historical Whodunit
+    descChars=241
+    A 1920s librarian discovers a coded message hidden inside a clock tower's mechanism — a cipher that points to an unsolved murder from 50 years earlier. As she d...
+
+19. The Beekeeper's Secret: A Village Mystery
+    descChars=235
+    A retired schoolteacher turned amateur beekeeper discovers a human bone in her hive's foundation — unearthing a decades-old disappearance that the quiet English...
+
+20. Harvest Moon Rising: Folk Horror of the American Heartland
+    descChars=248
+    A drought-stricken farming community's desperate turn to pre-Christian harvest rituals awakens something ancient beneath the cornfields — a folk horror novel ab...
+
+21. The Dollmaker's Workshop: A Psychological Horror Story
+    descChars=231
+    A young woman takes a job cataloging a deceased dollmaker's collection, only to discover that each of the 200 dolls was modeled after a missing person — and the...
+
+22. Secrets of Hollowmere Hall
+    descChars=705
+    ---WRITING_BRIEF_START--- {"targetAudience":"Horror readers who love haunted house + literary gothic","marketRationale":"Gothic horror trending on BookTok; isol...
+
+23. The Endless Carnival
+    descChars=211
+    The Endless Carnival: A Choose-Your-Own-Nightmare Horror Experience - Inspired by the interactive storytelling style of 'Choose Your Own Adventure' books, this ...
+
+24. Static in the Deadband: The Briar Hollow Dossier
+    descChars=119
+    ---TITLE_REPAIR--- {"previousTitles":["Phantom Echoes"],"repairedAt":"2026-07-24T10:05:30.966Z"} ---END_TITLE_REPAIR---...
+
+25. Influencer Cult Wellness Retreat Mystery A Psychological Thriller About Social Media
+    descChars=136
+    Influencer Cult & Wellness Retreat Mystery: A Psychological Thriller About Social Media Manipulation, Microdosing, and Missing Attendees...
+
+26. The Women Codebreakers of WWII A historical fiction thriller set inside Bletchley Park and the U.S. Navy’s WAVES program
+    descChars=121
+    The Women Codebreakers of WWII: A historical fiction thriller set inside Bletchley Park and the U.S. Navy’s WAVES program...
+
+27. Afterlight: The Astronaut Who Brought Back the Missing Sky
+    descChars=774
+    ---WRITING_BRIEF_START--- {"targetAudience":"Literary sci-fi readers, Project Hail Mary fans","marketRationale":"High-concept 'what if' hooks perform well in sc...
+
+28. The Cartographer of Forgotten Realms: A High Fantasy Epic
+    descChars=250
+    A mapmaker's apprentice discovers that the blank spaces on ancient maps aren't empty — they're sealed kingdoms erased by a dying god's last curse. To save her c...
+
+29. The Last Dragonbinder: Chronicles of the Ember Throne
+    descChars=214
+    In a world where dragon-bonding magic has been outlawed for a century, a blacksmith's son accidentally awakens the last wild dragon and must master a forbidden ...
+
+30. The Weaver of Storms: A Tale of Elemental Magic and Rebellion
+    descChars=203
+    A young woman born with the ability to weave weather patterns into fabric discovers her power is the key to overthrowing a tyrannical king who controls his subj...
+
+31. The Midnight Librarian
+    descChars=726
+    ---WRITING_BRIEF_START--- {"targetAudience":"Book lovers, cozy fantasy fans, readers of The Invisible Library","marketRationale":"Bibliophile fantasy has loyal ...
+
+32. The Ember Bond
+    descChars=1352
+    ---WRITING_BRIEF_START--- {"targetAudience":"Romantasy readers 18–35, BookTok fantasy romance fans","marketRationale":"Romantasy is the fastest-growing fiction ...
+
+33. Thornwood Academy: The Scholarship of Shadows
+    descChars=202
+    A scholarship student at an elite academy for magic users discovers the school's prestigious entrance exam has been rigged for centuries — and the secret societ...
+
+34. The Alchemist's Heir: Blood, Gold, and the Philosopher's Burden
+    descChars=239
+    The daughter of history's greatest alchemist inherits his laboratory and his enemies. To decode his final formula — one that could heal or destroy nations — she...
+
+35. The Clockmaker's Heir
+    descChars=243
+    The Clockmaker's Heir: A fantasy-adventure drawing from the 'hero's journey' structure popularized by *The Lord of the Rings*, where a reluctant young tinkerer ...
+
+36. The Forgotten Pantheon
+    descChars=252
+    The Forgotten Pantheon: Inspired by the reincarnation and mystery-driven narrative style of *Cloud Atlas*, this fantasy novel shifts between five pivotal timeli...
+
+37. The Siege of the Iron Coast: A Sweeping Saga of War and Honor
+    descChars=212
+    Three generations of a coastal fortress family defend their homeland against an empire's relentless 40-year campaign of conquest — a sweeping epic of loyalty, b...
+
+38. Branchpoint Reverie: A Multiverse of Choice-Driven Realities
+    descChars=123
+    ---TITLE_REPAIR--- {"previousTitles":["Quantum Awakenings"],"repairedAt":"2026-07-24T10:05:30.930Z"} ---END_TITLE_REPAIR---...
+
+39. The Subscription Society A Near-Future Dystopia Where Housing, Healthcare, and Freedom Are Paywalled and Auto-Debited
+    descChars=118
+    The Subscription Society: A Near-Future Dystopia Where Housing, Healthcare, and Freedom Are Paywalled and Auto-Debited...
+
+40. Echoes of the Blackout: Humanity's Greatest Threat
+    descChars=138
+    Echoes of the Blackout: A dystopian novel inspired by the multiple POV narrative structure of books like 'World War Z' and 'The 5th Wave'....

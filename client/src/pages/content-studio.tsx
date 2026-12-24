@@ -48,6 +48,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { isExactTitleAdjustmentMatch } from "@shared/titleReminderMatch";
 import { apiRequest } from "@/lib/queryClient";
 import { ensureCoverPreviewFontsLoaded } from "@/lib/coverPreviewFonts";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -632,7 +633,7 @@ function ContentStudioMain() {
 
   const runFullLibraryTitleSearch = async () => {
     const confirmed = confirm(
-      "Search every eligible book title on the web?\n\nThis checks all non-classic books against Open Library, Google Books, Amazon, Barnes & Noble, Goodreads, Apple Books, the Internet Archive, and the Library of Congress, and keeps the saved collision list. Classic reprints are skipped. No titles are renamed. This can take a while.",
+      "Search every eligible book title on the web?\n\nThis checks all eligible fiction and non-school books against Open Library, Google Books, Amazon, Barnes & Noble, Goodreads, Apple Books, the Internet Archive, and the Library of Congress, and keeps the saved collision list. Classic reprints and educational books are skipped. No titles are renamed. This can take a while.",
     );
     if (!confirmed) return;
     const adminToken = localStorage.getItem("ebgz_admin_token") || "";
@@ -3976,7 +3977,7 @@ function ContentStudioMain() {
                     className="border-amber-400/50 text-amber-100 hover:bg-amber-900/40 h-7 text-xs"
                     data-testid="link-cover-review-title-adjustments"
                   >
-                    Open in Cover Review (Group Retitle)
+                    Open in Cover Review
                   </Button>
                 </a>
                 <Button
@@ -4004,7 +4005,7 @@ function ContentStudioMain() {
               </div>
             </div>
             <p className="text-xs text-amber-100/70 leading-relaxed">
-              Search All Titles on the Web checks every eligible non-classic book against Open Library, Google Books, Amazon, Barnes & Noble, Goodreads, Apple Books, the Internet Archive, and the Library of Congress, plus the saved collision list. Classic reprints are skipped. Nothing is renamed until you run Group AI Retitle.
+              Search All Titles on the Web checks every eligible fiction and non-school book against Open Library, Google Books, Amazon, Barnes & Noble, Goodreads, Apple Books, the Internet Archive, and the Library of Congress, plus the saved collision list. Classic reprints and educational books are skipped. Nothing is renamed until you review titles and apply them.
             </p>
             {onlineTitleSearch?.running && (
               <p className="text-[11px] text-blue-200/80">
@@ -4030,8 +4031,14 @@ function ContentStudioMain() {
                   >
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <Badge className={item.risk === "high" ? "bg-red-500/20 text-red-300 border-red-500/40 text-[10px]" : "bg-amber-500/20 text-amber-200 border-amber-500/40 text-[10px]"}>
-                          {item.risk === "high" ? "High Risk" : "Needs Review"}
+                        <Badge className={
+                          isExactTitleAdjustmentMatch(item)
+                            ? "bg-violet-500/20 text-violet-200 border-violet-500/40 text-[10px]"
+                            : item.risk === "high"
+                              ? "bg-red-500/20 text-red-300 border-red-500/40 text-[10px]"
+                              : "bg-amber-500/20 text-amber-200 border-amber-500/40 text-[10px]"
+                        }>
+                          {isExactTitleAdjustmentMatch(item) ? "Exact Match" : item.risk === "high" ? "High Risk" : "Needs Review"}
                         </Badge>
                         <span className="font-serif font-medium text-amber-100">
                           #{item.draftId} {item.title}
@@ -4692,9 +4699,15 @@ function ContentStudioMain() {
                                     const rem = titleReminderByDraftId.get(draft.id)!;
                                     return (
                                       <div className="mt-1" title={rem.reason}>
-                                        <Badge className={rem.risk === "high" ? "bg-red-500/20 text-red-300 border-red-500/40 text-[10px]" : "bg-amber-500/20 text-amber-200 border-amber-500/40 text-[10px]"}>
+                                        <Badge className={
+                                          isExactTitleAdjustmentMatch(rem)
+                                            ? "bg-violet-500/20 text-violet-200 border-violet-500/40 text-[10px]"
+                                            : rem.risk === "high"
+                                              ? "bg-red-500/20 text-red-300 border-red-500/40 text-[10px]"
+                                              : "bg-amber-500/20 text-amber-200 border-amber-500/40 text-[10px]"
+                                        }>
                                           <AlertTriangle className="h-2.5 w-2.5 mr-1" />
-                                          {rem.risk === "high" ? "Title collision risk" : "Title may need adjustment"}
+                                          {isExactTitleAdjustmentMatch(rem) ? "Exact title match" : rem.risk === "high" ? "Title collision risk" : "Title may need adjustment"}
                                         </Badge>
                                       </div>
                                     );
@@ -5218,9 +5231,15 @@ function ContentStudioMain() {
                                     const rem = titleReminderByDraftId.get(draft.id)!;
                                     return (
                                       <div className="mt-1" title={rem.reason}>
-                                        <Badge className={rem.risk === "high" ? "bg-red-500/20 text-red-300 border-red-500/40 text-[10px]" : "bg-amber-500/20 text-amber-200 border-amber-500/40 text-[10px]"}>
+                                        <Badge className={
+                                          isExactTitleAdjustmentMatch(rem)
+                                            ? "bg-violet-500/20 text-violet-200 border-violet-500/40 text-[10px]"
+                                            : rem.risk === "high"
+                                              ? "bg-red-500/20 text-red-300 border-red-500/40 text-[10px]"
+                                              : "bg-amber-500/20 text-amber-200 border-amber-500/40 text-[10px]"
+                                        }>
                                           <AlertTriangle className="h-2.5 w-2.5 mr-1" />
-                                          {rem.risk === "high" ? "Title collision risk" : "Title may need adjustment"}
+                                          {isExactTitleAdjustmentMatch(rem) ? "Exact title match" : rem.risk === "high" ? "Title collision risk" : "Title may need adjustment"}
                                         </Badge>
                                       </div>
                                     );

@@ -77,6 +77,14 @@ export function isClassicOrPublicDomainGenre(genre: string | null | undefined): 
   return g.startsWith("classic");
 }
 
+const OWN_CATALOG_AUTHOR_RE = /\bdamond\s+morris\b|\bmorris,\s*damond\b|\bebookgamez\b/i;
+
+/** Our own published listings are not outside collisions. */
+export function isOwnCatalogAuthor(authors: string[] | null | undefined, extraText?: string | null): boolean {
+  const blob = [...(authors || []), extraText || ""].join(" ");
+  return OWN_CATALOG_AUTHOR_RE.test(blob);
+}
+
 function wordSet(normalized: string): Set<string> {
   return new Set(normalized.split(" ").filter((w) => w.length > 2));
 }
@@ -118,7 +126,10 @@ export function classifyTitleMatch(ours: string, theirs: string): "exact" | "nea
   if (a === b) return "exact";
   // Plural / tiny variant: "star whale" vs "star whales"
   if (a.replace(/s\b/g, "") === b.replace(/s\b/g, "") && a.length >= 10) return "near";
-  if (a.length >= 10 && (b.includes(a) || a.includes(b))) return "near";
+  // A short published title such as "Wait" or "The Temple" must not block a longer original title.
+  const shorter = a.length <= b.length ? a : b;
+  const longer = a.length <= b.length ? b : a;
+  if (shorter.length >= 16 && wordSet(shorter).size >= 3 && longer.includes(shorter)) return "near";
   if (hasSharedSignaturePhrase(a, b)) return "near";
   const aw = wordSet(a);
   const bw = [...wordSet(b)];
@@ -237,7 +248,44 @@ async function searchGoogleBooks(
     .filter((record) => record.title);
 }
 
-async function searchAmazon(query: string, limit: number): Promise<CatalogRecord[]> {
+function decodeHtmlEntities(value: string): string {
+  return value
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function parseAmazonSearchResults(html: string, limit: number): CatalogRecord[] {
+  const records: CatalogRecord[] = [];
+  const seen = new Set<string>();
+  const blocks = (html || "").split('data-component-type="s-search-result"').slice(1);
+  for (const block of blocks) {
+    const heading = block.match(/<h2[^>]*>([\s\S]*?)<\/h2>/i);
+    const title = decodeHtmlEntities((heading?.[1] || "").replace(/<[^>]+>/g, " "));
+    if (!title || /^(results|more results|skip to|keyboard shortcuts)$/i.test(title)) continue;
+    const key = title.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const authorMatch =
+      block.match(/class="a-size-base(?:-plus)? a-link-normal[^"]*"[^>]*>([^<]+)</i) ||
+      block.match(/by\s*<\/span>\s*<a[^>]*>([^<]+)</i);
+    const author = decodeHtmlEntities(authorMatch?.[1] || "");
+    const usableAuthor = /^(kindle|kindle edition|audiobook|audible|paperback|hardcover)$/i.test(author)
+      ? ""
+      : author;
+    records.push({ title, authors: usableAuthor ? [usableAuthor] : [] });
+    if (records.length >= limit) break;
+  }
+  return records;
+}
+
+async function searchAmazonAutocomplete(query: string, limit: number): Promise<CatalogRecord[]> {
   const url =
     "https://completion.amazon.com/api/2017/suggestions?mid=ATVPDKIKX0DER&alias=stripbooks&prefix=" +
     encodeURIComponent(query) +
@@ -247,6 +295,27 @@ async function searchAmazon(query: string, limit: number): Promise<CatalogRecord
   return (j.suggestions || [])
     .map((item) => ({ title: item.value || "", authors: [] as string[] }))
     .filter((record) => record.title);
+}
+
+async function searchAmazon(query: string, limit: number): Promise<CatalogRecord[]> {
+  try {
+    const url =
+      "https://www.amazon.com/s?k=" +
+      encodeURIComponent(query) +
+      "&i=stripbooks";
+    const response = await fetchCatalog(url, "Amazon", {
+      Accept: "text/html,application/xhtml+xml",
+    });
+    const html = await response.text();
+    if (/captcha|robot check|enter the characters you see/i.test(html)) {
+      throw new Error("Amazon search was blocked");
+    }
+    const results = parseAmazonSearchResults(html, Math.min(limit, 24));
+    if (results.length > 0) return results;
+  } catch {
+    // Fall back to Amazon book suggestions if the full search page is unavailable.
+  }
+  return searchAmazonAutocomplete(query, limit);
 }
 
 async function searchBarnesAndNoble(query: string, limit: number): Promise<CatalogRecord[]> {
@@ -464,6 +533,7 @@ export async function checkTitleOriginality(
     const collisions: ExternalTitleHit[] = [];
     const sourcesChecked: string[] = [];
     const sourceErrors: string[] = [];
+    const ownMatchTitles = new Set<string>();
 
     for (let index = 0; index < results.length; index++) {
       const result = results[index];
@@ -476,6 +546,10 @@ export async function checkTitleOriginality(
       for (const record of result.value) {
         const kind = classifyTitleMatch(cleaned, record.title);
         if (!kind) continue;
+        if (isOwnCatalogAuthor(record.authors, record.title)) {
+          ownMatchTitles.add(normalizeTitleForOriginality(record.title));
+          continue;
+        }
         collisions.push({
           source: catalog.id,
           title: record.title,
@@ -483,6 +557,15 @@ export async function checkTitleOriginality(
           year: record.year ?? null,
           matchKind: kind,
         });
+      }
+    }
+
+    if (ownMatchTitles.size > 0) {
+      for (let index = collisions.length - 1; index >= 0; index--) {
+        const hit = collisions[index];
+        if ((hit.authors || []).length === 0 && ownMatchTitles.has(normalizeTitleForOriginality(hit.title))) {
+          collisions.splice(index, 1);
+        }
       }
     }
 

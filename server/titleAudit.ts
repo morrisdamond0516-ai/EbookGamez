@@ -1,7 +1,7 @@
 /**
  * Zero-cost Library Title Audit & Persistent Reminder Store.
  *
- * Scans all non-classic books in draft_ebooks for:
+ * Scans all non-classic, non-educational books in draft_ebooks for:
  *  1. Trademark / franchise risks (e.g., "Forgotten Realms")
  *  2. Major bestseller lookalikes (e.g., "The Midnight Librarian" vs "The Midnight Library")
  *  3. Verified exact & crowded market collisions from Amazon/Goodreads/B&N/Penguin research
@@ -11,17 +11,19 @@
  *     Barnes & Noble, Goodreads, Apple Books, Internet Archive, Library of Congress
  *
  * Results are stored in app_settings (key = "title_adjustment_reminders") so Content Studio
- * and Cover Review load instantly at $0 API cost. AI retitling ONLY runs when the user
- * explicitly triggers Group AI Retitle in Cover Review.
+ * and Cover Review load instantly at $0 API cost. Titles change only after the user
+ * reviews them in the title window and clicks Apply.
  */
 import { sql } from "drizzle-orm";
 import { db } from "./storage";
 import { draftEbooks } from "@shared/schema";
+import { isEducationalDraft } from "@shared/educationalBookQuality";
 import {
   TITLE_CATALOG_COUNT,
   catalogSourceLabel,
   checkTitleOriginality,
   isClassicOrPublicDomainGenre,
+  isOwnCatalogAuthor,
   normalizeTitleForOriginality,
 } from "./titleOriginality";
 
@@ -340,16 +342,27 @@ export function detectTruncatedOrStuffedTitle(title: string): string | null {
 /**
  * Run deterministic + verified market collision evaluation on a single draft title ($0 cost).
  */
+/** School / textbook / schoolbook titles are standard course names and stay off the reminder list. */
+export function isEducationalTitleAuditDraft(opts: {
+  genre?: string | null;
+  description?: string | null;
+}): boolean {
+  if (isEducationalDraft(opts)) return true;
+  const genre = (opts.genre || "").trim().toLowerCase();
+  return genre.includes("education") || genre.includes("schoolbook");
+}
+
 export function evaluateSingleTitleDeterministic(draft: {
   id: number;
   title: string | null;
   genre: string | null;
   status: string | null;
+  description?: string | null;
 }): TitleReminderItem | null {
   const title = (draft.title || "").trim();
   const genre = (draft.genre || "General").trim();
   const status = (draft.status || "draft").trim();
-  if (!title || isClassicOrPublicDomainGenre(genre)) return null;
+  if (!title || isClassicOrPublicDomainGenre(genre) || isEducationalTitleAuditDraft(draft)) return null;
 
   const norm = stripApostrophesForMatch(title);
   const now = new Date().toISOString();
@@ -423,6 +436,56 @@ export function evaluateSingleTitleDeterministic(draft: {
   return null;
 }
 
+/** Drop our own Damond Morris / EbookGamez catalog hits from a saved reminder. */
+export function stripOwnAuthorReminder(item: TitleReminderItem): TitleReminderItem | null {
+  const keepPart = (part: string) => part.trim() && !isOwnCatalogAuthor([], part);
+  const reason = (item.reason || "")
+    .split(/\s*;\s*/)
+    .filter(keepPart)
+    .join("; ")
+    .trim();
+  const matchedExternal = (item.matchedExternal || "")
+    .split(/\s*\|\s*/)
+    .filter(keepPart)
+    .join(" | ")
+    .trim();
+
+  if (!reason) return null;
+
+  return {
+    ...item,
+    reason,
+    matchedExternal: matchedExternal || undefined,
+  };
+}
+
+export function stripOwnAuthorReminders(items: TitleReminderItem[]): TitleReminderItem[] {
+  return items
+    .map((item) => stripOwnAuthorReminder(item))
+    .filter((item): item is TitleReminderItem => Boolean(item));
+}
+
+export function stripEducationalReminders(
+  items: TitleReminderItem[],
+  educationalDraftIds?: Set<number>,
+): TitleReminderItem[] {
+  return items.filter((item) => {
+    if (educationalDraftIds?.has(item.draftId)) return false;
+    return !isEducationalTitleAuditDraft({ genre: item.genre });
+  });
+}
+
+async function loadEducationalTitleAuditDraftIds(): Promise<Set<number>> {
+  const rows = await db
+    .select({
+      id: draftEbooks.id,
+      genre: draftEbooks.genre,
+      description: draftEbooks.description,
+    })
+    .from(draftEbooks);
+  return new Set(rows.filter((row) => isEducationalTitleAuditDraft(row)).map((row) => row.id));
+}
+
 async function ensureAppSettingsTable(): Promise<void> {
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS app_settings (
@@ -443,14 +506,20 @@ export async function loadTitleAuditStore(): Promise<TitleAuditStore | null> {
     if (!row?.value) return null;
     const parsed = JSON.parse(row.value) as TitleAuditStore;
     if (!Array.isArray(parsed.items)) return null;
-    return {
+    const educationalDraftIds = await loadEducationalTitleAuditDraftIds();
+    const items = stripEducationalReminders(stripOwnAuthorReminders(parsed.items), educationalDraftIds);
+    const store: TitleAuditStore = {
       scannedAt: parsed.scannedAt || new Date().toISOString(),
       totalScanned: Number(parsed.totalScanned) || 0,
-      items: parsed.items,
+      items,
       dismissedDraftIds: Array.isArray(parsed.dismissedDraftIds) ? parsed.dismissedDraftIds : [],
       scanScope: parsed.scanScope || "deterministic_and_verified",
       onlineResearch: parsed.onlineResearch,
     };
+    if (JSON.stringify(items) !== JSON.stringify(parsed.items)) {
+      await saveTitleAuditStore(store);
+    }
+    return store;
   } catch (err) {
     console.error("[TitleAudit] Failed to load saved reminders:", err);
     return null;
@@ -500,8 +569,8 @@ export async function clearTitleRemindersForDrafts(draftIds: number[]): Promise<
 }
 
 /**
- * Scan all non-classic books in draft_ebooks at $0 AI cost and save reminders in app_settings.
- * When includeExternalCatalog is true, checks titles across the full non-classic
+ * Scan all non-classic, non-educational books in draft_ebooks at $0 AI cost and save reminders in app_settings.
+ * When includeExternalCatalog is true, checks titles across the eligible
  * library against the public book catalogs and stores in TITLE_CATALOGS.
  */
 export type TitleOnlineProgress = {
@@ -528,22 +597,25 @@ export async function runLibraryTitleAudit(options?: {
       title: draftEbooks.title,
       genre: draftEbooks.genre,
       status: draftEbooks.status,
+      description: draftEbooks.description,
     })
     .from(draftEbooks);
 
-  const nonClassic = rows.filter((r) => !isClassicOrPublicDomainGenre(r.genre));
+  const eligible = rows.filter(
+    (r) => !isClassicOrPublicDomainGenre(r.genre) && !isEducationalTitleAuditDraft(r),
+  );
   const flaggedById = new Map<number, TitleReminderItem>();
   const now = new Date().toISOString();
 
   // Pass 1: Deterministic + verified market collision rules ($0, instant)
-  for (const draft of nonClassic) {
+  for (const draft of eligible) {
     const hit = evaluateSingleTitleDeterministic(draft);
     if (hit) flaggedById.set(draft.id, hit);
   }
 
   // Pass 2: Internal exact-title duplicates (respecting extended subtitles as distinct books)
   const seenFullTitles = new Map<string, { id: number; title: string }[]>();
-  for (const draft of nonClassic) {
+  for (const draft of eligible) {
     const normFull = normalizeTitleForOriginality(draft.title || "");
     if (!normFull) continue;
     const arr = seenFullTitles.get(normFull) || [];
@@ -557,7 +629,7 @@ export async function runLibraryTitleAudit(options?: {
     for (let i = 1; i < sorted.length; i++) {
       const dup = sorted[i];
       if (!flaggedById.has(dup.id)) {
-        const draftRow = nonClassic.find((d) => d.id === dup.id)!;
+        const draftRow = eligible.find((d) => d.id === dup.id)!;
         flaggedById.set(dup.id, {
           draftId: dup.id,
           title: dup.title,
@@ -575,7 +647,7 @@ export async function runLibraryTitleAudit(options?: {
 
   // Preserve any previously discovered external_catalog_match items whose title hasn't changed
   if (existing && !includeExternalCatalog) {
-    const draftTitleById = new Map(nonClassic.map((d) => [d.id, d]));
+    const draftTitleById = new Map(eligible.map((d) => [d.id, d]));
     for (const prev of existing.items) {
       if (prev.reasonCode !== "external_catalog_match") continue;
       if (flaggedById.has(prev.draftId)) continue;
@@ -594,7 +666,7 @@ export async function runLibraryTitleAudit(options?: {
 
   // Pass 3 (optional, still $0 AI cost): public catalog and store lookup
   if (includeExternalCatalog) {
-    const catalogCandidates = nonClassic
+    const catalogCandidates = eligible
       .filter((d) => (d.title || "").trim().length >= 4)
       .sort((a, b) => b.id - a.id);
 
@@ -638,9 +710,10 @@ export async function runLibraryTitleAudit(options?: {
             else failedTitles++;
             if (reachableSources.length === TITLE_CATALOG_COUNT) checkedBothCatalogs++;
             else if (reachableSources.length > 0) partialTitles++;
-            if (!res.ok && res.collisions.length > 0) {
-              const exact = res.collisions.find((c) => c.matchKind === "exact");
-              const top = exact || res.collisions[0];
+            const foreignCollisions = res.collisions.filter((collision) => !isOwnCatalogAuthor(collision.authors));
+            if (foreignCollisions.length > 0) {
+              const exact = foreignCollisions.find((c) => c.matchKind === "exact");
+              const top = exact || foreignCollisions[0];
               const authorStr = top.authors?.length ? ` by ${top.authors[0]}` : "";
               const catalogLabel = catalogSourceLabel(top.source);
               const onlineReason = `Online catalog match found in ${catalogLabel}: "${top.title}"${authorStr}`;
@@ -684,7 +757,7 @@ export async function runLibraryTitleAudit(options?: {
     };
 
     if (existing) {
-      const currentDraftById = new Map(nonClassic.map((draft) => [draft.id, draft]));
+      const currentDraftById = new Map(eligible.map((draft) => [draft.id, draft]));
       for (const previous of existing.items) {
         if (previous.reasonCode !== "external_catalog_match" || flaggedById.has(previous.draftId)) continue;
         if (onlineCheckedDraftIds.has(previous.draftId)) continue;
@@ -701,18 +774,18 @@ export async function runLibraryTitleAudit(options?: {
   }
 
   // Sort: high risk first, then newest draft ID first
-  const items = [...flaggedById.values()].sort((a, b) => {
+  const items = stripEducationalReminders(stripOwnAuthorReminders([...flaggedById.values()])).sort((a, b) => {
     if (a.risk !== b.risk) return a.risk === "high" ? -1 : 1;
     return b.draftId - a.draftId;
   });
 
   const store: TitleAuditStore = {
     scannedAt: now,
-    totalScanned: nonClassic.length,
+    totalScanned: eligible.length,
     items,
     dismissedDraftIds,
     scanScope: includeExternalCatalog
-      ? onlineResearch?.requestedTitles === nonClassic.filter((d) => (d.title || "").trim().length >= 4).length &&
+      ? onlineResearch?.requestedTitles === eligible.filter((d) => (d.title || "").trim().length >= 4).length &&
         onlineResearch.checkedBothCatalogs === onlineResearch.requestedTitles &&
         onlineResearch.failedTitles === 0
         ? "full_external_catalog"

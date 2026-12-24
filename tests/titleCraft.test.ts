@@ -2,9 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { extractCleanTitle } from "../server/contentStudio";
 import {
   buildTitleCraftPromptGuide,
+  buildTitleSearchRoundBrief,
   critiqueTitleCandidates,
   evaluateTitleDeterministically,
   extractDistinctiveTitleWords,
+  extractTitleHooksFromBook,
+  findBookSupportForTitleWord,
+  findTitleWordsMissingFromBook,
   titleReusesForbiddenWord,
 } from "../server/titleCraft";
 import { CHILD_AUDIENCE_PROFILES } from "../shared/childrensBookProfiles";
@@ -69,7 +73,85 @@ describe("buildTitleCraftPromptGuide", () => {
     const guide = buildTitleCraftPromptGuide("Children's Fiction", CHILD_AUDIENCE_PROFILES["toddler-2-3"]);
     expect(guide).toContain("Dragons Love Tacos");
     expect(guide).toContain("GREETING-CARD TEST");
+    expect(guide).toContain("READER CLARITY");
+    expect(guide).toContain("SPECIFIC TO THIS BOOK");
+    expect(guide).toContain("BEAUTY, GRACE, ELEGANCE, AND MEANING");
+    expect(guide).toContain("WORD TRUTH");
+    expect(guide).toContain("WORD FITNESS");
+    expect(guide).toContain("POETIC SYNONYMS");
+    expect(guide).toContain("The Midnight Librarian");
     expect(guide).not.toContain("3–18 words");
+  });
+});
+
+describe("title word truth and graceful word choice", () => {
+  const midnightBook = `${"The midnight librarian kept the lost endings in the archive. ".repeat(8)}`;
+  const clockworkBook = `${"The clockwork forest turned with hidden gears while the fox listened for the engine under the trees. ".repeat(6)}`;
+  const romanceBook = `${"Love letters waited in the plaster walls of the house on Briar Lane. ".repeat(8)}`;
+
+  it("rejects distinctive title words that the manuscript does not contain", () => {
+    expect(findTitleWordsMissingFromBook("Where the Trees Have Gears", midnightBook)).toContain("gears");
+    const check = evaluateTitleDeterministically("The Engine Beneath the Trees", {
+      genre: "Fantasy",
+      bookText: midnightBook,
+    });
+    expect(check.ok).toBe(false);
+    expect(check.reasons.join(" ")).toMatch(/not found in this book/i);
+  });
+
+  it("allows a faithful poetic synonym when the book contains the supporting word", () => {
+    const forestBook = `${"The clockwork forest turned while the fox listened under the trees. ".repeat(8)}`;
+    expect(findTitleWordsMissingFromBook("The Clockwork Woods", forestBook)).toEqual([]);
+    expect(findBookSupportForTitleWord(forestBook, "woods")).toBe("forest");
+    const allowed = evaluateTitleDeterministically("The Clockwork Woods", {
+      genre: "Children's Fiction",
+      bookText: forestBook,
+    });
+    expect(allowed.ok).toBe(true);
+
+    expect(findTitleWordsMissingFromBook("The Library That Lost Its Endings", midnightBook)).toEqual([]);
+    expect(findBookSupportForTitleWord(midnightBook, "library")).toBe("archive");
+    const libraryTitle = evaluateTitleDeterministically("The Library That Lost Its Endings", {
+      genre: "Fantasy",
+      bookText: midnightBook,
+    });
+    expect(libraryTitle.ok).toBe(true);
+  });
+
+  it("still rejects a poetic-sounding word that has no synonym support in the book", () => {
+    expect(findTitleWordsMissingFromBook("The Marble Letters of Briar Lane", romanceBook)).toContain("marble");
+    const check = evaluateTitleDeterministically("The Marble Letters of Briar Lane", {
+      genre: "Romance",
+      bookText: romanceBook,
+    });
+    expect(check.ok).toBe(false);
+  });
+
+  it("accepts true beautiful words such as midnight and librarian", () => {
+    const check = evaluateTitleDeterministically("The Midnight Librarian", {
+      genre: "Fantasy",
+      bookText: midnightBook,
+    });
+    expect(check.ok).toBe(true);
+    expect(findTitleWordsMissingFromBook("The Midnight Librarian", midnightBook)).toEqual([]);
+  });
+
+  it("allows a manuscript word such as plaster when the romance book actually contains it", () => {
+    expect(findTitleWordsMissingFromBook("Love Letters in the Plaster", romanceBook)).toEqual([]);
+    const check = evaluateTitleDeterministically("Love Letters in the Plaster", {
+      genre: "Romance",
+      bookText: romanceBook,
+    });
+    expect(check.ok).toBe(true);
+  });
+
+  it("still requires gears to be true to the book before beauty is judged", () => {
+    expect(findTitleWordsMissingFromBook("Where the Trees Have Gears", clockworkBook)).toEqual([]);
+    const check = evaluateTitleDeterministically("Where the Trees Have Gears", {
+      genre: "Children's Fiction",
+      bookText: clockworkBook,
+    });
+    expect(check.ok).toBe(true);
   });
 });
 
@@ -86,6 +168,14 @@ describe("critiqueTitleCandidates fail-closed editorial gate", () => {
                     reviews: [
                       {
                         title: "Winter Bells at the Window",
+                        readerClarity: 6,
+                        specificity: 5,
+                        toneFit: 7,
+                        sayability: 8,
+                        coverFit: 7,
+                        restraint: 6,
+                        beauty: 6,
+                        wordMeaning: 5,
                         senseAndGrammar: 9,
                         poeticCraft: 8,
                         originalityAndTwist: 5,
@@ -95,12 +185,20 @@ describe("critiqueTitleCandidates fail-closed editorial gate", () => {
                       },
                       {
                         title: "Don't Wake the Gingerbread Bear!",
+                        readerClarity: 9,
+                        specificity: 9,
+                        toneFit: 9,
+                        sayability: 9,
+                        coverFit: 9,
+                        restraint: 9,
+                        beauty: 9,
+                        wordMeaning: 9,
                         senseAndGrammar: 9,
                         poeticCraft: 9,
                         originalityAndTwist: 9,
                         genreAndCoverFit: 9,
                         verdict: "pass",
-                        reason: "Playful twist, instant smile, and strong read-aloud snap.",
+                        reason: "A stranger can tell this is a playful children's book about this bear.",
                       },
                     ],
                   }),
@@ -127,6 +225,53 @@ describe("critiqueTitleCandidates fail-closed editorial gate", () => {
     expect(reviews.get("winter bells at the window")?.verdict).toBe("reject");
     expect(reviews.get("don't wake the gingerbread bear!")?.verdict).toBe("pass");
     expect(reviews.get("don't wake the gingerbread bear!")?.average).toBe(9);
+    expect(reviews.get("don't wake the gingerbread bear!")?.beauty).toBe(9);
+    expect(reviews.get("don't wake the gingerbread bear!")?.wordMeaning).toBe(9);
+  });
+
+  it("rejects a title whose words lack beauty or manuscript meaning even if the model marks verdict as pass", async () => {
+    const mockClient = {
+      chat: {
+        completions: {
+          create: vi.fn(async () => ({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    reviews: [
+                      {
+                        title: "Love Letters in the Plaster",
+                        readerClarity: 9,
+                        specificity: 9,
+                        toneFit: 8,
+                        sayability: 9,
+                        coverFit: 8,
+                        restraint: 8,
+                        beauty: 6,
+                        wordMeaning: 6,
+                        verdict: "pass",
+                        reason: "Plaster is in the walls, but it is not a graceful romance title word.",
+                      },
+                    ],
+                  }),
+                },
+              },
+            ],
+          })),
+        },
+      },
+    } as any;
+
+    const reviews = await critiqueTitleCandidates({
+      client: mockClient,
+      model: "gpt-6.1-sol",
+      candidates: [{ title: "Love Letters in the Plaster" }],
+      genre: "Romance",
+      bookContext: "Love letters waited in the plaster walls of the house on Briar Lane.",
+    });
+
+    expect(reviews.get("love letters in the plaster")?.verdict).toBe("reject");
+    expect(reviews.get("love letters in the plaster")?.beauty).toBe(6);
   });
 
   it("throws when the editorial critic returns empty or unreadable output", async () => {
@@ -143,6 +288,37 @@ describe("critiqueTitleCandidates fail-closed editorial gate", () => {
         bookContext: "Test concept",
       }),
     ).rejects.toThrow(/empty response/i);
+  });
+});
+
+describe("title search hooks and retry strategy", () => {
+  it("pulls distinctive names from the manuscript for later title rounds", () => {
+    const hooks = extractTitleHooksFromBook(
+      "Eleanor left letters in Wren House. Wes returned to Wren House to read Eleanor's letters.",
+    );
+    expect(hooks.some((hook) => /eleanor/i.test(hook))).toBe(true);
+    expect(hooks.some((hook) => /wren/i.test(hook))).toBe(true);
+  });
+
+  it("changes strategy after a miss and names colliding titles to avoid", () => {
+    const brief = buildTitleSearchRoundBrief({
+      round: 5,
+      hooks: ["Wren House", "Eleanor"],
+      collidingTitles: ["Love Letters for the Living"],
+    });
+    expect(brief).toMatch(/Abandon every colliding phrase/i);
+    expect(brief).toMatch(/Love Letters for the Living/);
+    expect(brief).toMatch(/Wren House/);
+  });
+
+  it("asks later rounds to enhance titles with a subtitle and a book hook", () => {
+    const brief = buildTitleSearchRoundBrief({
+      round: 4,
+      hooks: ["Wren House"],
+      collidingTitles: [],
+    });
+    expect(brief).toMatch(/subtitle/i);
+    expect(brief).toMatch(/Wren House/);
   });
 });
 

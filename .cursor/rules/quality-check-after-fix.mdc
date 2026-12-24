@@ -20,6 +20,42 @@ Any change to draft content, illustrations, covers, or status must pass the pipe
 - Promote only if pass: `npx tsx script/audit-one-draft.ts <id> --promote`
 - Structural-only (exception): `npx tsx script/audit-one-draft.ts <id> --structural-only`
 
+## Cross-platform pull / push / KDP packs
+
+When pulling or pushing manuscripts across live / Replit / Cursor, **always run pack-quality** — do not assume “published on live” means illustrations are complete.
+
+1. After a live→local pull (or before KDP export), call **`assessDraftPackQuality`** (`server/crossPlatformQuality.ts`) or `audit-one-draft.ts`.
+2. **Hard blockers** (missing cover, pending/missing chapter illustrations on visual/kids genres, truncated chapters) → **do not** write KDP `UPLOAD-*` packets.
+3. Holiday/kids exporters already refuse packaging on pack-quality FAIL (override only with explicit `--force`, not for real uploads).
+4. Pull scripts must print/write a quality report; quality fails exit non-zero / land on QUALITY HOLD.
+5. Manuscript pull alone is not enough for illustrated books — also download art via **`pullIllustrationAssetsFromLive`** (`server/pullIllustrationAssets.ts`) into `uploads/illustrations/`. Without local (or GCS) image files, Cursor admin preview shows text-only even when markers are resolved.
+
+## Marketplace / KDP / D2D covers
+
+Whenever preparing covers for **sell uploads** (KDP, Draft2Digital, Apple, Kobo, Google):
+
+1. Always run **`prepareKdpCovers`** (`server/kdpCoverPrepare.ts`) — never hand a raw AI cover as `UPLOAD-2-COVER.jpg`.
+2. Output must be storefront-ready: **1600×2560** fill crop, matte trimmed, mild sharpen/contrast for **thumbnail** clarity, sRGB JPEG.
+3. Same polished JPG goes to KDP and D2D cover slots (FRONT ONLY — no spine/back).
+4. Re-export packs after cover polish so `UPLOAD-2-COVER.jpg` is the polished file.
+
+## KDP AI-Generated Content questionnaire
+
+Always include the standard answers from **`shared/kdpAiDisclosure.ts`** / `docs/kdp-ai-disclosure.md` in paste sheets:
+
+- Used AI: **Yes**
+- Texts: Some sections, minimal/no editing — tools **Replit.AI**, **image-2.6 sunburst**
+- Images: One or a few, minimal/no editing — tools **image-2.5 sunburst**, **Replit.AI**
+- Translations: **None**
+
+## KDP Accessibility Features
+
+Always include **`shared/kdpAccessibility.ts`** / `docs/kdp-accessibility.md` in paste sheets:
+
+- Question: **Are your images accessible?** (interior informative images, not cover)
+- Illustrated books with captioned `[ILLUSTRATION: path | caption]` → **All informative images include alternative text…**
+- Text-only books → **I don't know…**
+
 ## User expectation
 
 Fixing something does not mean it is done. **Fix → quality check → then ready/publish.**

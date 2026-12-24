@@ -539,16 +539,19 @@ app.get('/objstore/covers/*', async (req, res) => {
 // Serve illustration images from Replit Object Storage.
 // New illustrations are uploaded here at generation time; old local-path illustrations
 // are migrated in the background by migrateIllustrationFiles() at startup.
+// Local Cursor (no GCS): fall back to live site and cache into uploads/illustrations/
+// so admin preview shows art after a manuscript-only pull.
 app.get('/objstore/illustrations/:filename', async (req, res) => {
   try {
     const { filename } = req.params;
-    if (!filename) return res.status(400).send("No filename");
+    if (!filename || /[\\/]/.test(filename)) return res.status(400).send("No filename");
 
     const localPath = path.join(process.cwd(), "uploads", "illustrations", filename);
     if (fs.existsSync(localPath)) {
       res.set({
         "Content-Type": "image/png",
         "Cache-Control": "public, max-age=2592000, immutable",
+        "X-Illust-Source": "local",
       });
       return res.sendFile(localPath);
     }
@@ -556,6 +559,30 @@ app.get('/objstore/illustrations/:filename', async (req, res) => {
     const { getSharedStorageClient, getObjStoreBucketName } = await import("./objectStorage");
     const bucketName = getObjStoreBucketName();
     if (!bucketName) {
+      const liveBase = (process.env.SYNC_BASE_URL || process.env.COVER_SYNC_BASE_URL || "https://ebookgamez.com").replace(
+        /\/$/,
+        "",
+      );
+      try {
+        const liveRes = await fetch(`${liveBase}/objstore/illustrations/${encodeURIComponent(filename)}`, {
+          signal: AbortSignal.timeout(60_000),
+        });
+        if (liveRes.ok) {
+          const buf = Buffer.from(await liveRes.arrayBuffer());
+          if (buf.length > 500) {
+            fs.mkdirSync(path.dirname(localPath), { recursive: true });
+            fs.writeFileSync(localPath, buf);
+            res.set({
+              "Content-Type": "image/png",
+              "Cache-Control": "public, max-age=86400",
+              "X-Illust-Source": "production-fallback",
+            });
+            return res.send(buf);
+          }
+        }
+      } catch (e: any) {
+        console.warn(`[IllustServe] Live fallback failed for ${filename}: ${e?.message || e}`);
+      }
       console.warn(`[IllustServe] Not in local uploads and object storage not configured: ${filename}`);
       return res.status(404).send("Illustration not found");
     }
@@ -572,6 +599,7 @@ app.get('/objstore/illustrations/:filename', async (req, res) => {
     res.set({
       "Content-Type": "image/png",
       "Cache-Control": "public, max-age=2592000, immutable",
+      "X-Illust-Source": "gcs",
     });
     const readStream = getSharedStorageClient().bucket(bucketName).file(`public/illustrations/${filename}`).createReadStream();
     readStream.on('error', (err: any) => {

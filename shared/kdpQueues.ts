@@ -2,7 +2,14 @@
  * KDP work queues — frozen until you expand them on purpose.
  * uploadNow = package & submit
  * fixLater  = do NOT upload; resume when you choose
+ * moneyPriority = ranked ~20 quality-screened books to upload first for profit
+ *   (see shared/kdpMoneyPriority.ts + docs/kdp-money-priority.md)
  */
+export {
+  KDP_MONEY_PRIORITY,
+  KDP_MONEY_QUALITY_HOLD,
+  getMoneyPriorityByRank,
+} from "./kdpMoneyPriority";
 
 export type KdpQueueItem = {
   draftId: number;
@@ -68,7 +75,7 @@ export const KDP_UPLOAD_NOW: KdpQueueItem[] = [
 export const KDP_FIX_LATER: KdpQueueItem[] = [
   { draftId: 825, catalogId: 730, title: "Plumbing Fundamentals", genre: "DIY", reason: "Manuscript pulled from live; still needs licensed review + disclaimer before KDP" },
   { draftId: 823, catalogId: 735, title: "HVAC Fundamentals", genre: "DIY", reason: "Manuscript pulled from live; still needs licensed review + disclaimer before KDP" },
-  { draftId: 706, catalogId: 665, title: "The Complete Home Electrical Wiring Guide", genre: "DIY", reason: "Needs licensed review + disclaimer + diagram export" },
+  { draftId: 675, catalogId: 665, title: "The Complete Home Electrical Wiring Guide", genre: "DIY", reason: "QUALITY HOLD: ch6–12 missing illustrations + licensed review + disclaimer (see KDP_MONEY_QUALITY_HOLD)" },
   { draftId: 470, catalogId: 370, title: "The 30-Day Home EV Charging Guide", genre: "DIY", reason: "Electrical safety review + currency of rebates" },
   { draftId: 468, catalogId: 566, title: "Product Photography for Etsy Amazon Sellers", genre: "How-to", reason: "Embed 39 illustrations; policy wording" },
   { draftId: 512, catalogId: 452, title: "Sell Digital Products with Canva Etsy", genre: "How-to", reason: "Embed illustrations; no earnings guarantees" },
@@ -230,6 +237,167 @@ A middle-grade adventure for kids who love tinkering, friendship, and wonder wit
       "mechanical fantasy children",
     ],
     suggestPriceEbook: "3.99",
+  },
+];
+
+/**
+ * Holiday / seasonal titles for KDP + other ebook platforms (Christmas batch from Replit).
+ * Quality-screened 2026-12-13 against live manuscripts (length, cover, readable opening).
+ */
+export type KdpHolidayItem = KdpQueueItem & {
+  readingAgeFrom: number;
+  readingAgeTo: number;
+  primaryAudience: "Children" | "Young Adult" | "Adult";
+  listingTitle?: string;
+  subtitle?: string;
+  description: string;
+  categories: string[];
+  keywords: string[];
+  suggestPriceEbook: string;
+  suggestPricePaperback: string;
+  holiday: "christmas";
+};
+
+/** Empty when all holiday titles pass pack-quality. */
+export const KDP_HOLIDAY_QUALITY_HOLD: Array<{
+  draftId: number;
+  title: string;
+  genre: string;
+  qualityFail: string;
+}> = [];
+
+export const KDP_HOLIDAY_UPLOAD_NOW: KdpHolidayItem[] = [
+  {
+    draftId: 882,
+    catalogId: null,
+    title: "A Snowy Christmas Wish",
+    genre: "Young Adult Fiction",
+    reason: "Live Christmas YA — pack-quality PASS; ~70k words",
+    holiday: "christmas",
+    primaryAudience: "Young Adult",
+    readingAgeFrom: 14,
+    readingAgeTo: 18,
+    subtitle: "A Holiday Second-Chance Romance",
+    description: `Mia never intended to return to Briar Glen—until a record-breaking blizzard shuts the roads and traps her in a postcard-perfect Christmas she can't outrun.
+
+Twinkle lights, carols, and cinnamon fill the air… and so does Jake, the boy she never really stopped missing. As the storm closes in, Mia must face family expectations, old heartache, and the hope that this Christmas could finally be different.
+
+A warm young-adult holiday romance about second chances, forgiveness, and the magic that can bloom even in the coldest season.`,
+    categories: [
+      "Books > Teen & Young Adult > Literature & Fiction > Romance > Holidays",
+      "Books > Teen & Young Adult > Literature & Fiction > Romance > Contemporary",
+      "Kindle Store > Kindle eBooks > Teen & Young Adult > Romance",
+    ],
+    keywords: [
+      "christmas ya romance",
+      "holiday second chance love",
+      "snowstorm small town romance",
+      "teen christmas love story",
+      "winter wish romance ebook",
+      "young adult holiday novel",
+      "christmas coming home romance",
+    ],
+    suggestPriceEbook: "4.99",
+    suggestPricePaperback: "14.99",
+  },
+  {
+    draftId: 883,
+    catalogId: null,
+    title: "The Night Santa Lost His Glasses",
+    genre: "Children's Fiction",
+    reason: "Live Christmas kids — pack-quality PASS after Replit art fix; ~63k words; 24 illustrations",
+    holiday: "christmas",
+    primaryAudience: "Children",
+    readingAgeFrom: 5,
+    readingAgeTo: 9,
+    subtitle: "A Hilarious North Pole Adventure",
+    description: `What happens when the most important night of the year turns blurry?
+
+Right before takeoff, Santa pats his pockets—and his glasses are gone. The Nice List looks like wiggly spaghetti, toy tags might as well be snowflakes, and Christmas Eve is racing toward disaster.
+
+With one eager elf and one grumpy elf on a wild workshop hunt, this funny Christmas adventure is packed with teamwork, jingles, and the reminder that the spirit of Christmas is about helping each other and never giving up.`,
+    categories: [
+      "Books > Children's Books > Holidays & Celebrations > Christmas",
+      "Books > Children's Books > Literature & Fiction > Chapter Books & Readers > Chapter Books",
+      "Kindle Store > Kindle eBooks > Children's eBooks > Holidays & Celebrations",
+    ],
+    keywords: [
+      "santa lost glasses kids",
+      "funny christmas chapter book",
+      "north pole elf adventure",
+      "christmas eve kids story",
+      "holiday read aloud ages 5-9",
+      "santa workshop comedy kids",
+      "christmas teamwork story",
+    ],
+    suggestPriceEbook: "3.99",
+    suggestPricePaperback: "12.99",
+  },
+  {
+    draftId: 884,
+    catalogId: null,
+    title: "The Christmas Chronicles of Starry Pines",
+    genre: "Children's Fiction",
+    reason: "Live Christmas kids — pack-quality PASS; ~74k words; 27 illustrations",
+    holiday: "christmas",
+    primaryAudience: "Children",
+    readingAgeFrom: 6,
+    readingAgeTo: 12,
+    subtitle: "A Magical Wish-Well Adventure",
+    description: `In Starry Pines, snow sparkles like spilled sugar and every wish is whispered into an old stone well—until the well's magic starts to flicker.
+
+Cocoa tastes flatter, carols grow quieter, and even the stars seem to blink more slowly. Hopeful newcomer Elara and a handful of unexpected friends must follow the shimmer of clues through lantern-lit streets before Christmas arrives and Starry Pines forgets how to believe.
+
+A whimsical holiday chapter book about friendship, kindness, and the true magic of giving.`,
+    categories: [
+      "Books > Children's Books > Holidays & Celebrations > Christmas",
+      "Books > Children's Books > Growing Up & Facts of Life > Friendship",
+      "Kindle Store > Kindle eBooks > Children's eBooks > Holidays & Celebrations",
+    ],
+    keywords: [
+      "christmas magic kids book",
+      "starry pines holiday adventure",
+      "wish well christmas story",
+      "chapter book ages 6-12",
+      "friendship christmas novel",
+      "magical town holiday ebook",
+      "christmas chronicle kids",
+    ],
+    suggestPriceEbook: "3.99",
+    suggestPricePaperback: "13.99",
+  },
+  {
+    draftId: 885,
+    catalogId: 768,
+    title: "My Tree Snows Popcorn for Christmas!",
+    genre: "Children's Fiction",
+    reason: "Live Christmas kids — catalog #768; popcorn Christmas tree adventure",
+    holiday: "christmas",
+    primaryAudience: "Children",
+    readingAgeFrom: 4,
+    readingAgeTo: 8,
+    subtitle: "A Magical Christmas Tree Adventure",
+    description: `Join Pip on a delightful Christmas adventure in "My Tree Snows Popcorn for Christmas!" When Pip discovers a tiny, whimsical tree in a snowy clearing, he can't resist its soft, bendy branches. But this is no ordinary tree—when Pip gives it a gentle tickle, it comes to life, popping delicious popcorn from every branch!
+
+As Pip giggles and catches the fluffy puffs in his hat, he wonders just how much fun this magical tree can bring. With each playful "CHOO!" and pop, the excitement builds, leading to a cozy moment beneath the popcorn-snow branches.
+
+Perfect for young readers, this enchanting tale captures the joy of discovery and the magic of Christmas, inviting children to celebrate the season with Pip and his extraordinary tree.`,
+    categories: [
+      "Books > Children's Books > Holidays & Celebrations > Christmas",
+      "Books > Children's Books > Growing Up & Facts of Life > Friendship, Social Skills & School Life > Friendship",
+      "Kindle Store > Kindle eBooks > Children's eBooks > Holidays & Celebrations",
+    ],
+    keywords: [
+      "christmas popcorn tree kids",
+      "magical christmas tree story",
+      "preschool christmas picture book",
+      "holiday read aloud ages 4-8",
+      "funny christmas tree adventure",
+      "kids christmas friendship story",
+      "whimsical christmas bedtime story",
+    ],
+    suggestPriceEbook: "2.99",
+    suggestPricePaperback: "11.99",
   },
 ];
 
