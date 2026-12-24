@@ -12,3 +12,4 @@
 - [Fixed-size flipbook reader scaling](reader-fixed-flipbook-scaling.md) — keep HTMLFlipBook locked to 500x680 fixed geometry with CSS transform scaling, never stretch mode.
 - [AI quality reviews fail closed](ai-quality-reviews-fail-closed.md) — an unavailable, malformed, or incomplete AI review must block approval, never receive a default passing score.
 - [Title audit online research](title-audit-online-research.md) — audit every eligible non-classic title against online catalogs and report exactly which sources responded.
+- [Title overlay history](title-overlay-history.md) — the earlier title-overlay research and improvements were done with Replit, not Cursor.

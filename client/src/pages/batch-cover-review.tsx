@@ -7370,7 +7370,7 @@ export default function BatchCoverReview() {
                   {!hasCleanCoverBackground(previewDraft || {}) && (
                     <div className="space-y-2">
                       <p className="text-[10px] text-amber-400 text-center">
-                        This cover has no clean untitled background saved. Overlay will first remove the old title lettering, then paint the new title.
+                        This cover has its title painted into the artwork (no clean background saved). The old lettering is removed first, then the full title is painted; the subtitle is styled smaller when the title has a colon.
                       </p>
                       <button
                         className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-amber-700 hover:bg-amber-600 text-white rounded font-medium text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
@@ -7382,7 +7382,7 @@ export default function BatchCoverReview() {
                         {previewGeneratingOverlay ? (
                           <><Loader2 className="w-4 h-4 animate-spin" /> Repainting title...</>
                         ) : (
-                          <><Wand2 className="w-4 h-4" /> {titleSourceTag("Replace", "replace:current")} · Replace Title on Existing Cover (1 image credit)</>
+                          <><Wand2 className="w-4 h-4" /> {titleSourceTag("Replace", "replace:current")} · Replace with Full Title (1 image credit)</>
                         )}
                       </button>
                       {COVER_TITLE_OVERLAY_ERAS.filter((era) => era.kind === "replace").map((era) => (

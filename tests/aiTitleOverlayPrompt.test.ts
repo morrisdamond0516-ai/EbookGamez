@@ -539,3 +539,39 @@ describe("clean overlay background", () => {
     expect(wrapped).toContain("Do not restyle, resize, recolor, or keep the old letters in place");
   });
 });
+
+describe("buildReplaceCoverTitlePrompt full-title default", () => {
+  it("includes every word of a full title and does not copy the old title position", () => {
+    const { paintedTitle, prompt } = buildReplaceCoverTitlePrompt(
+      "The Loneliness Epidemic: Why We're More Connected and More Alone Than Ever",
+      110,
+      "bold serif",
+      "current",
+    );
+
+    expect(paintedTitle).toBe("The Loneliness Epidemic: Why We're More Connected and More Alone Than Ever");
+    expect(prompt).toContain("The Loneliness Epidemic");
+    expect(prompt).toContain("Why We're More Connected and More Alone Than Ever");
+    expect(prompt).toContain("Do not copy the old title's position");
+  });
+
+  it("only omits the subtitle when main-title-only mode is explicitly chosen", () => {
+    const { paintedTitle, prompt } = buildReplaceCoverTitlePrompt(
+      "A Complete Book Title: With Its Subtitle",
+      100,
+      "bold serif",
+      "current",
+      { mode: "main-only", customMainTitle: "A Complete Book Title" },
+    );
+
+    expect(paintedTitle).toBe("A Complete Book Title");
+    expect(prompt).not.toContain("With Its Subtitle");
+  });
+
+  it("does not invent an Untitled subtitle when the title has no subtitle", () => {
+    const { paintedTitle, prompt } = buildReplaceCoverTitlePrompt("A Complete Standalone Title", 100, "bold serif", "current");
+
+    expect(paintedTitle).toBe("A Complete Standalone Title");
+    expect(prompt).not.toContain("Untitled");
+  });
+});
