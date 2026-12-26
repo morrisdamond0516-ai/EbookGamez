@@ -198,6 +198,16 @@ async function initStripe() {
   }
 }
 
+async function initStripeWithRetry(attempt = 1): Promise<void> {
+  try {
+    await initStripe();
+  } catch {
+    const delaySeconds = Math.min(attempt * 15, 300);
+    console.warn(`[Stripe] Setup attempt ${attempt} failed; the site stays up. Retrying in ${delaySeconds}s.`);
+    setTimeout(() => void initStripeWithRetry(attempt + 1), delaySeconds * 1000);
+  }
+}
+
 app.post(
   '/api/stripe/webhook',
   express.raw({ type: 'application/json' }),
@@ -465,6 +475,7 @@ app.get('/objstore/covers/*', async (req, res) => {
         return fs.createReadStream(cachePath).pipe(res);
       }
 
+      const file = () => getSharedStorageClient().bucket(bucketName).file(`public/covers/${coverPath}`);
       const [exists] = await gcsWithRetry(
         (client) => client.bucket(bucketName).file(`public/covers/${coverPath}`).exists(),
         coverPath,
@@ -474,6 +485,18 @@ app.get('/objstore/covers/*', async (req, res) => {
 
       const sharp = (await import('sharp')).default;
       const quality = widthParam <= 400 ? 75 : 80;
+      const [original] = await gcsWithRetry(() => file().download(), coverPath, "Cover");
+      const resized = sharp(original).resize(widthParam, undefined, { fit: 'inside', withoutEnlargement: true });
+      const output = await (format === 'webp'
+        ? resized.webp({ quality })
+        : resized.jpeg({ quality, mozjpeg: true })
+      ).toBuffer();
+
+      // Write then rename, so another request never reads a half-written thumbnail.
+      const tempPath = `${cachePath}.${process.pid}-${Date.now()}.tmp`;
+      fs.promises.writeFile(tempPath, output)
+        .then(() => fs.promises.rename(tempPath, cachePath))
+        .catch(() => fs.promises.unlink(tempPath).catch(() => {}));
 
       res.set({
         'Content-Type': format === 'webp' ? 'image/webp' : 'image/jpeg',
@@ -481,29 +504,7 @@ app.get('/objstore/covers/*', async (req, res) => {
         'Vary': 'Accept',
         'X-Cover-Cache': 'MISS',
       });
-
-      const transform = sharp().resize(widthParam, undefined, { fit: 'inside', withoutEnlargement: true });
-      if (format === 'webp') {
-        transform.webp({ quality });
-      } else {
-        transform.jpeg({ quality, mozjpeg: true });
-      }
-
-      const writeStream = fs.createWriteStream(cachePath);
-      const readStream = getSharedStorageClient().bucket(bucketName).file(`public/covers/${coverPath}`).createReadStream();
-      readStream.on('error', (err: any) => {
-        console.error(`[Cover] Read stream error for ${coverPath}:`, err.message);
-        if (!res.headersSent) res.status(500).end();
-      });
-
-      const sharpStream = readStream.pipe(transform);
-      sharpStream.on('error', () => {
-        fs.unlink(cachePath, () => {});
-        if (!res.headersSent) res.status(500).end();
-      });
-      sharpStream.pipe(writeStream);
-      sharpStream.pipe(res);
-      writeStream.on('error', () => fs.unlink(cachePath, () => {}));
+      res.send(output);
 
     } else {
       const [exists] = await gcsWithRetry(
@@ -846,15 +847,14 @@ async function migrateIllustrationFiles(_batchSize = 5000) {
       console.log("[IllustMigration] DB already clean — checking GCS completeness...");
     }
 
-    // Step 2: Collect all illustration filenames referenced via /objstore/ and upload any missing to GCS
+    // Step 2: Collect all illustration filenames referenced via /objstore/ and upload any missing to GCS.
+    // The database extracts the names so the manuscripts themselves never load into server memory.
     const { rows } = await client.query(
-      "SELECT content FROM draft_ebooks WHERE content LIKE '%/objstore/illustrations/%'"
+      `SELECT DISTINCT m[1] AS name
+       FROM draft_ebooks, regexp_matches(content, '/objstore/illustrations/(illust-[^[:space:]|"\\]]+\\.png)', 'g') AS m
+       WHERE content LIKE '%/objstore/illustrations/%'`
     );
-    const filenames = new Set<string>();
-    for (const row of rows) {
-      const matches = [...(row.content || "").matchAll(/\/objstore\/illustrations\/(illust-[^\s|"\]]+\.png)/g)];
-      for (const m of matches) filenames.add(m[1]);
-    }
+    const filenames = new Set<string>(rows.map((row: { name: string }) => row.name));
     await client.end();
 
     const { getSharedStorageClient } = await import("./objectStorage");
@@ -1183,7 +1183,8 @@ async function applyPromoSchemaChanges(): Promise<void> {
   // Run illustration migration in background — does not block server startup
   setTimeout(() => migrateIllustrationFiles(5000).catch(e => console.error("[IllustMigration] Unhandled:", e.message)), 8000);
   setTimeout(() => migrateColoringPageFiles().catch(e => console.error("[ColorMigration] Unhandled:", e.message)), 12000);
-  await initStripe();
+  // Payment setup runs in the background: a slow database sign-in here used to exit the whole server.
+  void initStripeWithRetry();
   
   // Serve ads.txt explicitly before all routes so it's always reachable at the root
   app.get("/ads.txt", (_req, res) => {

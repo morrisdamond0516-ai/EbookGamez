@@ -12,9 +12,11 @@
  *  5. Returns the list of mismatches and a count.
  */
 
-import { sql } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import { draftEbooks } from "@shared/schema";
 import { extractFirstH1, isAcceptableTitleH1Variance } from "./titleMismatchUtils";
+
+const SCAN_BATCH_SIZE = 25;
 
 export interface TitleMismatchDeps {
   /** Drizzle DB instance (or compatible duck-type). */
@@ -41,19 +43,27 @@ export interface TitleMismatchResult {
 export async function getTitleMismatches(
   deps: TitleMismatchDeps,
 ): Promise<TitleMismatchResult> {
-  const drafts = await deps.db
-    .select({ id: draftEbooks.id, title: draftEbooks.title, content: draftEbooks.content })
-    .from(draftEbooks)
-    .where(sql`${draftEbooks.content} IS NOT NULL AND trim(${draftEbooks.content}) != ''`);
+  const hasContent = sql`${draftEbooks.content} IS NOT NULL AND trim(${draftEbooks.content}) != ''`;
+  const ids: { id: number }[] = await deps.db.select({ id: draftEbooks.id }).from(draftEbooks).where(hasContent);
 
   const mismatches: TitleMismatch[] = [];
 
-  for (const draft of drafts) {
-    if (!draft.content) continue;
-    const h1 = extractFirstH1(draft.content);
-    if (!h1) continue;
-    if (isAcceptableTitleH1Variance(draft.title, h1)) continue;
-    mismatches.push({ id: draft.id, storedTitle: draft.title, contentH1: h1 });
+  // Manuscripts total hundreds of MB; loading them all at once ran the live server out of memory.
+  for (let i = 0; i < ids.length; i += SCAN_BATCH_SIZE) {
+    const batchIds = ids.slice(i, i + SCAN_BATCH_SIZE).map((row) => row.id);
+    const drafts = await deps.db
+      .select({ id: draftEbooks.id, title: draftEbooks.title, content: draftEbooks.content })
+      .from(draftEbooks)
+      .where(inArray(draftEbooks.id, batchIds));
+
+    for (const draft of drafts) {
+      if (!draft.content) continue;
+      const h1 = extractFirstH1(draft.content);
+      if (!h1) continue;
+      if (isAcceptableTitleH1Variance(draft.title, h1)) continue;
+      // Copy the heading so it does not keep the whole manuscript in memory.
+      mismatches.push({ id: draft.id, storedTitle: draft.title, contentH1: Buffer.from(h1).toString() });
+    }
   }
 
   return { mismatches, count: mismatches.length };

@@ -4404,17 +4404,24 @@ export function getContentGenProgress() {
 }
 
 export async function getIllustrationNeeds(): Promise<{ id: number; title: string; genre: string; status: string; reason: string; actionType: "illustrations-only" | "rewrite-and-illustrate" }[]> {
-  const allDrafts = await db.select({
-    id: draftEbooks.id,
-    title: draftEbooks.title,
-    genre: draftEbooks.genre,
-    content: draftEbooks.content,
-    status: draftEbooks.status,
-  }).from(draftEbooks);
+  const draftIds = await db.select({ id: draftEbooks.id }).from(draftEbooks);
+
+  // Read a few manuscripts at a time: loading all of them ran the live server out of memory.
+  async function* draftsInBatches() {
+    for (let i = 0; i < draftIds.length; i += 25) {
+      yield* await db.select({
+        id: draftEbooks.id,
+        title: draftEbooks.title,
+        genre: draftEbooks.genre,
+        content: draftEbooks.content,
+        status: draftEbooks.status,
+      }).from(draftEbooks).where(inArray(draftEbooks.id, draftIds.slice(i, i + 25).map((row) => row.id)));
+    }
+  }
 
   const needs: { id: number; title: string; genre: string; status: string; reason: string; actionType: "illustrations-only" | "rewrite-and-illustrate" }[] = [];
 
-  for (const d of allDrafts) {
+  for await (const d of draftsInBatches()) {
     if (!d.content || d.status === "generating") continue;
     const genre = d.genre || "";
     if (!isVisualEnhancedGenre(genre) && !isColoringBookGenre(genre)) continue;

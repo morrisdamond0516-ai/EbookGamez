@@ -302,22 +302,29 @@ function CoverReviewImage({
   draft,
   showCleanBackgrounds,
   className,
-  loading,
+  loading = "lazy",
+  fullSize = false,
   "data-testid": dataTestId,
 }: {
   draft: Pick<DraftEbook, "coverUrl" | "backgroundUrl" | "title">;
   showCleanBackgrounds: boolean;
   className?: string;
   loading?: "lazy" | "eager";
+  /** Large previews load the original; grid cards load a small thumbnail. */
+  fullSize?: boolean;
   "data-testid"?: string;
 }) {
   const primary = coverReviewPrimaryUrl(draft, showCleanBackgrounds);
   const fallback = coverReviewFallbackUrl(draft, showCleanBackgrounds);
-  const [src, setSrc] = useState(primary || fallback);
+  const original = primary || fallback;
+  const preferred = !fullSize && original.startsWith("/uploads/covers/") && !original.includes("?")
+    ? `${original.replace("/uploads/covers/", "/objstore/covers/")}?w=400`
+    : original;
+  const [src, setSrc] = useState(preferred);
 
   useEffect(() => {
-    setSrc(primary || fallback);
-  }, [primary, fallback]);
+    setSrc(preferred);
+  }, [preferred]);
 
   if (!src) return null;
 
@@ -329,7 +336,8 @@ function CoverReviewImage({
       loading={loading}
       data-testid={dataTestId}
       onError={() => {
-        if (fallback && src !== fallback) setSrc(fallback);
+        if (src === preferred && preferred !== original) setSrc(original);
+        else if (fallback && src !== fallback) setSrc(fallback);
       }}
     />
   );
@@ -7014,6 +7022,8 @@ export default function BatchCoverReview() {
               <CoverReviewImage
                 draft={previewDraft}
                 showCleanBackgrounds={showCleanBackgrounds}
+                fullSize
+                loading="eager"
                 className="w-full max-h-[50vh] object-contain"
                 data-testid="img-cover-preview"
               />

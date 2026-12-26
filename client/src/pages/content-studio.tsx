@@ -472,6 +472,7 @@ function ContentStudioMain() {
     sourcesChecked: string[];
     scanScope?: string;
     error?: string;
+    finishedAt?: string;
   } | null>(null);
   const [autoSyncProgress, setAutoSyncProgress] = useState<{
     pushed: number;
