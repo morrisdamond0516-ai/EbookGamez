@@ -87,7 +87,8 @@ app.set("trust proxy", 1);
 app.disable("x-powered-by");
 
 // Health-check endpoint — registered before all body parsers so it is always reachable.
-app.get('/healthz', healthzHandler);
+// Google's hosting layer answers /healthz itself with a 404, so outside callers use /api/health.
+app.get(['/healthz', '/api/health'], healthzHandler);
 
 function setupShutdownGuard() {
   const handleShutdown = (signal: string) => {

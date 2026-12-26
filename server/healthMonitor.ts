@@ -1,7 +1,7 @@
 /**
  * Health Monitor — production-only
  *
- * Polls /healthz every minute. After two consecutive non-"ok" responses it
+ * Polls /api/health every minute. After two consecutive non-"ok" responses it
  * posts a Slack alert that names the failing subsystem(s). A recovery
  * message is sent once the endpoint comes back healthy.
  *
@@ -115,7 +115,7 @@ function buildAlertText(payload: HealthPayload): string {
   return (
     `:rotating_light: *Production health check FAILING* — status: \`${payload.status}\`\n` +
     `Failing subsystem(s): *${subsystems}*\n` +
-    `Endpoint: /healthz  |  Consecutive failures: ${consecutiveFailures}`
+    `Endpoint: /api/health  |  Consecutive failures: ${consecutiveFailures}`
   );
 }
 
@@ -128,7 +128,7 @@ async function pollHealthz(): Promise<void> {
   let isHealthy = false;
 
   try {
-    const response = await fetch(`${host}/healthz`, {
+    const response = await fetch(`${host}/api/health`, {
       headers: { 'User-Agent': 'HealthMonitor/1.0' },
       signal: AbortSignal.timeout(15_000),
     });
@@ -191,7 +191,7 @@ export async function triggerTestAlert(): Promise<{ sent: boolean; channel: stri
   const text =
     `:test_tube: *[TEST] Production health alert test* — this is a manually-triggered test message.\n` +
     `If you received this, the Slack integration is working correctly.\n` +
-    `Channel: ${channel}  |  Endpoint: /healthz`;
+    `Channel: ${channel}  |  Endpoint: /api/health`;
   const sent = await sendSlackMessage(text);
   logAlertEvent('test', sent ? 'sent' : 'failed', text, channel);
   return { sent, channel };
@@ -217,5 +217,5 @@ export function startHealthMonitor(): void {
     }, POLL_INTERVAL_MS);
   }, 30_000);
 
-  console.log('[HealthMonitor] Started — polling /healthz every 60 s');
+  console.log('[HealthMonitor] Started — polling /api/health every 60 s');
 }
