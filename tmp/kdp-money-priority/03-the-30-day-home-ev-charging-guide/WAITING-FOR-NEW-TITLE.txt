@@ -1,0 +1,10 @@
+WAITING FOR A NEW TITLE — do not upload this book yet
+=====================================================
+
+Book:    #470 The 30-Day Home EV Charging Guide Choosing a Charger, Estimating Costs, Permits, Utility Rebates, and Safe Installation Checklists
+Problem: KDP problem (Amazon may reject or flag this title)
+Why:     Title is over 95 characters without a subtitle separator (KDP keyword-stuffing risk); Online catalog match found in Amazon: "EV Charging Guide" by Ron Legarski
+
+This book is in Cover Review → Title Adjustments Queue.
+Pick a new title there (or click "Keep Title" if it is fine), then refresh this packet:
+  node script/run-tsx.mjs script/refresh-renamed-kdp-packets.ts --phase=prep

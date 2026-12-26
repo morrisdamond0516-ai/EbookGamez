@@ -1,0 +1,10 @@
+WAITING FOR A NEW TITLE — do not upload this book yet
+=====================================================
+
+Book:    #468 Product Photography for Etsy Amazon Sellers Lighting Setups Flatlays Background Removal
+Problem: title match found online
+Why:     Similar Online catalog match found in Amazon: "Product Photography for Etsy Sellers: A Practical Guide to Photos That Actually Convert" by Steve Cross
+
+This book is in Cover Review → Title Adjustments Queue.
+Pick a new title there (or click "Keep Title" if it is fine), then refresh this packet:
+  node script/run-tsx.mjs script/refresh-renamed-kdp-packets.ts --phase=prep

@@ -1,0 +1,10 @@
+WAITING FOR A NEW TITLE — do not upload this book yet
+=====================================================
+
+Book:    #512 Sell Digital Products with Canva Etsy A Complete Tutorial Design SEO Mockups
+Problem: title match found online
+Why:     Similar Online catalog match found in Apple Books: "How to Sell Digital Products on Etsy" by Jose Valladares
+
+This book is in Cover Review → Title Adjustments Queue.
+Pick a new title there (or click "Keep Title" if it is fine), then refresh this packet:
+  node script/run-tsx.mjs script/refresh-renamed-kdp-packets.ts --phase=prep

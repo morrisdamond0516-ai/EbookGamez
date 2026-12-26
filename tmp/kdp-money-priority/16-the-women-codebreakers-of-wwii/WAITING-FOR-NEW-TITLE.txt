@@ -1,0 +1,10 @@
+WAITING FOR A NEW TITLE — do not upload this book yet
+=====================================================
+
+Book:    #282 The Women Codebreakers of WWII A historical fiction thriller set inside Bletchley Park and the U.S. Navy’s WAVES program
+Problem: KDP problem (Amazon may reject or flag this title)
+Why:     Title is over 95 characters without a subtitle separator (KDP keyword-stuffing risk); Online catalog match found in Amazon: "The Lipstick Bureau: A Novel Inspired by a Real-Life Female Spy – A WWII Historical Fiction Mystery of the Italian Resistance" by Michelle Gable
+
+This book is in Cover Review → Title Adjustments Queue.
+Pick a new title there (or click "Keep Title" if it is fine), then refresh this packet:
+  node script/run-tsx.mjs script/refresh-renamed-kdp-packets.ts --phase=prep

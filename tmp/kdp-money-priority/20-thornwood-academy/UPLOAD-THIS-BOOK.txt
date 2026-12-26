@@ -1,9 +1,0 @@
-BOOK FOLDER: 33-thornwood-academy-the-scholarship-of-shadows
-
-Upload these TWO files to KDP:
-  1) UPLOAD-1-MANUSCRIPT.epub  → Manuscript
-  2) UPLOAD-2-COVER.jpg        → Book cover image
-
-Paste form fields from: kdp-listing.txt
-
-Do NOT upload cover-front-original.png or cover-front-300dpi.jpg as the Kindle cover.

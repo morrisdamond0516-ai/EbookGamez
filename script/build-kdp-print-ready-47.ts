@@ -19,11 +19,11 @@ import sharp from "sharp";
 import puppeteer, { type Browser } from "puppeteer";
 import { PDFDocument, rgb } from "pdf-lib";
 
-const GROUPS = [
-  "tmp/kdp-holiday-upload-now",
-  "tmp/kdp-kids-upload-now",
-  "tmp/kdp-money-priority",
-] as const;
+// `--groups=kdp-upload-now,kdp-money-priority` picks other tmp/ packs (used by refresh-renamed-kdp-packets.ts).
+const groupsArg = process.argv.find((a) => a.startsWith("--groups="));
+const GROUPS: string[] = groupsArg
+  ? groupsArg.slice("--groups=".length).split(",").map((g) => `tmp/${g.trim().replace(/^tmp\//, "")}`)
+  : ["tmp/kdp-holiday-upload-now", "tmp/kdp-kids-upload-now", "tmp/kdp-money-priority"];
 
 const DPI = 300;
 const TRIM_W_IN = 6.0;

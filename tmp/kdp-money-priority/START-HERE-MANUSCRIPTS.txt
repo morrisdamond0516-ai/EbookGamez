@@ -1,0 +1,12 @@
+MANUSCRIPTS BY FORMAT (money 01–20)
+===================================
+
+Open the book folder, then the format folder:
+
+  ebook/MANUSCRIPT.epub       → digital (KDP Kindle + D2D)
+  paperback/MANUSCRIPT.pdf    → KDP paperback
+  hardcover/MANUSCRIPT.pdf    → KDP hardcover
+
+Also see WHICH-MANUSCRIPT.txt in each book folder.
+
+Money 21–40: covers only — no manuscripts yet.

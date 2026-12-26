@@ -1,0 +1,10 @@
+WAITING FOR A NEW TITLE — do not upload this book yet
+=====================================================
+
+Book:    #353 Air Fryer Mediterranean 60 Heart-Healthy Anti-Inflammatory Recipes in 20 Minutes or Less
+Problem: title match found online
+Why:     Similar Online catalog match found in Barnes & Noble: "Air Fryer Mediterranean Diet for Seniors: 100 Easy and Healthy Recipes for Adults Over 60, Arthritis-Friendly Cooking, Budget-Friendly Meals, and a Simple 30-Day" by Andrea De Pasquale
+
+This book is in Cover Review → Title Adjustments Queue.
+Pick a new title there (or click "Keep Title" if it is fine), then refresh this packet:
+  node script/run-tsx.mjs script/refresh-renamed-kdp-packets.ts --phase=prep

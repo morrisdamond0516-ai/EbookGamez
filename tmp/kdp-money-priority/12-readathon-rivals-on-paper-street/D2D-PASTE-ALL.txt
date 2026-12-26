@@ -64,7 +64,7 @@ Rivals-to-lovers rom-com set around a community readathon: bookish banter, paper
 
 --- Price (when asked) ---
 Ebook list price: $4.99 USD
-Paperback (if you add print later): $14.99 USD
+Paperback: $11.99 USD | Hardcover: $22.99 USD
 
 --- ISBN ---
 Leave blank for free D2D ISBN (or use your own)

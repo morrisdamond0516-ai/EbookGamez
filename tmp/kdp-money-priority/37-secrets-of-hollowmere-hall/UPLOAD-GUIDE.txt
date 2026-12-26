@@ -1,0 +1,23 @@
+UPLOAD FILES (use these — folder root)
+=====================================
+
+UPLOAD-1-MANUSCRIPT.epub              → KDP + D2D manuscript
+UPLOAD-2-COVER.jpg                    → Digital / Kindle / D2D cover (JPG)
+UPLOAD-3-PAPERBACK-FRONT-ONLY.jpg     → Paperback FRONT for Cover Creator
+UPLOAD-4-HARDCOVER-FRONT-ONLY.jpg     → Hardcover FRONT for Cover Creator
+UPLOAD-5-PRINT-WRAP.pdf               → Print wrap PDF (KDP PDF cover slot)
+
+Same files live in the type folders (do not hunt elsewhere):
+  ebook/cover-front-kdp.jpg           = UPLOAD-2
+  paperback/cover-front-300dpi.jpg    = UPLOAD-3
+  paperback/cover-wrap-print-ready.pdf = UPLOAD-5
+  hardcover/cover-front-board-300dpi.jpg = UPLOAD-4
+  hardcover/cover-wrap-print-ready.pdf   = UPLOAD-5 (same wrap)
+
+KDP tips:
+  • Digital cover slot → UPLOAD-2 (JPG filter)
+  • Print "Cover Creator" → UPLOAD-3 or UPLOAD-4 as FRONT
+  • Print "Upload a PDF cover" → UPLOAD-5 only (JPG will not show)
+  • If KDP gives a different expected wrap size, rebuild to THAT size
+
+Updated: 2026-12-16T02:49:53.007Z

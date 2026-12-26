@@ -1,0 +1,18 @@
+MY TREE SNOWS POPCORN FOR CHRISTMAS! — PAPERBACK (KDP)
+=====================================================
+
+KDP paperback settings:
+  Ink and paper:  Premium color interior, white paper
+  Trim size:      6 x 9 in
+  Bleed:          Bleed (PDF only)
+  Cover finish:   Glossy
+
+Manuscript: UPLOAD-PAPERBACK-INTERIOR-6x9-COLOR-BLEED.pdf  (30 pages)
+Cover:      UPLOAD-PAPERBACK-COVER-WRAP-12.32x9.25.pdf
+            Choose 'Upload a cover you already have'.
+
+No hardcover: KDP hardcovers need at least 75 pages.
+If Print Previewer says a different expected cover size, send it and the wrap
+will be rebuilt to that exact size.
+
+Built: 2026-12-23T10:36:48.579Z

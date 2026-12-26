@@ -307,11 +307,13 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
       "kindle romance novel",
     ],
   }),
-  fictionFromExisting(11, 711, null, "Love in Extra Innings", {
+  fictionFromExisting(11, 711, null, "Her Name in His Glove: A Catcher–Coach Baseball Romance", {
     moneyWhy: "Sports romance is a trope readers search by name",
     words: 78221,
     genre: "Romance",
-    packFolder: "tmp/kdp-upload-now/14-love-in-extra-innings",
+    packFolder: "tmp/kdp-upload-now/14-her-name-in-his-glove-a-catcher-coach-baseball-roman",
+    listingTitle: "Her Name in His Glove",
+    subtitle: "A Catcher–Coach Baseball Romance",
     description:
       "A sports romance about second chances, late innings, and the kind of chemistry that doesn't care about the scoreboard. For readers who love baseball, banter, and an emotional HEA.",
     categories: [
@@ -351,12 +353,12 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
       "complete romance novel",
     ],
   }),
-  fictionFromExisting(13, 629, 678, "Dancing in the Rain at Midnight: A Second-Chance Love Story", {
+  fictionFromExisting(13, 629, 678, "Her First Love in a Borrowed Kitchen", {
     moneyWhy: "Second-chance romance is one of the highest-volume romance searches",
     words: 78228,
     genre: "Romance",
-    packFolder: "tmp/kdp-upload-now/02-dancing-in-the-rain-at-midnight-a-second-chance-love",
-    listingTitle: "Dancing in the Rain at Midnight",
+    packFolder: "tmp/kdp-upload-now/02-her-first-love-in-a-borrowed-kitchen",
+    listingTitle: "Her First Love in a Borrowed Kitchen",
     subtitle: "A Second-Chance Love Story",
     description:
       "A second-chance love story about midnight rain, unfinished goodbyes, and choosing each other again when it matters most.",
@@ -375,12 +377,12 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
       "complete romance novel",
     ],
   }),
-  fictionFromExisting(14, 634, null, "The Beekeeper's Secret: A Village Mystery", {
+  fictionFromExisting(14, 634, null, "The Bone Beneath the Honey", {
     moneyWhy: "Cozy/village mystery is one of indie publishing's strongest KU genres",
     words: 64595,
     genre: "Mystery",
-    packFolder: "tmp/kdp-upload-now/19-the-beekeeper-s-secret-a-village-mystery",
-    listingTitle: "The Beekeeper's Secret",
+    packFolder: "tmp/kdp-upload-now/19-the-bone-beneath-the-honey",
+    listingTitle: "The Bone Beneath the Honey",
     subtitle: "A Village Mystery",
     description:
       "A cozy village mystery where honey, secrets, and small-town loyalties collide. Perfect for readers who love gentle whodunits with a sting in the clue trail.",
@@ -399,13 +401,13 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
       "complete mystery novel",
     ],
   }),
-  fictionFromExisting(15, 632, null, "The Cipher in the Clocktower: A Historical Whodunit", {
+  fictionFromExisting(15, 632, null, "When the Lamp Flickers: A Bea Harrow Mystery", {
     moneyWhy: "Mystery demand + clear historical subgenre phrase in the title",
     words: 65124,
     genre: "Mystery",
-    packFolder: "tmp/kdp-upload-now/18-the-cipher-in-the-clocktower-a-historical-whodunit",
-    listingTitle: "The Cipher in the Clocktower",
-    subtitle: "A Historical Whodunit",
+    packFolder: "tmp/kdp-upload-now/18-when-the-lamp-flickers-a-bea-harrow-mystery",
+    listingTitle: "When the Lamp Flickers",
+    subtitle: "A Bea Harrow Mystery",
     description:
       "A historical whodunit of codes, clocktowers, and a mystery that ticks toward a deadly deadline.",
     categories: [
@@ -456,12 +458,12 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
       ],
     },
   ),
-  fictionFromExisting(17, 628, 616, "The Lighthouse Keeper's Promise: A Coastal Romance", {
+  fictionFromExisting(17, 628, 616, "The Rules of Loving Gideon Shaw", {
     moneyWhy: "Setting-driven coastal romance; solid organic search terms",
     words: 80401,
     genre: "Romance",
-    packFolder: "tmp/kdp-upload-now/09-the-lighthouse-keeper-s-promise-a-coastal-romance",
-    listingTitle: "The Lighthouse Keeper's Promise",
+    packFolder: "tmp/kdp-upload-now/09-the-rules-of-loving-gideon-shaw",
+    listingTitle: "The Rules of Loving Gideon Shaw",
     subtitle: "A Coastal Romance",
     description:
       "A coastal romance about storms, second chances, and a lighthouse that keeps more than ships from the rocks.",
@@ -480,12 +482,12 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
       "complete romance novel",
     ],
   }),
-  fictionFromExisting(18, 627, 656, "Letters Across the Lavender Fields: A Provence Love Story", {
+  fictionFromExisting(18, 627, 656, "The Love Letters of the Aubert Estate", {
     moneyWhy: "Escapist setting romance; strong with historical-romance keywords",
     words: 81261,
     genre: "Romance",
-    packFolder: "tmp/kdp-upload-now/08-letters-across-the-lavender-fields-a-provence-love-s",
-    listingTitle: "Letters Across the Lavender Fields",
+    packFolder: "tmp/kdp-upload-now/08-the-love-letters-of-the-aubert-estate",
+    listingTitle: "The Love Letters of the Aubert Estate",
     subtitle: "A Provence Love Story",
     description:
       "A Provence love story told in letters, lavender, and the courage to choose a life that smells like summer.",
@@ -526,12 +528,12 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
       "complete fantasy novel",
     ],
   }),
-  fictionFromExisting(20, 615, null, "Thornwood Academy: The Scholarship of Shadows", {
+  fictionFromExisting(20, 615, null, "The Scholar in the Lantern’s Sight", {
     moneyWhy: "Academy fantasy is a recognized Amazon search term with series potential",
     words: 84772,
     genre: "Fantasy",
-    packFolder: "tmp/kdp-upload-now/33-thornwood-academy-the-scholarship-of-shadows",
-    listingTitle: "Thornwood Academy",
+    packFolder: "tmp/kdp-upload-now/33-the-scholar-in-the-lantern-s-sight",
+    listingTitle: "The Scholar in the Lantern’s Sight",
     subtitle: "The Scholarship of Shadows",
     description:
       "A scholarship student enters Thornwood Academy and discovers that shadows keep score. Academy fantasy for readers who love magic schools, rivalry, and a mystery under the curriculum.",
@@ -601,12 +603,12 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
       "epic fantasy ebook",
     ],
   }),
-  fictionFromExisting(23, 714, null, "The Midnight Librarian", {
+  fictionFromExisting(23, 714, null, "The Library of Stolen Endings", {
     batchDate: "2026-12-14",
     moneyWhy: "Bookish fantasy — BookTok-friendly, library/magic searches",
     words: 87656,
     genre: "Fantasy",
-    packFolder: "tmp/kdp-upload-now/31-the-midnight-librarian",
+    packFolder: "tmp/kdp-upload-now/31-the-library-of-stolen-endings",
     description:
       "After midnight, the library opens doors that daylight never catalogs. A bookish fantasy of forbidden stacks, quiet courage, and stories that refuse to stay shelved.",
     categories: [
@@ -647,13 +649,13 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
       "relationship drama romance",
     ],
   }),
-  fictionFromExisting(25, 106, 251, "Time Traveler's Heart: A Love Story Across Centuries", {
+  fictionFromExisting(25, 106, 251, "The Lovers of the Thirteenth Tower", {
     batchDate: "2026-12-14",
     moneyWhy: "Time-travel romance — searchable trope with binge readers",
     words: 78435,
     genre: "Romance",
-    packFolder: "tmp/kdp-upload-now/11-time-traveler-s-heart-a-love-story-across-centuries",
-    listingTitle: "Time Traveler's Heart",
+    packFolder: "tmp/kdp-upload-now/11-the-lovers-of-the-thirteenth-tower",
+    listingTitle: "The Lovers of the Thirteenth Tower",
     subtitle: "A Love Story Across Centuries",
     description:
       "Love that refuses to stay in one century. A time-travel romance of impossible meetings, borrowed time, and a heart that keeps choosing the same person across eras.",
@@ -672,12 +674,12 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
       "kindle time travel fiction",
     ],
   }),
-  fictionFromExisting(26, 718, null, "The House on Briar Lane", {
+  fictionFromExisting(26, 718, null, "Love Letters from a Restless House", {
     batchDate: "2026-12-14",
     moneyWhy: "Contemporary romance with strong place/title searchability",
     words: 77646,
     genre: "Romance",
-    packFolder: "tmp/kdp-upload-now/12-the-house-on-briar-lane",
+    packFolder: "tmp/kdp-upload-now/12-love-letters-from-a-restless-house",
     description:
       "On Briar Lane, a house holds more than memories—and so does the person who never should have come back. Contemporary romance with small-town heat and emotional stakes.",
     categories: [
@@ -695,12 +697,12 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
       "complete romance novel",
     ],
   }),
-  fictionFromExisting(27, 28, null, "Forbidden Chemistry", {
+  fictionFromExisting(27, 28, null, "Loving LIRA Is a Crime", {
     batchDate: "2026-12-14",
     moneyWhy: "Forbidden-love romance trope — durable Kindle search demand",
     words: 75782,
     genre: "Romance",
-    packFolder: "tmp/kdp-upload-now/15-forbidden-chemistry",
+    packFolder: "tmp/kdp-upload-now/15-loving-lira-is-a-crime",
     description:
       "Attraction that breaks every rule they swore to keep. A forbidden-chemistry romance of sparks, secrets, and the cost of wanting what you shouldn't.",
     categories: [
@@ -710,7 +712,7 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
     ],
     keywords: [
       "forbidden romance novel",
-      "forbidden chemistry romance",
+      "loving lira is a crime romance",
       "contemporary steamy feel clean",
       "workplace romance adjacent",
       "kindle romance ebook",
@@ -775,13 +777,13 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
       ],
     },
   ),
-  fictionFromExisting(30, 635, 658, "The House That Remembers: A Gothic Horror Novel", {
+  fictionFromExisting(30, 635, 658, "An Inheritance of Bleeding Rooms", {
     batchDate: "2026-12-14",
     moneyWhy: "Gothic horror / suspense — strong indie + KU crossover",
     words: 67188,
     genre: "Horror",
-    packFolder: "tmp/kdp-upload-now/03-the-house-that-remembers-a-gothic-horror-novel",
-    listingTitle: "The House That Remembers",
+    packFolder: "tmp/kdp-upload-now/03-an-inheritance-of-bleeding-rooms",
+    listingTitle: "An Inheritance of Bleeding Rooms",
     subtitle: "A Gothic Horror Novel",
     description:
       "Some houses keep the past like a pulse. A gothic horror of memory, inheritance, and rooms that refuse to forget what was done inside them.",
@@ -800,13 +802,13 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
       "complete horror novel",
     ],
   }),
-  fictionFromExisting(31, 640, 626, "The Memory Merchant: A Cyberpunk Noir", {
+  fictionFromExisting(31, 640, 626, "The City That Edits You", {
     batchDate: "2026-12-14",
     moneyWhy: "Cyberpunk noir — loyal indie sci-fi readership",
     words: 79930,
     genre: "Science Fiction",
-    packFolder: "tmp/kdp-upload-now/04-the-memory-merchant-a-cyberpunk-noir",
-    listingTitle: "The Memory Merchant",
+    packFolder: "tmp/kdp-upload-now/04-the-city-that-edits-you",
+    listingTitle: "The City That Edits You",
     subtitle: "A Cyberpunk Noir",
     description:
       "Stolen memories. Deadly contracts. In a city that sells the past, a memory merchant learns some clients never want the truth returned.",
@@ -825,12 +827,12 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
       "complete scifi novel",
     ],
   }),
-  fictionFromExisting(32, 709, 713, "The Last Upload", {
+  fictionFromExisting(32, 709, 713, "The Faces in the Ad-Grid", {
     batchDate: "2026-12-14",
     moneyWhy: "Near-future tech thriller — sci-fi + suspense crossover sales",
     words: 66291,
     genre: "Science Fiction",
-    packFolder: "tmp/kdp-upload-now/06-the-last-upload",
+    packFolder: "tmp/kdp-upload-now/06-the-faces-in-the-ad-grid",
     subtitle: "A Near-Future Science Fiction Thriller",
     description:
       "One upload away from immortality—or erasure. A near-future thriller about digital afterlives, corporate gods, and the last version of you that still feels human.",
@@ -841,7 +843,7 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
     ],
     keywords: [
       "near future thriller",
-      "the last upload scifi",
+      "the faces in the ad grid scifi",
       "technothriller kindle",
       "digital immortality fiction",
       "cyberpunk thriller ebook",
@@ -849,13 +851,13 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
       "mind upload novel",
     ],
   }),
-  fictionFromExisting(33, 639, 590, "The Last Transmission from Colony Seven: A Deep Space Mystery", {
+  fictionFromExisting(33, 639, 590, "The Beacon Among the Buried Ships", {
     batchDate: "2026-12-14",
     moneyWhy: "Space mystery — mystery readers + sci-fi binge crossover",
     words: 79945,
     genre: "Science Fiction",
-    packFolder: "tmp/kdp-upload-now/17-the-last-transmission-from-colony-seven-a-deep-space",
-    listingTitle: "The Last Transmission from Colony Seven",
+    packFolder: "tmp/kdp-upload-now/17-the-beacon-among-the-buried-ships",
+    listingTitle: "The Beacon Among the Buried Ships",
     subtitle: "A Deep Space Mystery",
     description:
       "Colony Seven went silent. The last transmission shouldn't exist—and neither should what answered it. A deep-space mystery for readers who want dread between the stars.",
@@ -874,13 +876,13 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
       "complete scifi novel",
     ],
   }),
-  fictionFromExisting(34, 716, 710, "Afterlight: The Astronaut Who Brought Back the Missing Sky", {
+  fictionFromExisting(34, 716, 710, "Contraband Constellations", {
     batchDate: "2026-12-14",
     moneyWhy: "Emotional sci-fi — discovery + literary crossover potential",
     words: 77507,
     genre: "Science Fiction",
-    packFolder: "tmp/kdp-upload-now/27-afterlight-the-astronaut-who-brought-back-the-missin",
-    listingTitle: "Afterlight",
+    packFolder: "tmp/kdp-upload-now/27-contraband-constellations",
+    listingTitle: "Contraband Constellations",
     subtitle: "The Astronaut Who Brought Back the Missing Sky",
     description:
       "An astronaut returns with a sky the world forgot how to see. Emotional science fiction about grief, wonder, and the light we carry home.",
@@ -891,7 +893,7 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
     ],
     keywords: [
       "emotional science fiction",
-      "afterlight astronaut novel",
+      "contraband constellations astronaut novel",
       "literary scifi ebook",
       "space return story",
       "kindle science fiction",
@@ -899,13 +901,13 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
       "complete scifi novel",
     ],
   }),
-  fictionFromExisting(35, 637, null, "Harvest Moon Rising: Folk Horror of the American Heartland", {
+  fictionFromExisting(35, 637, null, "Corn Silk in the Wound", {
     batchDate: "2026-12-14",
     moneyWhy: "Folk horror niche — steady indie demand, seasonal spikes",
     words: 69480,
     genre: "Horror",
-    packFolder: "tmp/kdp-upload-now/20-harvest-moon-rising-folk-horror-of-the-american-hear",
-    listingTitle: "Harvest Moon Rising",
+    packFolder: "tmp/kdp-upload-now/20-corn-silk-in-the-wound",
+    listingTitle: "Corn Silk in the Wound",
     subtitle: "Folk Horror of the American Heartland",
     description:
       "Under a harvest moon, the heartland keeps older bargains than the church admits. Folk horror for readers who like corn, covenant, and dread that grows roots.",
@@ -924,13 +926,13 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
       "complete horror novel",
     ],
   }),
-  fictionFromExisting(36, 638, null, "The Dollmaker's Workshop: A Psychological Horror Story", {
+  fictionFromExisting(36, 638, null, "A Nursery for the Missing", {
     batchDate: "2026-12-14",
     moneyWhy: "Psychological horror — strong KU/page-turner niche",
     words: 65493,
     genre: "Horror",
-    packFolder: "tmp/kdp-upload-now/21-the-dollmaker-s-workshop-a-psychological-horror-stor",
-    listingTitle: "The Dollmaker's Workshop",
+    packFolder: "tmp/kdp-upload-now/21-a-nursery-for-the-missing",
+    listingTitle: "A Nursery for the Missing",
     subtitle: "A Psychological Horror Story",
     description:
       "In the dollmaker's workshop, every face is almost human—and almost listening. Psychological horror for readers who fear craftsmanship with a smile.",
@@ -972,13 +974,13 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
       "complete horror novel",
     ],
   }),
-  fictionFromExisting(38, 612, null, "The Cartographer of Forgotten Realms: A High Fantasy Epic", {
+  fictionFromExisting(38, 612, null, "The Unnamed Gate of Auvine", {
     batchDate: "2026-12-14",
     moneyWhy: "Epic fantasy map/quest hook — series potential",
     words: 95939,
     genre: "Fantasy",
-    packFolder: "tmp/kdp-upload-now/28-the-cartographer-of-forgotten-realms-a-high-fantasy-",
-    listingTitle: "The Cartographer of Forgotten Realms",
+    packFolder: "tmp/kdp-upload-now/28-the-unnamed-gate-of-auvine",
+    listingTitle: "The Unnamed Gate of Auvine",
     subtitle: "A High Fantasy Epic",
     description:
       "Maps lie. The cartographer who can redraw forgotten realms learns that every border is a wound—and every blank space is a war waiting to be named.",
@@ -997,13 +999,13 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
       "complete fantasy novel",
     ],
   }),
-  fictionFromExisting(39, 614, null, "The Weaver of Storms: A Tale of Elemental Magic and Rebellion", {
+  fictionFromExisting(39, 614, null, "The Loom Beneath Stormkeep", {
     batchDate: "2026-12-14",
     moneyWhy: "Elemental magic + rebellion — fantasy trope stack that converts",
     words: 89639,
     genre: "Fantasy",
-    packFolder: "tmp/kdp-upload-now/30-the-weaver-of-storms-a-tale-of-elemental-magic-and-r",
-    listingTitle: "The Weaver of Storms",
+    packFolder: "tmp/kdp-upload-now/30-the-loom-beneath-stormkeep",
+    listingTitle: "The Loom Beneath Stormkeep",
     subtitle: "A Tale of Elemental Magic and Rebellion",
     description:
       "Storms answer the weaver—and so do the rebels who need a sky that fights back. Elemental fantasy of weather, uprising, and power that refuses a leash.",
@@ -1022,12 +1024,12 @@ export const KDP_MONEY_PRIORITY: KdpMoneyPriorityItem[] = [
       "complete fantasy novel",
     ],
   }),
-  fictionFromExisting(40, 262, null, "The Clockmaker's Heir", {
+  fictionFromExisting(40, 262, null, "Where the Phoenixes Keep Time", {
     batchDate: "2026-12-14",
     moneyWhy: "Heir + clockwork fantasy niche — distinctive search title",
     words: 86817,
     genre: "Fantasy",
-    packFolder: "tmp/kdp-upload-now/35-the-clockmaker-s-heir",
+    packFolder: "tmp/kdp-upload-now/35-where-the-phoenixes-keep-time",
     description:
       "Inheritance arrives as a ticking workshop and a clock that won't tell the truth. Fantasy for readers who love gears, heirs, and time that can be bargained with.",
     categories: [
@@ -1138,7 +1140,7 @@ export function bisacForMoneyItem(b: KdpMoneyPriorityItem): string[] {
       "FIC031070 — FICTION / Thrillers / Supernatural",
     ];
   }
-  if (g.includes("science fiction") || g.includes("sci-fi") || g.includes("scifi") || title.includes("memory merchant") || title.includes("last upload") || title.includes("afterlight") || title.includes("colony seven") || title.includes("transmission")) {
+  if (g.includes("science fiction") || g.includes("sci-fi") || g.includes("scifi") || title.includes("memory merchant") || title.includes("last upload") || title.includes("afterlight") || title.includes("contraband constellations") || title.includes("colony seven") || title.includes("transmission")) {
     return [
       "FIC028000 — FICTION / Science Fiction / General",
       "FIC028010 — FICTION / Science Fiction / Action & Adventure",

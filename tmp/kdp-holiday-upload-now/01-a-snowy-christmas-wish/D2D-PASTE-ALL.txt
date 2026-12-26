@@ -53,15 +53,22 @@ Start under: YOUNG ADULT FICTION
 ======== AFTER “Start eBook” ========
 Manuscript: UPLOAD-1-MANUSCRIPT.epub
 
---- Description ---
+--- Ebook Description* (MAIN — REQUIRED — paste in MAIN box only) ---
 Mia never intended to return to Briar Glen—until a record-breaking blizzard shuts the roads and traps her in a postcard-perfect Christmas she can't outrun.
 
 Twinkle lights, carols, and cinnamon fill the air… and so does Jake, the boy she never really stopped missing. As the storm closes in, Mia must face family expectations, old heartache, and the hope that this Christmas could finally be different.
 
 A warm young-adult holiday romance about second chances, forgiveness, and the magic that can bloom even in the coldest season.
 
+--- Short Ebook Description (OPTIONAL — must be SHORTER than main) ---
+A blizzard traps Mia in Briar Glen for Christmas—and face-to-face with Jake, the boy she never stopped missing. A warm YA holiday romance about second chances and finding magic in the coldest season.
+
 Ebook list price: $4.99 USD
+Paperback: $11.99 USD
+Hardcover: $21.99 USD
 ISBN: leave blank for free D2D ISBN
 AI: YES — disclose text (disclose images if AI cover)
 Channels ON: Apple, B&N, Kobo, Google Play (+ libraries)
 Channels OFF: Amazon if using KDP
+IMPORTANT: Main description must be the long text above. Short = one short paragraph only.
+

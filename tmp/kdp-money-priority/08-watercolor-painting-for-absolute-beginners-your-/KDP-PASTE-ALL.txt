@@ -28,10 +28,13 @@ AI-generated images: YES — disclose
 DRM (KDP suggest): Yes
 Royalty plan (KDP ebook): 70%
 
---- PRICING ---
-EBOOK list price:      $8.99
-PAPERBACK list price:  $19.99
-(Adjust if KDP print minimum is higher; keep ebook in $2.99–$9.99 for 70% royalty.)
+--- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
+EBOOK list price:      $8.99   (70% royalty range is $2.99-$9.99)
+PAPERBACK list price:  $11.99   (6x9 black ink; printing $2.91; KDP minimum $5.82; you earn ≈ $4.29/copy at 60%)
+HARDCOVER list price:  $21.99   (printing $7.56; KDP minimum $12.60; you earn ≈ $5.64/copy at 60%)
+Page basis: ~159 pages — interior PDF UPLOAD-1H-MANUSCRIPT-6x9.pdf (159 pp).
+If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
+--- END PRICING ---
 
 --- DESCRIPTION (paste) ---
 Learn watercolor by completing thirty beginner projects—clear steps, supply lists, and practice that builds real skill from the first wash to the thirtieth painting.
@@ -72,6 +75,5 @@ BISAC / other-store category hints:
 • Warning: Buyers expect usable demos; text-only watercolor books get returns.
 • Confirm each of the 30 projects has usable step visuals in the export (not caption-only)
 • Paperback print art at 300 DPI
-
 
 --- END ---

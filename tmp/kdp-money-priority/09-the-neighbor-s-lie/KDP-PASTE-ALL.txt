@@ -28,10 +28,13 @@ AI-generated images: YES — disclose
 DRM (KDP suggest): Yes
 Royalty plan (KDP ebook): 70%
 
---- PRICING ---
-EBOOK list price:      $4.99
-PAPERBACK list price:  $14.99
-(Adjust if KDP print minimum is higher; keep ebook in $2.99–$9.99 for 70% royalty.)
+--- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
+EBOOK list price:      $4.99   (70% royalty range is $2.99-$9.99)
+PAPERBACK list price:  $11.99   (6x9 black ink; printing $3.32; KDP minimum $6.64; you earn ≈ $3.88/copy at 60%)
+HARDCOVER list price:  $21.99   (printing $7.97; KDP minimum $13.28; you earn ≈ $5.23/copy at 60%)
+Page basis: ~193 pages — interior PDF UPLOAD-1H-MANUSCRIPT-6x9.pdf (193 pp).
+If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
+--- END PRICING ---
 
 --- DESCRIPTION (paste) ---
 A domestic thriller about the perfect neighbor who knows too much. On a quiet street, a mother's ordinary life starts to tilt—polite conversations that don't add up, a garage that shouldn't feel like a threat, and a block party where every smile might be a performance. Tight, mounting dread for readers who love suburban suspense.
@@ -64,6 +67,5 @@ BISAC / other-store category hints:
 
 --- PRE-UPLOAD REQUIREMENTS ---
 • None beyond standard KDP file separation
-
 
 --- END ---

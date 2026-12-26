@@ -1,0 +1,17 @@
+BOOK FOLDER: 33-the-scholar-in-the-lantern-s-sight
+
+Upload these TWO files to KDP:
+  1) UPLOAD-1-MANUSCRIPT.epub  → Manuscript
+  2) UPLOAD-2-COVER.jpg        → Book cover image
+
+Paste form fields from: kdp-listing.txt
+
+Do NOT upload cover-front-original.png or cover-front-300dpi.jpg as the Kindle cover.
+
+--- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
+EBOOK list price:      $4.99   (70% royalty range is $2.99-$9.99)
+PAPERBACK list price:  $11.99   (6x9 black ink; printing $4.54; KDP minimum $9.08; you earn ≈ $2.65/copy at 60%)
+HARDCOVER list price:  $21.99   (printing $9.19; KDP minimum $15.32; you earn ≈ $4.00/copy at 60%)
+Page basis: ~295 pages — interior PDF UPLOAD-1H-MANUSCRIPT-6x9.pdf (295 pp).
+If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
+--- END PRICING ---

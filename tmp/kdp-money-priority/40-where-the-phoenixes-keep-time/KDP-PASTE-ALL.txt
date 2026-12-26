@@ -1,0 +1,71 @@
+KDP / STORE PASTE SHEET — #40 Where the Phoenixes Keep Time
+==============================
+Money rank: 40 / 40
+Batch date: 2026-12-14
+Bucket: fiction
+Why this rank: Heir + clockwork fantasy niche — distinctive search title
+Quality: passed_structural (86817 words)
+Draft ID: 262
+Catalog ID: n/a
+Existing pack folder: tmp/kdp-upload-now/35-where-the-phoenixes-keep-time
+
+FILES TO UPLOAD (KDP Kindle):
+  Manuscript → EPUB (separate from cover)
+  Cover      → front-only JPG 1600×2560+
+Paperback: interior PDF + Cover Creator or wrap PDF (never ebook JPG as wrap)
+
+--- CORE METADATA (all platforms) ---
+Title: Where the Phoenixes Keep Time
+Subtitle: (none)
+Author / imprint: EbookGamez
+Language: English
+Audience: Adult
+Reading age: 18 to 100
+Sexually explicit: No
+Formats: both
+AI-generated text: YES — disclose
+AI-generated images: YES — disclose
+DRM (KDP suggest): Yes
+Royalty plan (KDP ebook): 70%
+
+--- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
+EBOOK list price:      $4.99   (70% royalty range is $2.99-$9.99)
+PAPERBACK list price:  $11.99   (6x9 black ink; printing $3.64; KDP minimum $7.28; you earn ≈ $3.55/copy at 60%)
+HARDCOVER list price:  $21.99   (printing $8.29; KDP minimum $13.82; you earn ≈ $4.90/copy at 60%)
+Page basis: ~220 pages — estimate 220 pp (no interior PDF found).
+If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
+--- END PRICING ---
+
+--- DESCRIPTION (paste) ---
+Inheritance arrives as a ticking workshop and a clock that won't tell the truth. Fantasy for readers who love gears, heirs, and time that can be bargained with.
+
+--- 7 KEYWORDS (one per KDP slot) ---
+1. clockmaker fantasy novel
+2. heir fantasy ebook
+3. clockwork fantasy kindle
+4. steampunk adjacent fantasy
+5. historical fantasy feel
+6. complete fantasy novel
+7. inheritance magic story
+
+--- CATEGORIES (pick 2–3 in each store UI) ---
+1. Books > Science Fiction & Fantasy > Fantasy > Historical
+2. Books > Science Fiction & Fantasy > Fantasy > Epic
+3. Kindle Store > Kindle eBooks > Science Fiction & Fantasy > Fantasy
+
+BISAC / other-store category hints:
+1. Science Fiction & Fantasy > Fantasy > Historical
+2. Science Fiction & Fantasy > Fantasy > Epic
+3. Kindle eBooks > Science Fiction & Fantasy > Fantasy
+
+--- OTHER PLATFORMS ---
+• Draft2Digital: open D2D-PASTE-ALL.txt in this folder (BISAC + channels)
+• Apple Books / Google Play / Kobo: EPUB + front cover; adult fiction age band 18+
+• Enroll KDP Select (KU) only if you want Amazon exclusivity for 90 days
+• Wide (D2D): skip KDP Select; use same description + BISAC + keywords
+• Do not enroll in KDP Select if distributing wide on D2D
+
+--- PRE-UPLOAD REQUIREMENTS ---
+• None beyond standard KDP file separation
+
+--- END ---

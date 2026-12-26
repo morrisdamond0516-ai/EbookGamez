@@ -3,29 +3,29 @@ Pool: 32  PASS: 30  FAIL: 2
 
 === TOP PASS (research tier then length) ===
 1. [#613] The Last Dragonbinder: Chronicles of the Ember Throne | Fantasy | 90064w | tier A | Dragon fantasy / romantasy-adjacent series potential
-2. [#714] The Midnight Librarian | Fantasy | 87656w | tier A | Bookish fantasy (BookTok-friendly)
+2. [#714] The Library of Stolen Endings | Fantasy | 87656w | tier A | Bookish fantasy (BookTok-friendly)
 3. [#212] Fated Threads | Romance | 84172w | tier A | Romantasy demand (BookTok / fantasy-romance crossover)
 4. [#254] The Echo of Us | Romance | 80308w | tier A | Emotional contemporary romance
-5. [#106] Time Traveler's Heart: A Love Story Across Centuries | Romance | 78435w | tier A | Time-travel romance searchable trope
-6. [#718] The House on Briar Lane | Romance | 77646w | tier A | Contemporary romance volume
-7. [#28] Forbidden Chemistry | Romance | 75782w | tier A | Forbidden-love romance searches
+5. [#106] The Lovers of the Thirteenth Tower | Romance | 78435w | tier A | Time-travel romance searchable trope
+6. [#718] Love Letters from a Restless House | Romance | 77646w | tier A | Contemporary romance volume
+7. [#28] Loving LIRA Is a Crime | Romance | 75782w | tier A | Forbidden-love romance searches
 8. [#75] Love Beyond Algorithms | Romance | 71262w | tier A | Tech/romance crossover; contemporary search
-9. [#635] The House That Remembers: A Gothic Horror Novel | Horror | 67188w | tier A | Gothic/psychological suspense adjacent to thriller demand
+9. [#635] An Inheritance of Bleeding Rooms | Horror | 67188w | tier A | Gothic/psychological suspense adjacent to thriller demand
 10. [#515] Influencer Cult Wellness Retreat Mystery A Psychological Thriller About Social M | Thriller | 64125w | tier A | Psych thriller + influencer trope trend
-11. [#612] The Cartographer of Forgotten Realms: A High Fantasy Epic | Fantasy | 95939w | tier B | Epic fantasy series potential
-12. [#614] The Weaver of Storms: A Tale of Elemental Magic and Rebellion | Fantasy | 89639w | tier B | Elemental fantasy / rebellion trope
+11. [#612] The Unnamed Gate of Auvine | Fantasy | 95939w | tier B | Epic fantasy series potential
+12. [#614] The Loom Beneath Stormkeep | Fantasy | 89639w | tier B | Elemental fantasy / rebellion trope
 13. [#617] The Siege of the Iron Coast: A Sweeping Saga of War and Honor | Fantasy | 88562w | tier B | Epic war fantasy
 14. [#270] The Forgotten Pantheon | Fantasy | 87490w | tier B | Mythic fantasy niche
-15. [#262] The Clockmaker's Heir | Fantasy | 86817w | tier B | Clockwork / heir fantasy searches
+15. [#262] Where the Phoenixes Keep Time | Fantasy | 86817w | tier B | Clockwork / heir fantasy searches
 16. [#616] The Alchemist's Heir: Blood, Gold, and the Philosopher's Burden | Fantasy | 82262w | tier B | Alchemy fantasy niche
-17. [#639] The Last Transmission from Colony Seven: A Deep Space Mystery | Science Fiction | 79945w | tier B | Space mystery / mystery-sci-fi crossover
-18. [#640] The Memory Merchant: A Cyberpunk Noir | Science Fiction | 79930w | tier B | Cyberpunk noir; strong indie sci-fi foothold
-19. [#716] Afterlight: The Astronaut Who Brought Back the Missing Sky | Science Fiction | 77507w | tier B | Emotional sci-fi discovery potential
-20. [#637] Harvest Moon Rising: Folk Horror of the American Heartland | Horror | 69480w | tier B | Folk horror niche (steady indie demand)
+17. [#639] The Beacon Among the Buried Ships | Science Fiction | 79945w | tier B | Space mystery / mystery-sci-fi crossover
+18. [#640] The City That Edits You | Science Fiction | 79930w | tier B | Cyberpunk noir; strong indie sci-fi foothold
+19. [#716] Contraband Constellations | Science Fiction | 77507w | tier B | Emotional sci-fi discovery potential
+20. [#637] Corn Silk in the Wound | Horror | 69480w | tier B | Folk horror niche (steady indie demand)
 21. [#244] The Endless Carnival | Horror | 66703w | tier B | Carnival horror niche
-22. [#709] The Last Upload | Science Fiction | 66291w | tier B | Near-future tech thriller crossover
+22. [#709] The Faces in the Ad-Grid | Science Fiction | 66291w | tier B | Near-future tech thriller crossover
 23. [#217] Static in the Deadband: The Briar Hollow Dossier | Horror | 65670w | tier B | Found-footage / dossier horror vibe
-24. [#638] The Dollmaker's Workshop: A Psychological Horror Story | Horror | 65493w | tier B | Psychological horror niche
+24. [#638] A Nursery for the Missing | Horror | 65493w | tier B | Psychological horror niche
 25. [#712] Secrets of Hollowmere Hall | Horror | 64818w | tier B | Gothic horror / haunted house searches
 26. [#501] The Subscription Society A Near-Future Dystopia Where Housing, Healthcare, and F | Dystopian | 79699w | tier C | Near-future dystopia trend
 27. [#149] Branchpoint Reverie: A Multiverse of Choice-Driven Realities | Science Fiction | 79227w | tier C | Multiverse sci-fi curiosity

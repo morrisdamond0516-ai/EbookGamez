@@ -53,15 +53,23 @@ Start under: JUVENILE FICTION
 ======== AFTER “Start eBook” ========
 Manuscript: UPLOAD-1-MANUSCRIPT.epub
 
---- Description ---
+--- Ebook Description* (MAIN — REQUIRED — paste in MAIN box only) ---
 What happens when the most important night of the year turns blurry?
 
 Right before takeoff, Santa pats his pockets—and his glasses are gone. The Nice List looks like wiggly spaghetti, toy tags might as well be snowflakes, and Christmas Eve is racing toward disaster.
 
 With one eager elf and one grumpy elf on a wild workshop hunt, this funny Christmas adventure is packed with teamwork, jingles, and the reminder that the spirit of Christmas is about helping each other and never giving up.
 
+--- Short Ebook Description (OPTIONAL — must be SHORTER than main) ---
+Santa loses his glasses on Christmas Eve. With one eager elf and one grumpy elf, this funny holiday chapter book is about teamwork, jingles, and never giving up.
+
 Ebook list price: $3.99 USD
+Paperback: $11.99 USD
+Hardcover: $21.99 USD
 ISBN: leave blank for free D2D ISBN
 AI: YES — disclose text + images
 Channels ON: Apple, B&N, Kobo, Google Play (+ libraries)
 Channels OFF: Amazon if using KDP
+IMPORTANT: Main description must be the long text above. Short = one short paragraph only.
+Also set audience to Children (ages ~5–9), not 13+.
+

@@ -1,0 +1,22 @@
+RE-UPLOAD AS A NEW BOOK — "The Cats Who Sailed for Moon-Cheese"
+============================================================
+
+Old title on KDP / Draft2Digital: Captain Whiskers and the Pirate Moon
+New title:                        The Cats Who Sailed for Moon-Cheese
+Draft ID:                         725
+
+Amazon and D2D do not let you change the title of a published book, so:
+
+1. KDP: Bookshelf → old title → "…" → Unpublish (ebook, and paperback/hardcover if you made them).
+   After it shows Unpublished/Archived, create a NEW Kindle eBook (do not reuse the old one).
+2. Draft2Digital: My Books → old title → Unpublish from all stores (then Delete if you want).
+   Then Add New Book.
+3. Use ONLY the files in THIS folder — every one was rebuilt with the new title:
+     UPLOAD-1-MANUSCRIPT.epub           → Manuscript (KDP + D2D)
+     UPLOAD-2-COVER.jpg                 → KDP ebook cover (1600×2560)
+     COVER-D2D-1600x2400.jpg            → D2D cover
+     print-ready/KDP-INTERIOR-6x9.pdf   → Paperback / hardcover manuscript
+     print-ready/KDP-PAPERBACK-WRAP.pdf → Paperback cover
+     UPLOAD-5H-HARDCOVER-WRAP.pdf       → Hardcover cover (if eligible)
+4. Paste fields from KDP-PASTE-ALL.txt (KDP) and D2D-PASTE-ALL.txt (D2D).
+5. Do not reuse an ISBN from the old paperback/hardcover — take a new free KDP ISBN.

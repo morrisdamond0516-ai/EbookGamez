@@ -1,0 +1,29 @@
+D2D FIX — The Christmas Chronicles of Starry Pines
+==================================================
+Why D2D says "Needs Attention":
+  The MAIN Ebook Description was too short (only the last tagline + "Merry Christmas!!!!!").
+  The full blurb was pasted into Short Description by mistake.
+  D2D requires: Main = complete 1–2+ paragraphs, and Main MUST be longer than Short.
+
+Also check:
+  Age range should be Children / 6–12 — NOT "13 and Up".
+  Cover file for D2D: COVER-D2D-1600x2400.jpg (or UPLOAD-2-COVER.jpg).
+
+-------- STEP 1 → Details → Ebook Description* (MAIN) --------
+Paste ALL of this into the MAIN description box (not Short):
+
+In Starry Pines, snow sparkles like spilled sugar and every wish is whispered into an old stone well—until the well's magic starts to flicker.
+
+Cocoa tastes flatter, carols grow quieter, and even the stars seem to blink more slowly. Hopeful newcomer Elara and a handful of unexpected friends must follow the shimmer of clues through lantern-lit streets before Christmas arrives and Starry Pines forgets how to believe.
+
+A whimsical holiday chapter book about friendship, kindness, and the true magic of giving.
+
+-------- Short Ebook Description (Optional) --------
+Paste this into Short (single paragraph, shorter than main):
+
+In Starry Pines, every wish is whispered into an old stone well—until its magic starts to flicker. Newcomer Elara and her friends must follow the clues through lantern-lit streets before Christmas arrives and Starry Pines forgets how to believe.
+
+-------- Then --------
+1. Fix age / audience to Children (6–12) if it still says 13+.
+2. Save & Continue through Layout → Preview → Publish.
+3. Click Apply Changes / Republish so D2D re-checks and clears the banner.

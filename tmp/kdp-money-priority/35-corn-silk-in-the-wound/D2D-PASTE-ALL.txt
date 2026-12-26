@@ -1,0 +1,78 @@
+D2D CREATE NEW EBOOK — PASTE SHEET — Money #35
+================================================
+Batch: 2026-12-14  |  Folk horror niche — steady indie demand, seasonal spikes
+
+Do NOT enroll this title in KDP Select if you also distribute via D2D.
+
+======== CREATE NEW EBOOK (Shared Metadata) ========
+
+--- Front Cover Art ---
+I have front cover art: YES
+Upload file: UPLOAD-2-COVER.jpg
+Size: 1600×2560 JPG (meets D2D 1600×2400+ guidance)
+Must include Book Title on the art: YES (baked into cover)
+Do NOT upload a print wraparound here: FRONT ONLY
+
+--- Book Title* ---
+Corn Silk in the Wound
+(Subtitle — if D2D asks later / description: Folk Horror of the American Heartland)
+
+--- Series ---
+(leave blank — standalone)
+
+--- Publisher ---
+EbookGamez
+
+--- Author Name* ---
+EbookGamez
+(Prioritized Author Names: just this one unless you add co-authors)
+
+--- Language* ---
+English
+
+--- Volume Number ---
+(leave blank)
+
+--- Search Terms (Prioritized Search Terms) ---
+Add in this order (D2D search terms / tags):
+1. folk horror novel
+2. harvest moon horror
+3. american heartland horror
+4. occult rural thriller
+5. kindle folk horror
+6. supernatural horror ebook
+7. complete horror novel
+
+--- Target Audience Age* ---
+SELECT: My book contains content that is inappropriate for minors. Contains mature language or themes, situations, or images inappropriate for those under 18.
+(Internal note: listing audience Adult, ages 18–100)
+
+--- Filter BISACS* / Prioritized BISAC ---
+Start under: FICTION
+Add these in order (#1 = most important; drag to prioritize):
+1. FIC015000 — FICTION / Horror / General
+2. FIC015020 — FICTION / Horror / Gothic
+3. FIC031070 — FICTION / Thrillers / Supernatural
+
+======== AFTER “Start eBook” (next screens) ========
+
+--- Manuscript ---
+UPLOAD-1-MANUSCRIPT.epub
+
+--- Description / blurb ---
+Under a harvest moon, the heartland keeps older bargains than the church admits. Folk horror for readers who like corn, covenant, and dread that grows roots.
+
+--- Price (when asked) ---
+Ebook list price: $4.99 USD
+Paperback: $11.99 USD | Hardcover: $21.99 USD
+
+--- ISBN ---
+Leave blank for free D2D ISBN (or use your own)
+
+--- AI disclosure (if asked) ---
+YES — AI-generated text + images (cover/illustrations)
+
+--- Channels (recommended) ---
+ON: Apple Books, Barnes & Noble, Kobo, Google Play Books, libraries if offered
+OFF: Amazon / Kindle on D2D if this title is already on KDP
+

@@ -1,0 +1,10 @@
+WAITING FOR A NEW TITLE — do not upload this book yet
+=====================================================
+
+Book:    #75 Love Beyond Algorithms
+Problem: title match found online
+Why:     Very close to 'The Love Algorithm' (Claudia Carroll / Kenzie Cox) and 'Love Is an Algorithm'; Online catalog match found in Amazon: "The Love Algorithm: When AI and Love Collide: A Journey Beyond Algorithms" by David Shyu
+
+This book is in Cover Review → Title Adjustments Queue.
+Pick a new title there (or click "Keep Title" if it is fine), then refresh this packet:
+  node script/run-tsx.mjs script/refresh-renamed-kdp-packets.ts --phase=prep

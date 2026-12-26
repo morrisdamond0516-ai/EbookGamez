@@ -4,9 +4,9 @@ Root cause: stored covers are framed-poster mockups (art inside black frame + ma
 Old export centre-cropped that square -> kept the frame and cut the title.
 Fix: the real art is extracted first, then fitted to each format; extra canvas is blended, never a flat bar.
 
-[1] Captain Whiskers and the Pirate Moon | Frame/matte removed: art 720x900 found inside 1024x1024 source | epub covers replaced: 2 | 10s
-[2] The Secret Library Under the Stairs: A Chapt | No frame found: using full 1024x1024 image | epub covers replaced: 2 | 9s
+[1] The Cats Who Sailed for Moon-Cheese | Frame/matte removed: art 720x900 found inside 1024x1024 source | epub covers replaced: 2 | 10s
+[2] The Library That Knew Lila Hart: A Chapt | No frame found: using full 1024x1024 image | epub covers replaced: 2 | 9s
 [3] Luna Ortiz and the Unbuttoning Stars | No frame found: using full 1024x1024 image | epub covers replaced: 2 | 10s
-[4] The Clockwork Forest | Frame/matte removed: art 689x878 found inside 1024x1024 source | epub covers replaced: 2 | 10s
+[4] Where the Trees Keep Time | Frame/matte removed: art 689x878 found inside 1024x1024 source | epub covers replaced: 2 | 10s
 
 Old files backed up to tmp/_cover-backup-before-border-fix/

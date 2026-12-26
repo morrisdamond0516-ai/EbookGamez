@@ -25,28 +25,28 @@ This ranking picks the books that give those free channels the most to work with
 |---|---|---|---|---|
 | 1 | [5] The Neighbor's Lie | Domestic suspense | 57k | Biggest-demand genre; clean title; strong cover. Shortest of the list, still in range. |
 | 2 | [1] The Bookshop on Maple Street | Small-town romance | 85k | Evergreen search term ("small town romance", "bookshop"). Long, satisfying length. |
-| 3 | [14] Love in Extra Innings | Sports romance | 78k | Sports romance is a trope-driven niche readers search by name. |
+| 3 | [14] Her Name in His Glove: A Catcher–Coach Baseball Romance | Sports romance | 78k | Sports romance is a trope-driven niche readers search by name. |
 | 4 | [7] Readathon Rivals on Paper Street | Bookish rivals-to-lovers rom-com | 83k | Bookish/BookTok audience; rivals-to-lovers is a top trope. |
-| 5 | [2] Dancing in the Rain at Midnight | Second-chance romance | 78k | Second chance is one of the highest-volume romance searches. |
+| 5 | [2] Her First Love in a Borrowed Kitchen | Second-chance romance | 78k | Second chance is one of the highest-volume romance searches. |
 | 6 | [19] The Beekeeper's Secret | Cozy village mystery | 65k | Cozy mystery is one of indie publishing's strongest genres and heavy in Kindle Unlimited. |
-| 7 | [18] The Cipher in the Clocktower | Historical whodunit | 65k | Mystery demand plus a clear subgenre phrase in the title. |
+| 7 | [18] When the Lamp Flickers | Historical whodunit | 65k | Mystery demand plus a clear subgenre phrase in the title. |
 | 8 | [26] The Women Codebreakers of WWII | WWII historical fiction | 75k | WWII women's fiction sells consistently. **Title must be shortened first** (see below). |
 
 ## Tier 2 — good, upload after Tier 1
 
 | Book | Genre / trope | Words | Note |
 |---|---|---|---|
-| [9] The Lighthouse Keeper's Promise | Coastal romance | 80k | Setting-driven romance; solid. |
-| [8] Letters Across the Lavender Fields | Provence love story | 81k | Escapist setting; good with historical-romance keywords. |
-| [11] Time Traveler's Heart | Time-travel romance | 78k | Time-travel is a real romance trope. |
+| [9] The Rules of Loving Gideon Shaw | Coastal romance | 80k | Setting-driven romance; solid. |
+| [8] The Love Letters of the Aubert Estate | Provence love story | 81k | Escapist setting; good with historical-romance keywords. |
+| [11] The Lovers of the Thirteenth Tower | Time-travel romance | 78k | Time-travel is a real romance trope. |
 | [10] Fated Threads | Romance (fate / destiny) | 84k | Use "fated" and "destiny" trope keywords. |
 | [13] The Echo of Us | Romance | 80k | Generic title, so rely on keywords. |
-| [15] Forbidden Chemistry | Romance (AI / human) | 76k | Niche, but "forbidden" is a trope word. |
+| [15] Loving LIRA Is a Crime | Romance (AI / human) | 76k | Niche, but "forbidden" is a trope word. |
 | [16] Love Beyond Algorithms | Romance (tech) | 71k | Niche. |
-| [12] The House on Briar Lane | Romance | 78k | Ghost-house flavor; check categories. |
+| [12] Love Letters from a Restless House | Romance | 78k | Ghost-house flavor; check categories. |
 | [25] Influencer Cult Wellness Retreat Mystery | Psychological thriller | 64k | Good topic, but the title is keyword-stuffed (see below). |
 | [32] The Ember Bond | Fantasy (dragon bond) | 85k | Best fantasy pick; dragon-bond sits next to the romantasy trend. |
-| [33] Thornwood Academy | Fantasy (academy) | 85k | Academy fantasy is a recognized search term. |
+| [33] The Scholar in the Lantern’s Sight | Fantasy (academy) | 85k | Academy fantasy is a recognized search term. |
 
 ## Tier 3 — lower organic odds without ads
 

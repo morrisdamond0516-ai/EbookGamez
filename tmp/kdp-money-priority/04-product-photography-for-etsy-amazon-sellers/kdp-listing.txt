@@ -12,7 +12,7 @@ Sexually explicit: No
 Primary audience: Adult
 Reading age: 18 to 100
 Price ebook: $8.99
-Price paperback: $16.99
+
 DRM: Yes
 Royalty: 70%
 AI-generated text: YES — disclose
@@ -20,6 +20,14 @@ AI-generated images: YES — disclose
 Draft ID: 468
 Catalog ID: 566
 Money rank: 4 — Seller how-to converts on Amazon ads; clear ROI story for buyers
+
+--- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
+EBOOK list price:      $8.99   (70% royalty range is $2.99-$9.99)
+PAPERBACK list price:  $11.99   (6x9 black ink; printing $2.75; KDP minimum $5.51; you earn ≈ $4.44/copy at 60%)
+HARDCOVER list price:  $21.99   (printing $7.40; KDP minimum $12.34; you earn ≈ $5.79/copy at 60%)
+Page basis: ~146 pages — interior PDF UPLOAD-1H-MANUSCRIPT-6x9.pdf (146 pp).
+If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
+--- END PRICING ---
 
 --- DESCRIPTION ---
 Shoot product photos that sell—lighting, flatlays, backgrounds, and marketplace-ready image stacks for Etsy and Amazon.
@@ -58,5 +66,4 @@ Built for makers and resellers who need better photos without a full studio budg
 • Warning: Interior example photos must be original or properly licensed—not scraped stock with unclear rights.
 • Warning: Do not show Amazon/Etsy logos in ways that imply official partnership.
 • Confirm illustration markers export into EPUB as real images
-
 

@@ -76,7 +76,7 @@ IMPORTANT: Plumbing mistakes can cause flooding, mold, and contamination. Follow
 
 --- Price (when asked) ---
 Ebook list price: $9.99 USD
-Paperback (if you add print later): $17.99 USD
+Paperback: $11.99 USD | Hardcover: $21.99 USD
 
 --- ISBN ---
 Leave blank for free D2D ISBN (or use your own)

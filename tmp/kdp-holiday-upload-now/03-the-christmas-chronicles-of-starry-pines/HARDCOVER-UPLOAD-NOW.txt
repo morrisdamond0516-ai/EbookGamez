@@ -1,0 +1,20 @@
+THE CHRISTMAS CHRONICLES OF STARRY PINES — HARDCOVER
+====================================================
+
+KDP said expected: 15.017 × 10.627
+We had uploaded:   14.418 × 10.418  (that caused the black gaps)
+
+USE THIS FILE in the hardcover PDF cover slot:
+  UPLOAD-5H-HARDCOVER-WRAP.pdf   (15.017 × 10.627 in)
+
+Front art fills the whole front panel to the bleed — no black border.
+
+NOTE: Height 10.627 usually means KDP trim 6.14×9.21, not 6×9.
+Your interior PDF is 6.000×9.000. Prefer either:
+  A) Keep this exact wrap (matches what KDP asked for now), OR
+  B) In KDP hardcover settings set trim to 6×9, then use a 6×9 wrap.
+
+Also try Cover Creator instead of PDF wrap:
+  UPLOAD-4-HARDCOVER-FRONT-ONLY.jpg
+
+Built: 2026-12-17T03:51:00.023Z

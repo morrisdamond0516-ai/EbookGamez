@@ -1,0 +1,3 @@
+﻿UPLOAD-1-MANUSCRIPT.epub was rebuilt on 2026-12-18 — the old file had NO illustrations inside (bug).
+If you already uploaded this book to KDP or D2D, upload the new UPLOAD-1-MANUSCRIPT.epub to replace the manuscript.
+OLD-NO-PICTURES-do-not-use.epub = old file, kept for reference only.

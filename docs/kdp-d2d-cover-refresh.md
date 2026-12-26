@@ -14,7 +14,7 @@ same file can be used for both ebook upload forms.
 
 No cover artwork was generated. Forty-five covers came from the current
 Replit catalog. The packages for **A Carpenter's Quiet Promise** and
-**Afterlight** retain their existing exported covers because their current
+**Contraband Constellations** retain their existing exported covers because their current
 catalog records did not safely match those package titles.
 
 Square source images were fitted without cropping, so the existing title and

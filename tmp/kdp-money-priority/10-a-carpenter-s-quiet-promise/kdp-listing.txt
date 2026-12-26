@@ -12,7 +12,7 @@ Sexually explicit: No
 Primary audience: Adult
 Reading age: 18 to 100
 Price ebook: $4.99
-Price paperback: $14.99
+
 DRM: Yes
 Royalty: 70%
 AI-generated text: YES — disclose
@@ -20,6 +20,14 @@ AI-generated images: YES — disclose
 Draft ID: 630
 Catalog ID: 620
 Money rank: 10 — Small-town / bookish romance searches are evergreen organic traffic
+
+--- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
+EBOOK list price:      $4.99   (70% royalty range is $2.99-$9.99)
+PAPERBACK list price:  $11.99   (6x9 black ink; printing $4.46; KDP minimum $8.92; you earn ≈ $2.74/copy at 60%)
+HARDCOVER list price:  $21.99   (printing $9.11; KDP minimum $15.18; you earn ≈ $4.09/copy at 60%)
+Page basis: ~288 pages — interior PDF UPLOAD-1H-MANUSCRIPT-6x9.pdf (288 pp).
+If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
+--- END PRICING ---
 
 --- DESCRIPTION ---
 A big-city editor relocates to a small Vermont town to save her grandmother's failing bookshop. The stubborn local carpenter hired for renovations challenges every assumption she has about success, happiness, and where she truly belongs.
@@ -45,5 +53,4 @@ A big-city editor relocates to a small Vermont town to save her grandmother's fa
 
 --- PRE-UPLOAD ---
 • None
-
 
