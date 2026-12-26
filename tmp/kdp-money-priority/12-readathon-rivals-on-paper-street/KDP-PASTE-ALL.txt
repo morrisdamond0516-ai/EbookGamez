@@ -28,10 +28,13 @@ AI-generated images: YES — disclose
 DRM (KDP suggest): Yes
 Royalty plan (KDP ebook): 70%
 
---- PRICING ---
-EBOOK list price:      $4.99
-PAPERBACK list price:  $14.99
-(Adjust if KDP print minimum is higher; keep ebook in $2.99–$9.99 for 70% royalty.)
+--- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
+EBOOK list price:      $4.99   (70% royalty range is $2.99-$9.99)
+PAPERBACK list price:  $11.99   (6x9 black ink; printing $4.65; KDP minimum $9.30; you earn ≈ $2.55/copy at 60%)
+HARDCOVER list price:  $22.99   (printing $9.30; KDP minimum $15.50; you earn ≈ $4.50/copy at 60%)
+Page basis: ~304 pages — interior PDF UPLOAD-1H-MANUSCRIPT-6x9.pdf (304 pp).
+If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
+--- END PRICING ---
 
 --- DESCRIPTION (paste) ---
 Rivals-to-lovers rom-com set around a community readathon: bookish banter, paper-street chemistry, and a slow-burn payoff for readers who love enemies-to-lovers energy with soft landing.
@@ -64,6 +67,5 @@ BISAC / other-store category hints:
 
 --- PRE-UPLOAD REQUIREMENTS ---
 • None beyond standard KDP file separation
-
 
 --- END ---

@@ -28,10 +28,13 @@ AI-generated images: YES — disclose
 DRM (KDP suggest): Yes
 Royalty plan (KDP ebook): 70%
 
---- PRICING ---
-EBOOK list price:      $4.99
-PAPERBACK list price:  $14.99
-(Adjust if KDP print minimum is higher; keep ebook in $2.99–$9.99 for 70% royalty.)
+--- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
+EBOOK list price:      $4.99   (70% royalty range is $2.99-$9.99)
+PAPERBACK list price:  $11.99   (6x9 black ink; printing $4.62; KDP minimum $9.25; you earn ≈ $2.57/copy at 60%)
+HARDCOVER list price:  $22.99   (printing $9.27; KDP minimum $15.46; you earn ≈ $4.52/copy at 60%)
+Page basis: ~302 pages — interior PDF UPLOAD-1H-MANUSCRIPT-6x9.pdf (302 pp).
+If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
+--- END PRICING ---
 
 --- DESCRIPTION (paste) ---
 A fantasy of dragon bonds, found family, and fire that answers only to the heart brave enough to claim it.
@@ -64,6 +67,5 @@ BISAC / other-store category hints:
 
 --- PRE-UPLOAD REQUIREMENTS ---
 • None beyond standard KDP file separation
-
 
 --- END ---

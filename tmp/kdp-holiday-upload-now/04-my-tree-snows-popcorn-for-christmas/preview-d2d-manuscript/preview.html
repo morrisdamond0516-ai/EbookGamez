@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Preview: My Tree Snows Popcorn for Christmas! — D2D manuscript</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #2b2b2b; color: #f4f0e6; font-family: Georgia, serif; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: #1b1b1b; }
+    header h1 { margin: 0; font-size: 16px; font-weight: normal; }
+    header p { margin: 0; font-size: 13px; color: #cfc6b4; }
+    .stage { display: flex; justify-content: center; padding: 16px; min-height: calc(100% - 110px); }
+    iframe, .cover { width: min(720px, 96vw); height: min(920px, calc(100vh - 140px)); background: #fff; border: 0; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+    .cover { object-fit: contain; background: #111; }
+    nav { display: flex; justify-content: center; gap: 12px; padding: 0 16px 16px; }
+    button { font: 16px Georgia, serif; padding: 8px 16px; cursor: pointer; }
+    button:disabled { opacity: .4; cursor: default; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Draft2Digital manuscript preview</h1>
+      <p>UPLOAD-1-D2D-MANUSCRIPT.epub · rebuilt 11:35 PM · this is the file to review before upload</p>
+    </div>
+    <p id="label">Cover</p>
+  </header>
+  <div class="stage" id="stage"></div>
+  <nav>
+    <button id="prev" type="button">Previous page</button>
+    <button id="next" type="button">Next page</button>
+  </nav>
+  <script>
+    const pages = [
+      { label: "Cover", cover: "OEBPS/images/cover.jpg" },
+      { label: "Table of Contents", src: "OEBPS/nav.xhtml" },
+      { label: "Story page 1", src: "OEBPS/chapters/ch001.xhtml" },
+      { label: "Story page 2", src: "OEBPS/chapters/ch002.xhtml" },
+      { label: "Story page 3", src: "OEBPS/chapters/ch003.xhtml" },
+      { label: "Story page 4", src: "OEBPS/chapters/ch004.xhtml" },
+      { label: "Story page 5", src: "OEBPS/chapters/ch005.xhtml" },
+      { label: "Story page 6", src: "OEBPS/chapters/ch006.xhtml" },
+      { label: "Story page 7", src: "OEBPS/chapters/ch007.xhtml" },
+      { label: "Story page 8", src: "OEBPS/chapters/ch008.xhtml" },
+      { label: "Count the Popcorn", src: "OEBPS/chapters/ch009.xhtml" },
+      { label: "The Sound Word Game", src: "OEBPS/chapters/ch010.xhtml" },
+      { label: "Tickle-Tree Wiggle", src: "OEBPS/chapters/ch011.xhtml" },
+      { label: "Draw Your Own Magic Tree", src: "OEBPS/chapters/ch012.xhtml" },
+      { label: "Make a Popcorn Garland", src: "OEBPS/chapters/ch013.xhtml" },
+      { label: "Pip's Christmas Kindness Challenge", src: "OEBPS/chapters/ch014.xhtml" },
+      { label: "Pip's Bedtime Countdown", src: "OEBPS/chapters/ch015.xhtml" },
+      { label: "Little Words to Learn", src: "OEBPS/chapters/ch016.xhtml" },
+    ];
+    let i = 0;
+    const stage = document.getElementById("stage");
+    const label = document.getElementById("label");
+    const prev = document.getElementById("prev");
+    const next = document.getElementById("next");
+    function show() {
+      const page = pages[i];
+      label.textContent = (i + 1) + " / " + pages.length + " · " + page.label;
+      prev.disabled = i === 0;
+      next.disabled = i === pages.length - 1;
+      if (page.cover) {
+        stage.innerHTML = '<img class="cover" alt="Book cover" src="' + page.cover + '"/>';
+      } else {
+        stage.innerHTML = '<iframe title="' + page.label + '" src="' + page.src + '"></iframe>';
+      }
+    }
+    prev.onclick = () => { if (i > 0) { i--; show(); } };
+    next.onclick = () => { if (i < pages.length - 1) { i++; show(); } };
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === "PageDown") next.click();
+      if (e.key === "ArrowLeft" || e.key === "PageUp") prev.click();
+    });
+    show();
+  </script>
+</body>
+</html>

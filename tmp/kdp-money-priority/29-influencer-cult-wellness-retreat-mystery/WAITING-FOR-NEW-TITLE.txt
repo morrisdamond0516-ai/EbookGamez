@@ -1,0 +1,10 @@
+WAITING FOR A NEW TITLE — do not upload this book yet
+=====================================================
+
+Book:    #515 Influencer Cult Wellness Retreat Mystery A Psychological Thriller About Social Media
+Problem: title match found online
+Why:     Similar Online catalog match found in Apple Books: "Influencer" by Adam Cesare
+
+This book is in Cover Review → Title Adjustments Queue.
+Pick a new title there (or click "Keep Title" if it is fine), then refresh this packet:
+  node script/run-tsx.mjs script/refresh-renamed-kdp-packets.ts --phase=prep

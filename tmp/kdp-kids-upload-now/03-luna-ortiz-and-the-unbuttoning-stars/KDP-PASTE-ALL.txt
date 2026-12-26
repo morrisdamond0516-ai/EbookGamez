@@ -16,19 +16,19 @@ Royalty: 70%
 AI-generated text: YES — disclose
 AI-generated images: YES — disclose
 
---- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
-EBOOK list price:      $3.99   (70% royalty range is $2.99-$9.99)
-PAPERBACK list price:  $17.99   (6x9 black ink; printing $8.26; KDP minimum $13.77; you earn ≈ $2.53/copy at 60%)
-HARDCOVER list price:  $27.99   (printing $12.25; KDP minimum $20.42; you earn ≈ $4.54/copy at 60%)
-  NOTE: hardcover max is 550 pages; if KDP counts more, skip hardcover for this book.
-Page basis: ~605 pages — estimate from 69282 words (+10% safety) — no interior.pdf yet; KDP page count shows after you upload the interior.
-If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
---- END PRICING ---
-
 --- ACCESSIBILITY (KDP > Kindle eBook Content > Accessibility Features > "Are your images accessible?") ---
 SELECT: Some informative images include alternative text and/or extended description.
 Why: 15 of 25 images have real descriptions; 10 still need better alt text.
 --- END ACCESSIBILITY ---
+
+--- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
+EBOOK list price:      $3.99   (70% royalty range is $2.99-$9.99)
+PAPERBACK list price:  $17.99   (6x9 black ink; printing $8.26; KDP minimum $13.77; you earn ≈ $2.53/copy at 60%)
+HARDCOVER list price:  $27.99   (printing $12.25; KDP minimum $20.42; you earn ≈ $4.54/copy at 60%)
+  NOTE: hardcover max is 550 pages; if KDP counts more than 550, skip hardcover.
+Page basis: ~605 pages — kids KDP-PRICES.csv (605 pp).
+If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
+--- END PRICING ---
 
 --- DESCRIPTION (paste into KDP description box) ---
 Luna Ortiz is afraid of the dark—until a starwhale named Auralume invites her to sail the night sky and mend constellations that have come unbuttoned.

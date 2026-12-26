@@ -1,0 +1,12 @@
+COVERS — ALL SIZES (NO BLUR)
+===========================
+00-ORIGINAL-UNTOUCHED.png     = app original
+01-KDP-EBOOK-1600x2560.jpg    = KDP ebook (stretch+polish only)
+02-D2D-EBOOK-1600x2400.jpg    = D2D ebook (stretch+polish only)
+03-PAPERBACK-FRONT-…jpg       = paperback front FULL stretch (no blur)
+04-HARDCOVER-FRONT-…jpg       = hardcover front FULL stretch (no blur)
+
+No blurred borders. Art fills the whole cover panel.
+Note: KDP may still soft-warn 0.375" if titles were painted to the
+edge of the original square art — that is text baked into the image,
+not a blur pad. Fixing that permanently needs a new portrait cover.

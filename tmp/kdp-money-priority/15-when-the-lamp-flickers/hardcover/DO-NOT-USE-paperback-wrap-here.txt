@@ -1,0 +1,2 @@
+The old cover-wrap-print-ready.pdf in hardcover/ was the PAPERBACK wrap.
+Use cover-wrap-hardcover-print-ready.pdf or UPLOAD-5H-HARDCOVER-WRAP.pdf instead.

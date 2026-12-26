@@ -1,0 +1,71 @@
+KDP / STORE PASTE SHEET — #27 Loving LIRA Is a Crime
+==============================
+Money rank: 27 / 40
+Batch date: 2026-12-14
+Bucket: fiction
+Why this rank: Forbidden-love romance trope — durable Kindle search demand
+Quality: passed_structural (75782 words)
+Draft ID: 28
+Catalog ID: n/a
+Existing pack folder: tmp/kdp-upload-now/15-loving-lira-is-a-crime
+
+FILES TO UPLOAD (KDP Kindle):
+  Manuscript → EPUB (separate from cover)
+  Cover      → front-only JPG 1600×2560+
+Paperback: interior PDF + Cover Creator or wrap PDF (never ebook JPG as wrap)
+
+--- CORE METADATA (all platforms) ---
+Title: Loving LIRA Is a Crime
+Subtitle: (none)
+Author / imprint: EbookGamez
+Language: English
+Audience: Adult
+Reading age: 18 to 100
+Sexually explicit: No
+Formats: both
+AI-generated text: YES — disclose
+AI-generated images: YES — disclose
+DRM (KDP suggest): Yes
+Royalty plan (KDP ebook): 70%
+
+--- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
+EBOOK list price:      $4.99   (70% royalty range is $2.99-$9.99)
+PAPERBACK list price:  $11.99   (6x9 black ink; printing $3.64; KDP minimum $7.28; you earn ≈ $3.55/copy at 60%)
+HARDCOVER list price:  $21.99   (printing $8.29; KDP minimum $13.82; you earn ≈ $4.90/copy at 60%)
+Page basis: ~220 pages — estimate 220 pp (no interior PDF found).
+If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
+--- END PRICING ---
+
+--- DESCRIPTION (paste) ---
+Attraction that breaks every rule they swore to keep. A forbidden-chemistry romance of sparks, secrets, and the cost of wanting what you shouldn't.
+
+--- 7 KEYWORDS (one per KDP slot) ---
+1. forbidden romance novel
+2. loving lira is a crime romance
+3. contemporary steamy feel clean
+4. workplace romance adjacent
+5. kindle romance ebook
+6. opposites attract romance
+7. complete romance novel
+
+--- CATEGORIES (pick 2–3 in each store UI) ---
+1. Books > Romance > Contemporary
+2. Books > Romance > New Adult & College
+3. Kindle Store > Kindle eBooks > Romance > Contemporary
+
+BISAC / other-store category hints:
+1. Romance > Contemporary
+2. Romance > New Adult & College
+3. Kindle eBooks > Romance > Contemporary
+
+--- OTHER PLATFORMS ---
+• Draft2Digital: open D2D-PASTE-ALL.txt in this folder (BISAC + channels)
+• Apple Books / Google Play / Kobo: EPUB + front cover; adult fiction age band 18+
+• Enroll KDP Select (KU) only if you want Amazon exclusivity for 90 days
+• Wide (D2D): skip KDP Select; use same description + BISAC + keywords
+• Do not enroll in KDP Select if distributing wide on D2D
+
+--- PRE-UPLOAD REQUIREMENTS ---
+• None beyond standard KDP file separation
+
+--- END ---

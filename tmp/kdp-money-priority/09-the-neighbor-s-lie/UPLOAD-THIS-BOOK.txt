@@ -7,3 +7,11 @@ Upload these TWO files to KDP:
 Paste form fields from: kdp-listing.txt
 
 Do NOT upload cover-front-original.png or cover-front-300dpi.jpg as the Kindle cover.
+
+--- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
+EBOOK list price:      $4.99   (70% royalty range is $2.99-$9.99)
+PAPERBACK list price:  $11.99   (6x9 black ink; printing $3.32; KDP minimum $6.64; you earn ≈ $3.88/copy at 60%)
+HARDCOVER list price:  $21.99   (printing $7.97; KDP minimum $13.28; you earn ≈ $5.23/copy at 60%)
+Page basis: ~193 pages — interior PDF UPLOAD-1H-MANUSCRIPT-6x9.pdf (193 pp).
+If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
+--- END PRICING ---

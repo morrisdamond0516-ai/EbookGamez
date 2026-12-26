@@ -1,0 +1,17 @@
+WHICH MANUSCRIPT FOR WHICH FORMAT
+=================================
+
+ebook/     (digital)  →  ebook/MANUSCRIPT.epub
+paperback/            →  paperback/MANUSCRIPT.pdf   (6x9)
+hardcover/            →  hardcover/MANUSCRIPT.pdf   (6x9)
+
+Root shortcuts:
+  UPLOAD-1-MANUSCRIPT.epub      = ebook manuscript
+  UPLOAD-1H-MANUSCRIPT-6x9.pdf  = paperback + hardcover manuscript
+
+KDP ebook / D2D  → UPLOAD-1-MANUSCRIPT.epub + UPLOAD-2-COVER.jpg
+KDP paperback    → UPLOAD-1H (or paperback/MANUSCRIPT.pdf) + UPLOAD-3 or UPLOAD-5
+KDP hardcover    → UPLOAD-1H (or hardcover/MANUSCRIPT.pdf) + UPLOAD-4 or UPLOAD-5H
+
+EPUB present: yes
+6x9 PDF present: yes (6.000x9.000 p193)

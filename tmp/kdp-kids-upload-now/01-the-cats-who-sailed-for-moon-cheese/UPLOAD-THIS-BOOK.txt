@@ -1,0 +1,17 @@
+BOOK FOLDER: 01-the-cats-who-sailed-for-moon-cheese
+
+Upload these TWO files to KDP:
+  1) UPLOAD-1-MANUSCRIPT.epub  → Manuscript
+  2) UPLOAD-2-COVER.jpg        → Book cover image
+
+Paste form fields from: kdp-listing.txt
+
+Do NOT upload cover-front-original.png or cover-front-300dpi.jpg as the Kindle cover.
+
+--- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
+EBOOK list price:      $3.99   (70% royalty range is $2.99-$9.99)
+PAPERBACK list price:  $16.99   (6x9 black ink; printing $7.37; KDP minimum $12.29; you earn ≈ $2.82/copy at 60%)
+HARDCOVER list price:  $26.99   (printing $12.02; KDP minimum $20.04; you earn ≈ $4.17/copy at 60%)
+Page basis: ~531 pages — kids KDP-PRICES.csv (531 pp).
+If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
+--- END PRICING ---

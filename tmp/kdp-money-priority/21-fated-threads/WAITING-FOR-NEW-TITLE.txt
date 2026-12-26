@@ -1,0 +1,10 @@
+WAITING FOR A NEW TITLE — do not upload this book yet
+=====================================================
+
+Book:    #212 Fated Threads
+Problem: title match found online
+Why:     Matches web-novel title 'Fated Threads' and crowded 'Threads of Fate' listings; Online catalog match found in Goodreads: "The Accidental Matchmaker: A Cozy Small-Town Fantasy Romance of Second Chances, Gentle Magic, and Fated Threads" by Ed Nicolas
+
+This book is in Cover Review → Title Adjustments Queue.
+Pick a new title there (or click "Keep Title" if it is fine), then refresh this packet:
+  node script/run-tsx.mjs script/refresh-renamed-kdp-packets.ts --phase=prep

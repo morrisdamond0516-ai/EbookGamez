@@ -10,7 +10,7 @@ Primary audience: Young Adult
 Reading age FROM: 14
 Reading age TO: 18
 Ebook price: $4.99
-Paperback price: $14.99
+
 DRM: Yes
 Royalty: 70%
 KDP Select: NO (if also distributing on Draft2Digital)
@@ -50,6 +50,14 @@ Twinkle lights, carols, and cinnamon fill the air… and so does Jake, the boy s
 
 A warm young-adult holiday romance about second chances, forgiveness, and the magic that can bloom even in the coldest season.
 
+--- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
+EBOOK list price:      $4.99   (70% royalty range is $2.99-$9.99)
+PAPERBACK list price:  $11.99   (6x9 black ink; printing $4.20; KDP minimum $8.41; you earn ≈ $2.99/copy at 60%)
+HARDCOVER list price:  $21.99   (printing $8.85; KDP minimum $14.76; you earn ≈ $4.34/copy at 60%)
+Page basis: ~267 pages — interior PDF UPLOAD-1H-MANUSCRIPT-6x9.pdf (267 pp).
+If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
+--- END PRICING ---
+
 KEYWORDS (exactly 7 — one per KDP keyword box):
 1. christmas ya romance
 2. holiday second chance love
@@ -71,7 +79,7 @@ Author: EbookGamez
 Language: English
 Audience: Young Adult
 Age range: 14–18
-Ebook list price: $4.99 USD
+EBOOK list price:      $4.99
 ISBN: leave blank for free D2D ISBN (or use your own)
 AI-generated content: YES — disclose text + images if AI cover
 

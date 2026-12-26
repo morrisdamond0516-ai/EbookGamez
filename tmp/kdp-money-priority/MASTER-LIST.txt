@@ -15,39 +15,39 @@ Full guide: docs/kdp-money-priority.md
 8. Watercolor Painting for Absolute Beginners: Your First 30 Paintings  [draft 665]  ebook $8.99  → tmp\kdp-money-priority\08-watercolor-painting-for-absolute-beginners-your-
 9. The Neighbor's Lie  [draft 708]  ebook $4.99  → tmp\kdp-money-priority\09-the-neighbor-s-lie
 10. A Carpenter's Quiet Promise  [draft 630]  ebook $4.99  → tmp\kdp-money-priority\10-a-carpenter-s-quiet-promise
-11. Love in Extra Innings  [draft 711]  ebook $4.99  → tmp\kdp-money-priority\11-love-in-extra-innings
+11. Her Name in His Glove: A Catcher–Coach Baseball Romance  [draft 711]  ebook $4.99  → tmp\kdp-money-priority\11-her-name-in-his-glove
 12. Readathon Rivals on Paper Street  [draft 717]  ebook $4.99  → tmp\kdp-money-priority\12-readathon-rivals-on-paper-street
-13. Dancing in the Rain at Midnight  [draft 629]  ebook $4.99  → tmp\kdp-money-priority\13-dancing-in-the-rain-at-midnight
-14. The Beekeeper's Secret  [draft 634]  ebook $4.99  → tmp\kdp-money-priority\14-the-beekeeper-s-secret
-15. The Cipher in the Clocktower  [draft 632]  ebook $4.99  → tmp\kdp-money-priority\15-the-cipher-in-the-clocktower
+13. Her First Love in a Borrowed Kitchen  [draft 629]  ebook $4.99  → tmp\kdp-money-priority\13-her-first-love-in-a-borrowed-kitchen
+14. The Bone Beneath the Honey  [draft 634]  ebook $4.99  → tmp\kdp-money-priority\14-the-bone-beneath-the-honey
+15. When the Lamp Flickers  [draft 632]  ebook $4.99  → tmp\kdp-money-priority\15-when-the-lamp-flickers
 16. The Women Codebreakers of WWII  [draft 282]  ebook $4.99  → tmp\kdp-money-priority\16-the-women-codebreakers-of-wwii
-17. The Lighthouse Keeper's Promise  [draft 628]  ebook $4.99  → tmp\kdp-money-priority\17-the-lighthouse-keeper-s-promise
-18. Letters Across the Lavender Fields  [draft 627]  ebook $4.99  → tmp\kdp-money-priority\18-letters-across-the-lavender-fields
+17. The Rules of Loving Gideon Shaw  [draft 628]  ebook $4.99  → tmp\kdp-money-priority\17-the-rules-of-loving-gideon-shaw
+18. The Love Letters of the Aubert Estate  [draft 627]  ebook $4.99  → tmp\kdp-money-priority\18-the-love-letters-of-the-aubert-estate
 19. The Ember Bond  [draft 707]  ebook $4.99  → tmp\kdp-money-priority\19-the-ember-bond
-20. Thornwood Academy  [draft 615]  ebook $4.99  → tmp\kdp-money-priority\20-thornwood-academy
+20. The Scholar in the Lantern’s Sight  [draft 615]  ebook $4.99  → tmp\kdp-money-priority\20-the-scholar-in-the-lantern-s-sight
 
 === BATCH 2026-12-14 ===
 
 21. Fated Threads  [draft 212]  ebook $4.99  → tmp\kdp-money-priority\21-fated-threads
 22. The Last Dragonbinder  [draft 613]  ebook $4.99  → tmp\kdp-money-priority\22-the-last-dragonbinder
-23. The Midnight Librarian  [draft 714]  ebook $4.99  → tmp\kdp-money-priority\23-the-midnight-librarian
+23. The Library of Stolen Endings  [draft 714]  ebook $4.99  → tmp\kdp-money-priority\23-the-library-of-stolen-endings
 24. The Echo of Us  [draft 254]  ebook $4.99  → tmp\kdp-money-priority\24-the-echo-of-us
-25. Time Traveler's Heart  [draft 106]  ebook $4.99  → tmp\kdp-money-priority\25-time-traveler-s-heart
-26. The House on Briar Lane  [draft 718]  ebook $4.99  → tmp\kdp-money-priority\26-the-house-on-briar-lane
-27. Forbidden Chemistry  [draft 28]  ebook $4.99  → tmp\kdp-money-priority\27-forbidden-chemistry
+25. The Lovers of the Thirteenth Tower  [draft 106]  ebook $4.99  → tmp\kdp-money-priority\25-the-lovers-of-the-thirteenth-tower
+26. Love Letters from a Restless House  [draft 718]  ebook $4.99  → tmp\kdp-money-priority\26-love-letters-from-a-restless-house
+27. Loving LIRA Is a Crime  [draft 28]  ebook $4.99  → tmp\kdp-money-priority\27-loving-lira-is-a-crime
 28. Love Beyond Algorithms  [draft 75]  ebook $4.99  → tmp\kdp-money-priority\28-love-beyond-algorithms
 29. Influencer Cult Wellness Retreat Mystery  [draft 515]  ebook $4.99  → tmp\kdp-money-priority\29-influencer-cult-wellness-retreat-mystery
-30. The House That Remembers  [draft 635]  ebook $4.99  → tmp\kdp-money-priority\30-the-house-that-remembers
-31. The Memory Merchant  [draft 640]  ebook $4.99  → tmp\kdp-money-priority\31-the-memory-merchant
-32. The Last Upload  [draft 709]  ebook $4.99  → tmp\kdp-money-priority\32-the-last-upload
-33. The Last Transmission from Colony Seven  [draft 639]  ebook $4.99  → tmp\kdp-money-priority\33-the-last-transmission-from-colony-seven
-34. Afterlight  [draft 716]  ebook $4.99  → tmp\kdp-money-priority\34-afterlight
-35. Harvest Moon Rising  [draft 637]  ebook $4.99  → tmp\kdp-money-priority\35-harvest-moon-rising
-36. The Dollmaker's Workshop  [draft 638]  ebook $4.99  → tmp\kdp-money-priority\36-the-dollmaker-s-workshop
+30. An Inheritance of Bleeding Rooms  [draft 635]  ebook $4.99  → tmp\kdp-money-priority\30-an-inheritance-of-bleeding-rooms
+31. The City That Edits You  [draft 640]  ebook $4.99  → tmp\kdp-money-priority\31-the-city-that-edits-you
+32. The Faces in the Ad-Grid  [draft 709]  ebook $4.99  → tmp\kdp-money-priority\32-the-faces-in-the-ad-grid
+33. The Beacon Among the Buried Ships  [draft 639]  ebook $4.99  → tmp\kdp-money-priority\33-the-beacon-among-the-buried-ships
+34. Contraband Constellations  [draft 716]  ebook $4.99  → tmp\kdp-money-priority\34-contraband-constellations
+35. Corn Silk in the Wound  [draft 637]  ebook $4.99  → tmp\kdp-money-priority\35-corn-silk-in-the-wound
+36. A Nursery for the Missing  [draft 638]  ebook $4.99  → tmp\kdp-money-priority\36-a-nursery-for-the-missing
 37. Secrets of Hollowmere Hall  [draft 712]  ebook $4.99  → tmp\kdp-money-priority\37-secrets-of-hollowmere-hall
-38. The Cartographer of Forgotten Realms  [draft 612]  ebook $4.99  → tmp\kdp-money-priority\38-the-cartographer-of-forgotten-realms
-39. The Weaver of Storms  [draft 614]  ebook $4.99  → tmp\kdp-money-priority\39-the-weaver-of-storms
-40. The Clockmaker's Heir  [draft 262]  ebook $4.99  → tmp\kdp-money-priority\40-the-clockmaker-s-heir
+38. The Unnamed Gate of Auvine  [draft 612]  ebook $4.99  → tmp\kdp-money-priority\38-the-unnamed-gate-of-auvine
+39. The Loom Beneath Stormkeep  [draft 614]  ebook $4.99  → tmp\kdp-money-priority\39-the-loom-beneath-stormkeep
+40. Where the Phoenixes Keep Time  [draft 262]  ebook $4.99  → tmp\kdp-money-priority\40-where-the-phoenixes-keep-time
 
 QUALITY HOLD (not packaged):
 - The Complete Home Electrical Wiring Guide (draft 675): Structural gate FAIL: chapters 6–12 missing required illustrations; some underfilled pages. Fix art, then re-audit before KDP.

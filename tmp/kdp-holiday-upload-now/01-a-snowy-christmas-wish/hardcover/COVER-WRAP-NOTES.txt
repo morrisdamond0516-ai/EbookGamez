@@ -1,0 +1,14 @@
+HARDCOVER WRAP — A Snowy Christmas Wish
+=======================================
+Size: 14.387 x 10.418 in  (NOT the paperback 13.162x9.250)
+Spine: 0.811 in  (from 276 pages, white B&W)
+Board: 6.197 x 9.236   Wrap: 0.591   Hinge: 0.394
+
+Upload THIS file for hardcover PDF cover slot:
+  UPLOAD-5H-HARDCOVER-WRAP.pdf
+  (= hardcover/cover-wrap-hardcover-print-ready.pdf)
+
+Do NOT upload paperback/cover-wrap-print-ready.pdf for hardcover.
+Safer option: Cover Creator + UPLOAD-4-HARDCOVER-FRONT-ONLY.jpg
+
+Built: 2026-12-16T04:23:59.613Z

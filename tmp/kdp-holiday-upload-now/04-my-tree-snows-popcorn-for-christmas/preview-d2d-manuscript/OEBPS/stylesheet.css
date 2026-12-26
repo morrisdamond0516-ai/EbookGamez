@@ -1,0 +1,93 @@
+/* EbookGamez — Distribution ePub Stylesheet */
+html, body {
+  background: #fff;
+}
+body {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1em;
+  line-height: 1.8;
+  color: #1a1a1a;
+  margin: 0;
+  padding: 0;
+}
+.chapter { margin: 0; padding: 2em 1.5em; }
+h1.chapter-title {
+  font-size: 1.6em;
+  font-weight: bold;
+  text-align: center;
+  margin: 0 0 2em 0;
+  padding-bottom: 0.5em;
+  border-bottom: 1px solid #ccc;
+  page-break-before: always;
+  break-before: page;
+}
+h2 { font-size: 1.3em; margin: 1.5em 0 0.5em; }
+h3 { font-size: 1.1em; font-style: italic; margin: 1.2em 0 0.4em; }
+p {
+  margin: 0 0 0;
+  text-indent: 1.5em;
+}
+p:first-of-type, p.no-indent { text-indent: 0; }
+p.scene-break {
+  text-align: center;
+  text-indent: 0;
+  margin: 1.5em 0;
+  letter-spacing: 0.5em;
+}
+.illustration {
+  text-align: center;
+  margin: 1.5em 0;
+}
+.illustration img {
+  max-width: 100%;
+  height: auto;
+}
+p.caption {
+  font-size: 0.85em;
+  font-style: italic;
+  color: #555;
+  text-indent: 0;
+  margin-top: 0.4em;
+}
+.cover-page {
+  text-align: center;
+  page-break-after: always;
+  break-after: page;
+}
+.cover-page img { max-width: 100%; height: auto; }
+.pb-page { margin: 0; padding: 0; page-break-before: always; break-before: page; }
+.pb-text {
+  font-family: "Libre Baskerville", Georgia, serif;
+  text-align: center;
+  padding: 3em 1em 2em;
+}
+.pb-text p {
+  font-size: 1.7em;
+  font-weight: bold;
+  line-height: 1.5;
+  text-indent: 0;
+  margin: 0 0 0.6em;
+}
+h1.d2d-detect {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+  white-space: nowrap;
+}
+nav#toc a { color: inherit; text-decoration: none; }
+.pb-illustration {
+  text-align: center;
+  margin: 0;
+  page-break-before: always;
+  break-before: page;
+  page-break-inside: avoid;
+}
+.pb-illustration img { width: 100%; max-height: 95vh; height: auto; }
+code { font-family: monospace; }
+strong { font-weight: bold; }
+em { font-style: italic; }

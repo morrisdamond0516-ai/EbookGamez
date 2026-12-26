@@ -1,0 +1,71 @@
+KDP / STORE PASTE SHEET — #18 The Love Letters of the Aubert Estate
+==============================
+Money rank: 18 / 40
+Batch date: 2026-12-12
+Bucket: fiction
+Why this rank: Escapist setting romance; strong with historical-romance keywords
+Quality: passed_structural (81261 words)
+Draft ID: 627
+Catalog ID: 656
+Existing pack folder: tmp/kdp-upload-now/08-the-love-letters-of-the-aubert-estate
+
+FILES TO UPLOAD (KDP Kindle):
+  Manuscript → EPUB (separate from cover)
+  Cover      → front-only JPG 1600×2560+
+Paperback: interior PDF + Cover Creator or wrap PDF (never ebook JPG as wrap)
+
+--- CORE METADATA (all platforms) ---
+Title: The Love Letters of the Aubert Estate
+Subtitle: A Provence Love Story
+Author / imprint: EbookGamez
+Language: English
+Audience: Adult
+Reading age: 18 to 100
+Sexually explicit: No
+Formats: both
+AI-generated text: YES — disclose
+AI-generated images: YES — disclose
+DRM (KDP suggest): Yes
+Royalty plan (KDP ebook): 70%
+
+--- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
+EBOOK list price:      $4.99   (70% royalty range is $2.99-$9.99)
+PAPERBACK list price:  $11.99   (6x9 black ink; printing $4.32; KDP minimum $8.65; you earn ≈ $2.87/copy at 60%)
+HARDCOVER list price:  $21.99   (printing $8.97; KDP minimum $14.96; you earn ≈ $4.22/copy at 60%)
+Page basis: ~277 pages — interior PDF UPLOAD-1H-MANUSCRIPT-6x9.pdf (277 pp).
+If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
+--- END PRICING ---
+
+--- DESCRIPTION (paste) ---
+A Provence love story told in letters, lavender, and the courage to choose a life that smells like summer.
+
+--- 7 KEYWORDS (one per KDP slot) ---
+1. provence love story
+2. lavender fields romance
+3. epistolary romance novel
+4. european romance ebook
+5. escapist romance kindle
+6. historical romance feel
+7. complete romance novel
+
+--- CATEGORIES (pick 2–3 in each store UI) ---
+1. Books > Romance > Historical
+2. Books > Romance > Contemporary
+3. Kindle Store > Kindle eBooks > Romance
+
+BISAC / other-store category hints:
+1. Romance > Historical
+2. Romance > Contemporary
+3. Kindle eBooks > Romance
+
+--- OTHER PLATFORMS ---
+• Draft2Digital: open D2D-PASTE-ALL.txt in this folder (BISAC + channels)
+• Apple Books / Google Play / Kobo: EPUB + front cover; adult fiction age band 18+
+• Enroll KDP Select (KU) only if you want Amazon exclusivity for 90 days
+• Wide (D2D): skip KDP Select; use same description + BISAC + keywords
+• Do not enroll in KDP Select if distributing wide on D2D
+
+--- PRE-UPLOAD REQUIREMENTS ---
+• None beyond standard KDP file separation
+
+--- END ---

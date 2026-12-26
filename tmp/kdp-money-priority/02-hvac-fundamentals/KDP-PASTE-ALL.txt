@@ -28,10 +28,13 @@ AI-generated images: YES — disclose
 DRM (KDP suggest): Yes
 Royalty plan (KDP ebook): 70%
 
---- PRICING ---
-EBOOK list price:      $9.99
-PAPERBACK list price:  $17.99
-(Adjust if KDP print minimum is higher; keep ebook in $2.99–$9.99 for 70% royalty.)
+--- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
+EBOOK list price:      $9.99   (70% royalty range is $2.99-$9.99)
+PAPERBACK list price:  $11.99   (6x9 black ink; printing $3.10; KDP minimum $6.20; you earn ≈ $4.09/copy at 60%)
+HARDCOVER list price:  $21.99   (printing $7.75; KDP minimum $12.92; you earn ≈ $5.44/copy at 60%)
+Page basis: ~175 pages — interior PDF UPLOAD-1H-MANUSCRIPT-6x9.pdf (175 pp).
+If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
+--- END PRICING ---
 
 --- DESCRIPTION (paste) ---
 Understand heating, ventilation, and air conditioning from the ground up—with safety first and career-ready clarity.

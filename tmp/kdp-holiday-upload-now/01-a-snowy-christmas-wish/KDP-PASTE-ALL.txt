@@ -14,12 +14,20 @@ Reading age: 14 to 18
 Holiday: Christmas
 Genre: Young Adult Fiction
 Price ebook: $4.99
-Price paperback: $14.99
+
 DRM: Yes
 Royalty: 70%
 AI-generated text: YES — disclose
 AI-generated images: YES — disclose
 Draft ID: 882
+
+--- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
+EBOOK list price:      $4.99   (70% royalty range is $2.99-$9.99)
+PAPERBACK list price:  $11.99   (6x9 black ink; printing $4.20; KDP minimum $8.41; you earn ≈ $2.99/copy at 60%)
+HARDCOVER list price:  $21.99   (printing $8.85; KDP minimum $14.76; you earn ≈ $4.34/copy at 60%)
+Page basis: ~267 pages — interior PDF UPLOAD-1H-MANUSCRIPT-6x9.pdf (267 pp).
+If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
+--- END PRICING ---
 
 --- DESCRIPTION ---
 Mia never intended to return to Briar Glen—until a record-breaking blizzard shuts the roads and traps her in a postcard-perfect Christmas she can't outrun.

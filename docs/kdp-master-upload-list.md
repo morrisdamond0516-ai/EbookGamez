@@ -28,43 +28,43 @@ That is why EPUB worked but paperback cover upload did not with the same file.
 
 ## Upload-now books
 
-### 1. The Bookshop on Maple Street: A Small-Town Romance
+### 1. A Carpenter's Quiet Promise
 
-- Folder: `tmp/kdp-upload-now/01-the-bookshop-on-maple-street-a-small-town-romance/`
+- Folder: `tmp/kdp-upload-now/01-a-carpenter-s-quiet-promise/`
 - Draft ID: 630 · Catalog: 620
 - Genre: Romance
 - Original publication date: **2026-04-04**
-- Ebook: `ebook/the-bookshop-on-maple-street-a-small-town-romance.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/a-carpenter-s-quiet-promise.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 2. Dancing in the Rain at Midnight: A Second-Chance Love Story
+### 2. Her First Love in a Borrowed Kitchen
 
-- Folder: `tmp/kdp-upload-now/02-dancing-in-the-rain-at-midnight-a-second-chance-love/`
+- Folder: `tmp/kdp-upload-now/02-her-first-love-in-a-borrowed-kitchen/`
 - Draft ID: 629 · Catalog: 678
 - Genre: Romance
 - Original publication date: **2026-04-05**
-- Ebook: `ebook/dancing-in-the-rain-at-midnight-a-second-chance-love.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/her-first-love-in-a-borrowed-kitchen.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 3. The House That Remembers: A Gothic Horror Novel
+### 3. An Inheritance of Bleeding Rooms
 
-- Folder: `tmp/kdp-upload-now/03-the-house-that-remembers-a-gothic-horror-novel/`
+- Folder: `tmp/kdp-upload-now/03-an-inheritance-of-bleeding-rooms/`
 - Draft ID: 635 · Catalog: 658
 - Genre: Horror
 - Original publication date: **2026-04-04**
-- Ebook: `ebook/the-house-that-remembers-a-gothic-horror-novel.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/an-inheritance-of-bleeding-rooms.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 4. The Memory Merchant: A Cyberpunk Noir
+### 4. The City That Edits You
 
-- Folder: `tmp/kdp-upload-now/04-the-memory-merchant-a-cyberpunk-noir/`
+- Folder: `tmp/kdp-upload-now/04-the-city-that-edits-you/`
 - Draft ID: 640 · Catalog: 626
 - Genre: Science Fiction
 - Original publication date: **2026-04-04**
-- Ebook: `ebook/the-memory-merchant-a-cyberpunk-noir.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/the-city-that-edits-you.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
@@ -78,13 +78,13 @@ That is why EPUB worked but paperback cover upload did not with the same file.
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 6. The Last Upload
+### 6. The Faces in the Ad-Grid
 
-- Folder: `tmp/kdp-upload-now/06-the-last-upload/`
+- Folder: `tmp/kdp-upload-now/06-the-faces-in-the-ad-grid/`
 - Draft ID: 709 · Catalog: 713
 - Genre: Science Fiction
 - Original publication date: **2026-07-10**
-- Ebook: `ebook/the-last-upload.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/the-faces-in-the-ad-grid.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
@@ -98,23 +98,23 @@ That is why EPUB worked but paperback cover upload did not with the same file.
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 8. Letters Across the Lavender Fields: A Provence Love Story
+### 8. The Love Letters of the Aubert Estate
 
-- Folder: `tmp/kdp-upload-now/08-letters-across-the-lavender-fields-a-provence-love-s/`
+- Folder: `tmp/kdp-upload-now/08-the-love-letters-of-the-aubert-estate/`
 - Draft ID: 627 · Catalog: 656
 - Genre: Romance
 - Original publication date: **2026-04-04**
-- Ebook: `ebook/letters-across-the-lavender-fields-a-provence-love-s.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/the-love-letters-of-the-aubert-estate.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 9. The Lighthouse Keeper's Promise: A Coastal Romance
+### 9. The Rules of Loving Gideon Shaw
 
-- Folder: `tmp/kdp-upload-now/09-the-lighthouse-keeper-s-promise-a-coastal-romance/`
+- Folder: `tmp/kdp-upload-now/09-the-rules-of-loving-gideon-shaw/`
 - Draft ID: 628 · Catalog: 616
 - Genre: Romance
 - Original publication date: **2026-04-04**
-- Ebook: `ebook/the-lighthouse-keeper-s-promise-a-coastal-romance.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/the-rules-of-loving-gideon-shaw.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
@@ -128,23 +128,23 @@ That is why EPUB worked but paperback cover upload did not with the same file.
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 11. Time Traveler's Heart: A Love Story Across Centuries
+### 11. The Lovers of the Thirteenth Tower
 
-- Folder: `tmp/kdp-upload-now/11-time-traveler-s-heart-a-love-story-across-centuries/`
+- Folder: `tmp/kdp-upload-now/11-the-lovers-of-the-thirteenth-tower/`
 - Draft ID: 106 · Catalog: 251
 - Genre: Romance
 - Original publication date: **2026-02-26**
-- Ebook: `ebook/time-traveler-s-heart-a-love-story-across-centuries.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/the-lovers-of-the-thirteenth-tower.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 12. The House on Briar Lane
+### 12. Love Letters from a Restless House
 
-- Folder: `tmp/kdp-upload-now/12-the-house-on-briar-lane/`
+- Folder: `tmp/kdp-upload-now/12-love-letters-from-a-restless-house/`
 - Draft ID: 718
 - Genre: Romance
 - Original publication date: **2026-07-09**
-- Ebook: `ebook/the-house-on-briar-lane.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/love-letters-from-a-restless-house.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
@@ -158,23 +158,23 @@ That is why EPUB worked but paperback cover upload did not with the same file.
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 14. Love in Extra Innings
+### 14. Her Name in His Glove: A Catcher–Coach Baseball Romance
 
-- Folder: `tmp/kdp-upload-now/14-love-in-extra-innings/`
+- Folder: `tmp/kdp-upload-now/14-her-name-in-his-glove-a-catcher-coach-baseball-roman/`
 - Draft ID: 711
 - Genre: Romance
 - Original publication date: **2026-07-09**
-- Ebook: `ebook/love-in-extra-innings.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/her-name-in-his-glove-a-catcher-coach-baseball-roman.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 15. Forbidden Chemistry
+### 15. Loving LIRA Is a Crime
 
-- Folder: `tmp/kdp-upload-now/15-forbidden-chemistry/`
+- Folder: `tmp/kdp-upload-now/15-loving-lira-is-a-crime/`
 - Draft ID: 28
 - Genre: Romance
 - Original publication date: **2026-02-24**
-- Ebook: `ebook/forbidden-chemistry.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/loving-lira-is-a-crime.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
@@ -188,53 +188,53 @@ That is why EPUB worked but paperback cover upload did not with the same file.
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 17. The Last Transmission from Colony Seven: A Deep Space Mystery
+### 17. The Beacon Among the Buried Ships
 
-- Folder: `tmp/kdp-upload-now/17-the-last-transmission-from-colony-seven-a-deep-space/`
+- Folder: `tmp/kdp-upload-now/17-the-beacon-among-the-buried-ships/`
 - Draft ID: 639 · Catalog: 590
 - Genre: Science Fiction
 - Original publication date: **2026-04-04**
-- Ebook: `ebook/the-last-transmission-from-colony-seven-a-deep-space.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/the-beacon-among-the-buried-ships.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 18. The Cipher in the Clocktower: A Historical Whodunit
+### 18. When the Lamp Flickers: A Bea Harrow Mystery
 
-- Folder: `tmp/kdp-upload-now/18-the-cipher-in-the-clocktower-a-historical-whodunit/`
+- Folder: `tmp/kdp-upload-now/18-when-the-lamp-flickers-a-bea-harrow-mystery/`
 - Draft ID: 632
 - Genre: Mystery / Thriller
 - Original publication date: **2026-04-04**
-- Ebook: `ebook/the-cipher-in-the-clocktower-a-historical-whodunit.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/when-the-lamp-flickers-a-bea-harrow-mystery.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 19. The Beekeeper's Secret: A Village Mystery
+### 19. The Bone Beneath the Honey
 
-- Folder: `tmp/kdp-upload-now/19-the-beekeeper-s-secret-a-village-mystery/`
+- Folder: `tmp/kdp-upload-now/19-the-bone-beneath-the-honey/`
 - Draft ID: 634
 - Genre: Mystery / Thriller
 - Original publication date: **2026-04-04**
-- Ebook: `ebook/the-beekeeper-s-secret-a-village-mystery.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/the-bone-beneath-the-honey.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 20. Harvest Moon Rising: Folk Horror of the American Heartland
+### 20. Corn Silk in the Wound
 
-- Folder: `tmp/kdp-upload-now/20-harvest-moon-rising-folk-horror-of-the-american-hear/`
+- Folder: `tmp/kdp-upload-now/20-corn-silk-in-the-wound/`
 - Draft ID: 637
 - Genre: Horror
 - Original publication date: **2026-04-04**
-- Ebook: `ebook/harvest-moon-rising-folk-horror-of-the-american-hear.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/corn-silk-in-the-wound.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 21. The Dollmaker's Workshop: A Psychological Horror Story
+### 21. A Nursery for the Missing
 
-- Folder: `tmp/kdp-upload-now/21-the-dollmaker-s-workshop-a-psychological-horror-stor/`
+- Folder: `tmp/kdp-upload-now/21-a-nursery-for-the-missing/`
 - Draft ID: 638
 - Genre: Horror
 - Original publication date: **2026-04-05**
-- Ebook: `ebook/the-dollmaker-s-workshop-a-psychological-horror-stor.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/a-nursery-for-the-missing.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
@@ -248,13 +248,13 @@ That is why EPUB worked but paperback cover upload did not with the same file.
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 23. The Endless Carnival
+### 23. The Fair Beneath Two Dead Moons
 
-- Folder: `tmp/kdp-upload-now/23-the-endless-carnival/`
+- Folder: `tmp/kdp-upload-now/23-the-fair-beneath-two-dead-moons/`
 - Draft ID: 244
 - Genre: Horror
 - Original publication date: **2026-03-13**
-- Ebook: `ebook/the-endless-carnival.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/the-fair-beneath-two-dead-moons.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
@@ -288,23 +288,23 @@ That is why EPUB worked but paperback cover upload did not with the same file.
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 27. Afterlight: The Astronaut Who Brought Back the Missing Sky
+### 27. Contraband Constellations
 
-- Folder: `tmp/kdp-upload-now/27-afterlight-the-astronaut-who-brought-back-the-missin/`
+- Folder: `tmp/kdp-upload-now/27-contraband-constellations/`
 - Draft ID: 716 · Catalog: 710
 - Genre: Science Fiction
 - Original publication date: **2026-07-09**
-- Ebook: `ebook/afterlight-the-astronaut-who-brought-back-the-missin.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/contraband-constellations.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 28. The Cartographer of Forgotten Realms: A High Fantasy Epic
+### 28. The Unnamed Gate of Auvine
 
-- Folder: `tmp/kdp-upload-now/28-the-cartographer-of-forgotten-realms-a-high-fantasy-/`
+- Folder: `tmp/kdp-upload-now/28-the-unnamed-gate-of-auvine/`
 - Draft ID: 612
 - Genre: Fantasy
 - Original publication date: **2026-04-04**
-- Ebook: `ebook/the-cartographer-of-forgotten-realms-a-high-fantasy-.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/the-unnamed-gate-of-auvine.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
@@ -318,23 +318,23 @@ That is why EPUB worked but paperback cover upload did not with the same file.
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 30. The Weaver of Storms: A Tale of Elemental Magic and Rebellion
+### 30. The Loom Beneath Stormkeep
 
-- Folder: `tmp/kdp-upload-now/30-the-weaver-of-storms-a-tale-of-elemental-magic-and-r/`
+- Folder: `tmp/kdp-upload-now/30-the-loom-beneath-stormkeep/`
 - Draft ID: 614
 - Genre: Fantasy
 - Original publication date: **2026-04-04**
-- Ebook: `ebook/the-weaver-of-storms-a-tale-of-elemental-magic-and-r.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/the-loom-beneath-stormkeep.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 31. The Midnight Librarian
+### 31. The Library of Stolen Endings
 
-- Folder: `tmp/kdp-upload-now/31-the-midnight-librarian/`
+- Folder: `tmp/kdp-upload-now/31-the-library-of-stolen-endings/`
 - Draft ID: 714
 - Genre: Fantasy
 - Original publication date: **2026-07-10**
-- Ebook: `ebook/the-midnight-librarian.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/the-library-of-stolen-endings.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
@@ -348,53 +348,53 @@ That is why EPUB worked but paperback cover upload did not with the same file.
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 33. Thornwood Academy: The Scholarship of Shadows
+### 33. The Scholar in the Lantern’s Sight
 
-- Folder: `tmp/kdp-upload-now/33-thornwood-academy-the-scholarship-of-shadows/`
+- Folder: `tmp/kdp-upload-now/33-the-scholar-in-the-lantern-s-sight/`
 - Draft ID: 615
 - Genre: Fantasy
 - Original publication date: **2026-04-04**
-- Ebook: `ebook/thornwood-academy-the-scholarship-of-shadows.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/the-scholar-in-the-lantern-s-sight.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 34. The Alchemist's Heir: Blood, Gold, and the Philosopher's Burden
+### 34. The Blood-Ink Concordance
 
-- Folder: `tmp/kdp-upload-now/34-the-alchemist-s-heir-blood-gold-and-the-philosopher-/`
+- Folder: `tmp/kdp-upload-now/34-the-blood-ink-concordance/`
 - Draft ID: 616
 - Genre: Fantasy
 - Original publication date: **2026-04-04**
-- Ebook: `ebook/the-alchemist-s-heir-blood-gold-and-the-philosopher-.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/the-blood-ink-concordance.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 35. The Clockmaker's Heir
+### 35. Where the Phoenixes Keep Time
 
-- Folder: `tmp/kdp-upload-now/35-the-clockmaker-s-heir/`
+- Folder: `tmp/kdp-upload-now/35-where-the-phoenixes-keep-time/`
 - Draft ID: 262
 - Genre: Fantasy
 - Original publication date: **2026-03-13**
-- Ebook: `ebook/the-clockmaker-s-heir.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/where-the-phoenixes-keep-time.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 36. The Forgotten Pantheon
+### 36. Where Gods Forget Their Names
 
-- Folder: `tmp/kdp-upload-now/36-the-forgotten-pantheon/`
+- Folder: `tmp/kdp-upload-now/36-where-gods-forget-their-names/`
 - Draft ID: 270
 - Genre: Fantasy
 - Original publication date: **2026-03-13**
-- Ebook: `ebook/the-forgotten-pantheon.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/where-gods-forget-their-names.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
-### 37. The Siege of the Iron Coast: A Sweeping Saga of War and Honor
+### 37. The Keep That Bargained with the Sea
 
-- Folder: `tmp/kdp-upload-now/37-the-siege-of-the-iron-coast-a-sweeping-saga-of-war-a/`
+- Folder: `tmp/kdp-upload-now/37-the-keep-that-bargained-with-the-sea/`
 - Draft ID: 617
 - Genre: Fantasy
 - Original publication date: **2026-04-04**
-- Ebook: `ebook/the-siege-of-the-iron-coast-a-sweeping-saga-of-war-a.epub` + `ebook/cover-front-kdp.jpg`
+- Ebook: `ebook/the-keep-that-bargained-with-the-sea.epub` + `ebook/cover-front-kdp.jpg`
 - Paperback cover: `paperback/cover-front-300dpi.jpg` via **Cover Creator**
 - Explicit: No · Age: 18–100 · Price: $4.99 · DRM: Yes · Royalty: 70%
 
@@ -446,7 +446,7 @@ That is why EPUB worked but paperback cover upload did not with the same file.
 - **Dopamine Reset Motivation** — Substantiate claims; no neurological guarantees
 - **30-Day Nervous System Reset Workbook** — Clinical review; better as paperback
 - **ADHD-Friendly Productivity Workbook** — Outline reconcile; clinical; paperback
-- **The Anxiety Workbook: 12 Weeks of CBT Exercises** — Clinical review; paperback worksheets
+- **The Relief Trap: 12 Weeks of CBT Exercises** — Clinical review; paperback worksheets
 - **Kawaii Food Drink Coloring Book** — Print-only; art pages not in EPUB text
 - **Cozy Fantasy Coloring Book** — Print-only; verify art PDF
 - **Mindful Mandalas for Anxiety Relief** — Print-only; verify art + claims

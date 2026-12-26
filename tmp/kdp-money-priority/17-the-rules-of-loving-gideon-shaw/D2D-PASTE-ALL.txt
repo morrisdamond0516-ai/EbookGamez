@@ -1,0 +1,78 @@
+D2D CREATE NEW EBOOK — PASTE SHEET — Money #17
+================================================
+Batch: 2026-12-12  |  Setting-driven coastal romance; solid organic search terms
+
+Do NOT enroll this title in KDP Select if you also distribute via D2D.
+
+======== CREATE NEW EBOOK (Shared Metadata) ========
+
+--- Front Cover Art ---
+I have front cover art: YES
+Upload file: UPLOAD-2-COVER.jpg
+Size: 1600×2560 JPG (meets D2D 1600×2400+ guidance)
+Must include Book Title on the art: YES (baked into cover)
+Do NOT upload a print wraparound here: FRONT ONLY
+
+--- Book Title* ---
+The Rules of Loving Gideon Shaw
+(Subtitle — if D2D asks later / description: A Coastal Romance)
+
+--- Series ---
+(leave blank — standalone)
+
+--- Publisher ---
+EbookGamez
+
+--- Author Name* ---
+EbookGamez
+(Prioritized Author Names: just this one unless you add co-authors)
+
+--- Language* ---
+English
+
+--- Volume Number ---
+(leave blank)
+
+--- Search Terms (Prioritized Search Terms) ---
+Add in this order (D2D search terms / tags):
+1. coastal romance novel
+2. lighthouse romance ebook
+3. small town coastal love
+4. contemporary romance kindle
+5. seaside love story
+6. emotional romance fiction
+7. complete romance novel
+
+--- Target Audience Age* ---
+SELECT: My book contains content that is inappropriate for minors. Contains mature language or themes, situations, or images inappropriate for those under 18.
+(Internal note: listing audience Adult, ages 18–100)
+
+--- Filter BISACS* / Prioritized BISAC ---
+Start under: FICTION
+Add these in order (#1 = most important; drag to prioritize):
+1. FIC027020 — FICTION / Romance / Contemporary
+2. FIC027000 — FICTION / Romance / General
+3. FIC027240 — FICTION / Romance / New Adult
+
+======== AFTER “Start eBook” (next screens) ========
+
+--- Manuscript ---
+UPLOAD-1-MANUSCRIPT.epub
+
+--- Description / blurb ---
+A coastal romance about storms, second chances, and a lighthouse that keeps more than ships from the rocks.
+
+--- Price (when asked) ---
+Ebook list price: $4.99 USD
+Paperback: $11.99 USD | Hardcover: $21.99 USD
+
+--- ISBN ---
+Leave blank for free D2D ISBN (or use your own)
+
+--- AI disclosure (if asked) ---
+YES — AI-generated text + images (cover/illustrations)
+
+--- Channels (recommended) ---
+ON: Apple Books, Barnes & Noble, Kobo, Google Play Books, libraries if offered
+OFF: Amazon / Kindle on D2D if this title is already on KDP
+

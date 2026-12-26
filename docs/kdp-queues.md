@@ -38,7 +38,7 @@ Source of truth: `shared/kdpQueues.ts` → `KDP_FIX_LATER`.
 - **Dopamine Reset Motivation** — Substantiate claims; no neurological guarantees
 - **30-Day Nervous System Reset Workbook** — Clinical review; better as paperback
 - **ADHD-Friendly Productivity Workbook** — Outline reconcile; clinical; paperback
-- **The Anxiety Workbook: 12 Weeks of CBT Exercises** — Clinical review; paperback worksheets
+- **The Relief Trap: 12 Weeks of CBT Exercises** — Clinical review; paperback worksheets
 - **Kawaii Food Drink Coloring Book** — Print-only; art pages not in EPUB text
 - **Cozy Fantasy Coloring Book** — Print-only; verify art PDF
 - **Mindful Mandalas for Anxiety Relief** — Print-only; verify art + claims

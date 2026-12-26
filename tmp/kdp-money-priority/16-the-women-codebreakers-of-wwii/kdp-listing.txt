@@ -12,7 +12,7 @@ Sexually explicit: No
 Primary audience: Adult
 Reading age: 18 to 100
 Price ebook: $4.99
-Price paperback: $14.99
+
 DRM: Yes
 Royalty: 70%
 AI-generated text: YES — disclose
@@ -20,6 +20,14 @@ AI-generated images: YES — disclose
 Draft ID: 282
 Catalog ID: n/a
 Money rank: 16 — WWII women's historical fiction sells consistently across Amazon + KU
+
+--- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
+EBOOK list price:      $4.99   (70% royalty range is $2.99-$9.99)
+PAPERBACK list price:  $11.99   (6x9 black ink; printing $3.94; KDP minimum $7.88; you earn ≈ $3.25/copy at 60%)
+HARDCOVER list price:  $21.99   (printing $8.59; KDP minimum $14.32; you earn ≈ $4.60/copy at 60%)
+Page basis: ~245 pages — interior PDF UPLOAD-1H-MANUSCRIPT-6x9.pdf (245 pp).
+If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
+--- END PRICING ---
 
 --- DESCRIPTION ---
 Inside the secret war of codes and consequence, a team of women risk everything to break what must be broken—and keep what must stay hidden. Historical fiction for readers of WWII intrigue and unsung heroines.
@@ -45,5 +53,4 @@ Inside the secret war of codes and consequence, a team of women risk everything 
 
 --- PRE-UPLOAD ---
 • SHORTEN TITLE on KDP form: use listingTitle + subtitle (stuffed draft title risks rejection)
-
 

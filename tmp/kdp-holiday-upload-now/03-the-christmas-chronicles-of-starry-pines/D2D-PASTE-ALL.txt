@@ -7,8 +7,8 @@ Do NOT enroll this title in KDP Select if you also distribute via D2D.
 
 --- Front Cover Art ---
 I have front cover art: YES
-Upload file: UPLOAD-2-COVER.jpg
-Size: 1600×2560 JPG (meets D2D 1600×2400+ guidance)
+Upload file: COVER-D2D-1600x2400.jpg
+  (fallback: UPLOAD-2-COVER.jpg = 1600×2560 KDP size — also fine)
 Must include Book Title on the art: YES
 Do NOT upload a print wraparound here: FRONT ONLY
 
@@ -21,9 +21,11 @@ The Christmas Chronicles of Starry Pines
 
 --- Publisher ---
 EbookGamez
+(or Damond Morris if that is your D2D imprint)
 
 --- Author Name* ---
-EbookGamez
+Damond Morris
+(or EbookGamez — match your other D2D titles)
 
 --- Language* ---
 English
@@ -41,8 +43,9 @@ English
 7. christmas chronicle kids
 
 --- Target Audience Age* ---
-SELECT: My book does NOT contain content inappropriate for minors. It is intended for a general audience.
-(Ages 6–12, Children)
+Children / ages 6–12
+SELECT the option for books appropriate for minors / juvenile audience.
+Do NOT set "13 and Up" for this title.
 
 --- Filter BISACS* / Prioritized BISAC ---
 Start under: JUVENILE FICTION
@@ -53,15 +56,25 @@ Start under: JUVENILE FICTION
 ======== AFTER “Start eBook” ========
 Manuscript: UPLOAD-1-MANUSCRIPT.epub
 
---- Description ---
+--- Ebook Description* (MAIN — REQUIRED — paste in MAIN box only) ---
 In Starry Pines, snow sparkles like spilled sugar and every wish is whispered into an old stone well—until the well's magic starts to flicker.
 
 Cocoa tastes flatter, carols grow quieter, and even the stars seem to blink more slowly. Hopeful newcomer Elara and a handful of unexpected friends must follow the shimmer of clues through lantern-lit streets before Christmas arrives and Starry Pines forgets how to believe.
 
 A whimsical holiday chapter book about friendship, kindness, and the true magic of giving.
 
+--- Short Ebook Description (OPTIONAL — must be SHORTER than main) ---
+In Starry Pines, every wish is whispered into an old stone well—until its magic starts to flicker. Newcomer Elara and her friends must follow the clues through lantern-lit streets before Christmas arrives and Starry Pines forgets how to believe.
+
+--- Pricing / other ---
 Ebook list price: $3.99 USD
+Paperback (if added): $11.99 USD
+Hardcover (if added): $21.99 USD
 ISBN: leave blank for free D2D ISBN
 AI: YES — disclose text + images
 Channels ON: Apple, B&N, Kobo, Google Play (+ libraries)
 Channels OFF: Amazon if using KDP
+
+IMPORTANT: If D2D shows "main description incomplete", you put the long
+text in Short by mistake. Main = 3 paragraphs above. Short = 1 short paragraph.
+Then Save & Continue → Apply Changes / Republish to clear Needs Attention.

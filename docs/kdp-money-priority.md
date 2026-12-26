@@ -39,16 +39,16 @@ Research note (batch 2, 2026-12-14): Kindle ebook demand still clusters in **rom
 | 8 | Watercolor Painting for Absolute Beginners | 665 | 666 | high_intent | 8.99 | 19.99 | 45k | Project-based art instruction |
 | 9 | The Neighbor's Lie | 708 | 711 | fiction | 4.99 | ~14–16 | 57k | Top thriller demand |
 | 10 | A Carpenter's Quiet Promise | 630 | 620 | fiction | 4.99 | ~14–16 | 85k | Small-town romance searches |
-| 11 | Love in Extra Innings | 711 | — | fiction | 4.99 | ~14–16 | 78k | Sports romance niche |
+| 11 | Her Name in His Glove: A Catcher–Coach Baseball Romance | 711 | — | fiction | 4.99 | ~14–16 | 78k | Sports romance niche |
 | 12 | Readathon Rivals on Paper Street | 717 | 712 | fiction | 4.99 | ~14–16 | 83k | Bookish rivals-to-lovers |
-| 13 | Dancing in the Rain at Midnight | 629 | 678 | fiction | 4.99 | ~14–16 | 78k | Second-chance romance volume |
-| 14 | The Beekeeper's Secret | 634 | — | fiction | 4.99 | ~14–16 | 65k | Cozy mystery / KU |
-| 15 | The Cipher in the Clocktower | 632 | — | fiction | 4.99 | ~14–16 | 65k | Historical whodunit |
+| 13 | Her First Love in a Borrowed Kitchen | 629 | 678 | fiction | 4.99 | ~14–16 | 78k | Second-chance romance volume |
+| 14 | The Bone Beneath the Honey | 634 | — | fiction | 4.99 | ~14–16 | 65k | Cozy mystery / KU |
+| 15 | When the Lamp Flickers | 632 | — | fiction | 4.99 | ~14–16 | 65k | Historical whodunit |
 | 16 | The Women Codebreakers of WWII | 282 | — | fiction | 4.99 | ~14–16 | 75k | WWII women’s fiction (**shorten title**) |
-| 17 | The Lighthouse Keeper's Promise | 628 | 616 | fiction | 4.99 | ~14–16 | 80k | Coastal romance |
-| 18 | Letters Across the Lavender Fields | 627 | 656 | fiction | 4.99 | ~14–16 | 81k | Escapist Provence romance |
+| 17 | The Rules of Loving Gideon Shaw | 628 | 616 | fiction | 4.99 | ~14–16 | 80k | Coastal romance |
+| 18 | The Love Letters of the Aubert Estate | 627 | 656 | fiction | 4.99 | ~14–16 | 81k | Escapist Provence romance |
 | 19 | The Ember Bond | 707 | — | fiction | 4.99 | ~14–16 | 85k | Dragon-bond / romantasy adjacent |
-| 20 | Thornwood Academy | 615 | — | fiction | 4.99 | ~14–16 | 85k | Academy fantasy + series potential |
+| 20 | The Scholar in the Lantern’s Sight | 615 | — | fiction | 4.99 | ~14–16 | 85k | Academy fantasy + series potential |
 
 ---
 
@@ -61,26 +61,26 @@ Weighted for 2026 ebook demand: romantasy/romance → psych thriller/gothic → 
 |---:|---|---:|---:|---|---:|---:|---|
 | 21 | Fated Threads | 212 | 316 | fiction | 4.99 | 84k | Romantasy / BookTok |
 | 22 | The Last Dragonbinder | 613 | — | fiction | 4.99 | 90k | Dragon fantasy / series |
-| 23 | The Midnight Librarian | 714 | — | fiction | 4.99 | 88k | Bookish fantasy |
+| 23 | The Library of Stolen Endings | 714 | — | fiction | 4.99 | 88k | Bookish fantasy |
 | 24 | The Echo of Us | 254 | — | fiction | 4.99 | 80k | Emotional contemporary romance |
-| 25 | Time Traveler's Heart | 106 | 251 | fiction | 4.99 | 78k | Time-travel romance |
-| 26 | The House on Briar Lane | 718 | — | fiction | 4.99 | 78k | Contemporary romance |
-| 27 | Forbidden Chemistry | 28 | — | fiction | 4.99 | 76k | Forbidden-love trope |
+| 25 | The Lovers of the Thirteenth Tower | 106 | 251 | fiction | 4.99 | 78k | Time-travel romance |
+| 26 | Love Letters from a Restless House | 718 | — | fiction | 4.99 | 78k | Contemporary romance |
+| 27 | Loving LIRA Is a Crime | 28 | — | fiction | 4.99 | 76k | Forbidden-love trope |
 | 28 | Love Beyond Algorithms | 75 | — | fiction | 4.99 | 71k | Tech + romance crossover |
 | 29 | Influencer Cult Wellness Retreat Mystery | 515 | — | fiction | 4.99 | 64k | Psych thriller (**shorten title**) |
-| 30 | The House That Remembers | 635 | 658 | fiction | 4.99 | 67k | Gothic horror / suspense |
-| 31 | The Memory Merchant | 640 | 626 | fiction | 4.99 | 80k | Cyberpunk noir |
-| 32 | The Last Upload | 709 | 713 | fiction | 4.99 | 66k | Near-future tech thriller |
-| 33 | The Last Transmission from Colony Seven | 639 | 590 | fiction | 4.99 | 80k | Space mystery |
-| 34 | Afterlight | 716 | 710 | fiction | 4.99 | 78k | Emotional sci-fi |
-| 35 | Harvest Moon Rising | 637 | — | fiction | 4.99 | 69k | Folk horror niche |
-| 36 | The Dollmaker's Workshop | 638 | — | fiction | 4.99 | 65k | Psychological horror |
+| 30 | An Inheritance of Bleeding Rooms | 635 | 658 | fiction | 4.99 | 67k | Gothic horror / suspense |
+| 31 | The City That Edits You | 640 | 626 | fiction | 4.99 | 80k | Cyberpunk noir |
+| 32 | The Faces in the Ad-Grid | 709 | 713 | fiction | 4.99 | 66k | Near-future tech thriller |
+| 33 | The Beacon Among the Buried Ships | 639 | 590 | fiction | 4.99 | 80k | Space mystery |
+| 34 | Contraband Constellations | 716 | 710 | fiction | 4.99 | 78k | Emotional sci-fi |
+| 35 | Corn Silk in the Wound | 637 | — | fiction | 4.99 | 69k | Folk horror niche |
+| 36 | A Nursery for the Missing | 638 | — | fiction | 4.99 | 65k | Psychological horror |
 | 37 | Secrets of Hollowmere Hall | 712 | — | fiction | 4.99 | 65k | Gothic / haunted hall |
-| 38 | The Cartographer of Forgotten Realms | 612 | — | fiction | 4.99 | 96k | Epic fantasy / series |
-| 39 | The Weaver of Storms | 614 | — | fiction | 4.99 | 90k | Elemental + rebellion |
-| 40 | The Clockmaker's Heir | 262 | — | fiction | 4.99 | 87k | Heir / clockwork fantasy |
+| 38 | The Unnamed Gate of Auvine | 612 | — | fiction | 4.99 | 96k | Epic fantasy / series |
+| 39 | The Loom Beneath Stormkeep | 614 | — | fiction | 4.99 | 90k | Elemental + rebellion |
+| 40 | Where the Phoenixes Keep Time | 262 | — | fiction | 4.99 | 87k | Heir / clockwork fantasy |
 
-Held off this batch (failed structural): Luna Ortiz (#724), The Clockwork Forest (#723) — short final chapters.
+Held off this batch (failed structural): Luna Ortiz (#724), Where the Trees Keep Time (#723) — short final chapters.
 
 **Full upload packs / paste sheets:** `tmp/kdp-money-priority/`  
 Each folder has `KDP-PASTE-ALL.txt` + **`D2D-PASTE-ALL.txt`** (+ EPUB/cover when packs exported).  

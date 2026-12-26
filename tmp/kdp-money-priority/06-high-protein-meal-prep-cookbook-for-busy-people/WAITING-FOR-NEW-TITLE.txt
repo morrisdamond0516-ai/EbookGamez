@@ -1,0 +1,10 @@
+WAITING FOR A NEW TITLE — do not upload this book yet
+=====================================================
+
+Book:    #301 High-Protein Meal Prep Cookbook for Busy People 30 40g Protein Meals Budget-Friendly
+Problem: title match found online
+Why:     Similar Online catalog match found in Amazon: "THE EVERYDAY HIGH PROTEIN MEAL PREP COOKBOOK: 100+ Easy 30 Minute, Make Ahead Recipes with Full Macros, Budget Friendly Grocery Lists, and a 28 Day Meal Plan for Busy People"
+
+This book is in Cover Review → Title Adjustments Queue.
+Pick a new title there (or click "Keep Title" if it is fine), then refresh this packet:
+  node script/run-tsx.mjs script/refresh-renamed-kdp-packets.ts --phase=prep

@@ -659,7 +659,7 @@ Print-friendly pages designed for markers and gel pens (test a page first).`,
   },
   {
     catalogId: 658,
-    title: "The House That Remembers",
+    title: "An Inheritance of Bleeding Rooms",
     subtitle: "A Gothic Horror Novel",
     author: "EbookGamez",
     description: `A wind-scoured moor. A decaying Victorian house. Secrets that do not stay buried.
@@ -725,7 +725,7 @@ For fans of neighbor-next-door suspense and twisty domestic thrillers.`,
   },
   {
     catalogId: 713,
-    title: "The Last Upload",
+    title: "The Faces in the Ad-Grid",
     subtitle: "A Near-Future Science Fiction Thriller",
     author: "EbookGamez",
     description: `In Vanta City, rain updates in neon packets—and a final stream countdown may be the last thing you ever upload.
@@ -801,7 +801,7 @@ Written for adults who want tools—not diagnosis. This is educational self-help
   },
   {
     catalogId: 670,
-    title: "The Anxiety Workbook: 12 Weeks of CBT Exercises for Calming Your Mind",
+    title: "The Relief Trap: A CBT Practice Workbook for Anxiety, Avoidance, and Reassurance-Seeking",
     subtitle: "Structured Weekly Practices for Everyday Calm",
     author: "EbookGamez",
     description: `A structured 12-week workbook of CBT-inspired exercises to help you practice calmer thinking habits, grounding skills, and weekly check-ins.
@@ -1053,7 +1053,7 @@ This is a cookbook-style meal planning guide, not medical advice. Always follow 
   },
   {
     catalogId: 678,
-    title: "Dancing in the Rain at Midnight: A Second-Chance Love Story",
+    title: "Her First Love in a Borrowed Kitchen",
     subtitle: "A Contemporary Romance",
     author: "EbookGamez",
     description: `A second-chance romance about unfinished feelings, midnight rain, and choosing each other again when life finally makes room for love.
@@ -1084,7 +1084,7 @@ For readers who want emotional reunion, clear romantic tension, and a satisfying
   },
   {
     catalogId: 626,
-    title: "The Memory Merchant: A Cyberpunk Noir",
+    title: "The City That Edits You",
     subtitle: "Stolen Memories. Deadly Contracts.",
     author: "EbookGamez",
     description: `In a rain-slick megacity where memories are currency, a burned-out broker takes one last contract—and discovers some pasts refuse to stay sold.

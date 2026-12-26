@@ -5009,9 +5009,12 @@ Respond in JSON format only:
     try {
       const { loadTitleAuditStore, runLibraryTitleAudit } = await import("./titleAudit");
       const { getTitleOnlineSearchStatus } = await import("./titleOnlineSearchJob");
+      const { kdpListsForDraft } = await import("@shared/kdpListMembership");
       const store = (await loadTitleAuditStore()) || (await runLibraryTitleAudit({ includeExternalCatalog: false }));
       const dismissedSet = new Set(store.dismissedDraftIds || []);
-      const activeItems = store.items.filter((item) => !dismissedSet.has(item.draftId));
+      const activeItems = store.items
+        .filter((item) => !dismissedSet.has(item.draftId))
+        .map((item) => ({ ...item, kdpLists: kdpListsForDraft(item.draftId) }));
       res.json({
         scannedAt: store.scannedAt,
         totalScanned: store.totalScanned,

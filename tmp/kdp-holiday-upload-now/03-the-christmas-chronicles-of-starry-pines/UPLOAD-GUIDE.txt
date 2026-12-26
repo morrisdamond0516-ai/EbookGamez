@@ -1,0 +1,23 @@
+STARRY PINES — WHAT BROKE + HOW TO UPLOAD
+=========================================
+
+ROOT CAUSE (today):
+  1) KDP rejected the old 13.162x9.250 PDF wrap (expected 15.124x10.627).
+  2) We then rebuilt that wrap AND letterboxed the JPG fronts — that made
+     Cover Creator uploads look wrong even though JPG path had been fine.
+
+FIXED NOW:
+  UPLOAD-2/3/4 = full-bleed JPGs from your newest Cursor cover (no letterbox)
+  UPLOAD-5     = PDF wrap at KDP exact 15.124 x 10.627 (full-bleed front art)
+
+HOW TO UPLOAD PRINT (pick ONE):
+  A) Cover Creator (recommended): upload UPLOAD-3 (PB) or UPLOAD-4 (HC) JPG
+  B) PDF wrap slot: upload UPLOAD-5-PRINT-WRAP.pdf (15.124x10.627 ONLY)
+     Do NOT upload any 13.162 wrap — KDP already rejected that size.
+
+DIGITAL: UPLOAD-2-COVER.jpg + UPLOAD-1-MANUSCRIPT.epub
+
+NOTE: Interior PDF is still 8.5x11. If Cover Creator also fails, KDP trim
+must match the interior (8.5x11) or the interior must be rebuilt to 6x9.
+
+Built: 2026-12-16T04:09:09.244Z

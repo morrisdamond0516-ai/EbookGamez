@@ -12,7 +12,7 @@ Sexually explicit: No
 Primary audience: Adult
 Reading age: 18 to 100
 Price ebook: $4.99
-Price paperback: $14.99
+
 DRM: Yes
 Royalty: 70%
 AI-generated text: YES — disclose
@@ -20,6 +20,14 @@ AI-generated images: YES — disclose
 Draft ID: 717
 Catalog ID: 712
 Money rank: 12 — Bookish rivals-to-lovers + BookTok discovery potential
+
+--- PRICING (KDP > Rights & Pricing > Primary marketplace: Amazon.com; leave other stores on auto-convert) ---
+EBOOK list price:      $4.99   (70% royalty range is $2.99-$9.99)
+PAPERBACK list price:  $11.99   (6x9 black ink; printing $4.65; KDP minimum $9.30; you earn ≈ $2.55/copy at 60%)
+HARDCOVER list price:  $22.99   (printing $9.30; KDP minimum $15.50; you earn ≈ $4.50/copy at 60%)
+Page basis: ~304 pages — interior PDF UPLOAD-1H-MANUSCRIPT-6x9.pdf (304 pp).
+If KDP shows a higher minimum than the price above, use KDP's minimum rounded up to x.99.
+--- END PRICING ---
 
 --- DESCRIPTION ---
 Rivals-to-lovers rom-com set around a community readathon: bookish banter, paper-street chemistry, and a slow-burn payoff for readers who love enemies-to-lovers energy with soft landing.
@@ -45,5 +53,4 @@ Rivals-to-lovers rom-com set around a community readathon: bookish banter, paper
 
 --- PRE-UPLOAD ---
 • None
-
 

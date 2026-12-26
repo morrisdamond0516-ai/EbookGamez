@@ -3,18 +3,18 @@ KDP KIDS MASTER LIST
 Count: 4
 Audience: Children | Explicit: No | DRM: Yes | Royalty: 70% | AI disclose: Yes
 
-1. Captain Whiskers and the Pirate Moon
-   draft=725 folder=01-captain-whiskers-and-the-pirate-moon
+1. The Cats Who Sailed for Moon-Cheese
+   draft=725 folder=01-the-cats-who-sailed-for-moon-cheese
    ages=6-9 price=$3.99 ~66892 words 15529KB OK
 
-2. The Secret Library Under the Stairs
-   draft=696 folder=02-the-secret-library-under-the-stairs
+2. The Library That Knew Lila Hart
+   draft=696 folder=02-the-library-that-knew-lila-hart
    ages=7-10 price=$3.99 ~66801 words 3691KB OK
 
 3. Luna Ortiz and the Unbuttoning Stars
    draft=724 folder=03-luna-ortiz-and-the-unbuttoning-stars
    ages=6-10 price=$3.99 ~69282 words 11236KB OK
 
-4. The Clockwork Forest
-   draft=723 folder=04-the-clockwork-forest
+4. Where the Trees Keep Time
+   draft=723 folder=04-where-the-trees-keep-time
    ages=8-12 price=$3.99 ~69081 words 13201KB OK

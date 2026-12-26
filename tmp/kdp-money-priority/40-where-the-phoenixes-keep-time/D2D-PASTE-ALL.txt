@@ -1,0 +1,78 @@
+D2D CREATE NEW EBOOK — PASTE SHEET — Money #40
+================================================
+Batch: 2026-12-14  |  Heir + clockwork fantasy niche — distinctive search title
+
+Do NOT enroll this title in KDP Select if you also distribute via D2D.
+
+======== CREATE NEW EBOOK (Shared Metadata) ========
+
+--- Front Cover Art ---
+I have front cover art: YES
+Upload file: UPLOAD-2-COVER.jpg
+Size: 1600×2560 JPG (meets D2D 1600×2400+ guidance)
+Must include Book Title on the art: YES (baked into cover)
+Do NOT upload a print wraparound here: FRONT ONLY
+
+--- Book Title* ---
+Where the Phoenixes Keep Time
+(no subtitle field on this first screen)
+
+--- Series ---
+(leave blank — standalone)
+
+--- Publisher ---
+EbookGamez
+
+--- Author Name* ---
+EbookGamez
+(Prioritized Author Names: just this one unless you add co-authors)
+
+--- Language* ---
+English
+
+--- Volume Number ---
+(leave blank)
+
+--- Search Terms (Prioritized Search Terms) ---
+Add in this order (D2D search terms / tags):
+1. clockmaker fantasy novel
+2. heir fantasy ebook
+3. clockwork fantasy kindle
+4. steampunk adjacent fantasy
+5. historical fantasy feel
+6. complete fantasy novel
+7. inheritance magic story
+
+--- Target Audience Age* ---
+SELECT: My book contains content that is inappropriate for minors. Contains mature language or themes, situations, or images inappropriate for those under 18.
+(Internal note: listing audience Adult, ages 18–100)
+
+--- Filter BISACS* / Prioritized BISAC ---
+Start under: FICTION
+Add these in order (#1 = most important; drag to prioritize):
+1. FIC009120 — FICTION / Fantasy / Dragons & Mythical Creatures
+2. FIC009000 — FICTION / Fantasy / General
+3. FIC009010 — FICTION / Fantasy / Epic
+
+======== AFTER “Start eBook” (next screens) ========
+
+--- Manuscript ---
+UPLOAD-1-MANUSCRIPT.epub
+
+--- Description / blurb ---
+Inheritance arrives as a ticking workshop and a clock that won't tell the truth. Fantasy for readers who love gears, heirs, and time that can be bargained with.
+
+--- Price (when asked) ---
+Ebook list price: $4.99 USD
+Paperback: $11.99 USD | Hardcover: $21.99 USD
+
+--- ISBN ---
+Leave blank for free D2D ISBN (or use your own)
+
+--- AI disclosure (if asked) ---
+YES — AI-generated text + images (cover/illustrations)
+
+--- Channels (recommended) ---
+ON: Apple Books, Barnes & Noble, Kobo, Google Play Books, libraries if offered
+OFF: Amazon / Kindle on D2D if this title is already on KDP
+

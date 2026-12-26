@@ -23,7 +23,7 @@ import { analyzeForTypography, enhanceTypographyOptions, getComplexityBreakdown,
 import { titlePerfectionEngine, type PerfectTitleDesign } from "@/lib/title-perfection-engine";
 import { ensureCoverPreviewFontsLoaded } from "@/lib/coverPreviewFonts";
 import { CHILD_AUDIENCE_PROFILES, type ChildAudienceBand } from "@shared/childrensBookProfiles";
-import { isExactTitleAdjustmentMatch } from "@shared/titleReminderMatch";
+import { isExactTitleAdjustmentMatch, isKdpTitleProblem } from "@shared/titleReminderMatch";
 import { isPresentableReviewTitle } from "@shared/titleWorkshopReview";
 import "@/styles/visual-title-enhancement.css";
 
@@ -648,6 +648,7 @@ export default function BatchCoverReview() {
     if (typeof window === "undefined") return false;
     return new URLSearchParams(window.location.search).get("filter") === "title-adjustments";
   });
+  const [titleAdjustmentKdpView, setTitleAdjustmentKdpView] = useState<"all" | "kdp" | "other">("all");
   const [showApplyAiTitles, setShowApplyAiTitles] = useState(() => {
     if (typeof window === "undefined") return false;
     return new URLSearchParams(window.location.search).get("filter") === "apply-ai-titles";
@@ -667,6 +668,8 @@ export default function BatchCoverReview() {
     reasonCode: string;
     reason: string;
     matchedExternal?: string;
+    /** KDP / D2D upload lists this book is on — its upload packet must be refreshed after a rename. */
+    kdpLists?: string[];
   }[]>([]);
   const [scanningTitleReminders, setScanningTitleReminders] = useState(false);
   const [onlineTitleSearch, setOnlineTitleSearch] = useState<{
@@ -2173,13 +2176,22 @@ export default function BatchCoverReview() {
     const exact: number[] = [];
     const high: number[] = [];
     const review: number[] = [];
+    const kdp: number[] = [];
+    const other: number[] = [];
+    const onUploadList: number[] = [];
     for (const item of titleReminders) {
       if (!drafts.some((draft) => draft.id === item.draftId)) continue;
+      if (item.kdpLists?.length) onUploadList.push(item.draftId);
+      if (isKdpTitleProblem(item)) {
+        kdp.push(item.draftId);
+        continue;
+      }
+      other.push(item.draftId);
       if (isExactTitleAdjustmentMatch(item)) exact.push(item.draftId);
       else if (item.risk === "high") high.push(item.draftId);
       else review.push(item.draftId);
     }
-    return { exact, high, review, all: [...exact, ...high, ...review] };
+    return { exact, high, review, kdp, other, onUploadList, all: [...exact, ...high, ...review] };
   }, [titleReminders, drafts]);
 
   useEffect(() => {
@@ -3312,9 +3324,16 @@ export default function BatchCoverReview() {
     }
     if (showTitleAdjustments) {
       filtered = filtered.filter(d => titleReminderByDraftId.has(d.id));
+      if (titleAdjustmentKdpView !== "all") {
+        const wantKdp = titleAdjustmentKdpView === "kdp";
+        filtered = filtered.filter(d => {
+          const rem = titleReminderByDraftId.get(d.id);
+          return !!rem && isKdpTitleProblem(rem) === wantKdp;
+        });
+      }
     }
     return filtered;
-  }, [drafts, showMissingCovers, showTitleAdjustments, titleReminderByDraftId, coverFilter, showClassics]);
+  }, [drafts, showMissingCovers, showTitleAdjustments, titleAdjustmentKdpView, titleReminderByDraftId, coverFilter, showClassics]);
 
   const applyAiTitleDrafts = useMemo(() => {
     return drafts.filter((draft) => {
@@ -5414,6 +5433,35 @@ export default function BatchCoverReview() {
                             <span className="inline-flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-violet-600" /> Exact match</span>
                             <span className="inline-flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-red-600" /> High risk</span>
                             <span className="inline-flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-amber-500" /> Review</span>
+                            <span className="inline-flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-orange-600" /> KDP problem (kept separate from the other colors)</span>
+                          </p>
+                          <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="title-adjustments-kdp-view">
+                            <span className="text-[11px] font-semibold text-amber-950 mr-1">Show:</span>
+                            {([
+                              { id: "all", label: `All (${titleAdjustmentGroupIds.kdp.length + titleAdjustmentGroupIds.other.length})` },
+                              { id: "kdp", label: `KDP problems (${titleAdjustmentGroupIds.kdp.length})` },
+                              { id: "other", label: `Title matches only (${titleAdjustmentGroupIds.other.length})` },
+                            ] as const).map((option) => (
+                              <button
+                                key={option.id}
+                                type="button"
+                                className={`px-2 py-0.5 rounded text-[11px] font-medium border ${
+                                  titleAdjustmentKdpView === option.id
+                                    ? option.id === "kdp" ? "bg-orange-600 border-orange-600 text-white" : "bg-amber-900 border-amber-900 text-white"
+                                    : "bg-white border-amber-300 text-amber-900 hover:bg-amber-100"
+                                }`}
+                                onClick={() => {
+                                  setTitleAdjustmentKdpView(option.id);
+                                  setSelectedDraftIds(new Set());
+                                }}
+                                data-testid={`button-title-adjustments-view-${option.id}`}
+                              >
+                                {option.label}
+                              </button>
+                            ))}
+                          </div>
+                          <p className="text-[11px] text-amber-900/80 mt-1">
+                            KDP problems break Amazon KDP rules and can get a book blocked: over-long titles with no ":" before the subtitle (keyword stuffing), trademarks, bestseller look-alikes, or two of your books with the same title. Title matches only share or resemble another author's title, which KDP allows.
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -5491,9 +5539,29 @@ export default function BatchCoverReview() {
                           </Button>
                           <Button
                             size="sm"
+                            className="bg-orange-600 hover:bg-orange-700 text-white text-xs"
+                            disabled={titleAdjustmentGroupIds.kdp.length === 0}
+                            onClick={() => openGroupTitleSearch(titleAdjustmentGroupIds.kdp, "KDP Problems Group Title Search")}
+                            data-testid="button-group-title-search-kdp"
+                          >
+                            <Search className="w-3 h-3 mr-1" />
+                            KDP Problems ({titleAdjustmentGroupIds.kdp.length})
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs"
+                            disabled={titleAdjustmentGroupIds.onUploadList.length === 0}
+                            onClick={() => openGroupTitleSearch(titleAdjustmentGroupIds.onUploadList, "On KDP/D2D Lists Group Title Search")}
+                            data-testid="button-group-title-search-on-kdp-lists"
+                          >
+                            <Search className="w-3 h-3 mr-1" />
+                            On KDP/D2D Lists ({titleAdjustmentGroupIds.onUploadList.length})
+                          </Button>
+                          <Button
+                            size="sm"
                             className="bg-blue-600 hover:bg-blue-700 text-white text-xs"
                             disabled={draftsForReview.filter(d => selectedDraftIds.has(d.id)).length === 0}
-                            onClick={() => openTitleWorkshop(draftsForReview.filter(d => selectedDraftIds.has(d.id)).map(d => d.id))}
+                            onClick={() => openTitleWorkshop(draftsForReview.filter(d => selectedDraftIds.has(d.id)).map(d => d.id), { allowAll: true })}
                             data-testid="button-open-title-workshop-adjustments"
                           >
                             <Type className="w-3 h-3 mr-1" />
@@ -5526,7 +5594,8 @@ export default function BatchCoverReview() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                         {draftsForReview.map((draft) => {
                           const rem = titleReminderByDraftId.get(draft.id);
-                          const exactMatch = rem ? isExactTitleAdjustmentMatch(rem) : false;
+                          const kdpProblem = rem ? isKdpTitleProblem(rem) : false;
+                          const exactMatch = rem && !kdpProblem ? isExactTitleAdjustmentMatch(rem) : false;
                           const imgSrc = showCleanBackgrounds
                             ? (draft.backgroundUrl || draft.coverUrl)
                             : (draft.coverUrl || draft.backgroundUrl);
@@ -5536,6 +5605,8 @@ export default function BatchCoverReview() {
                               className={`relative rounded-lg overflow-hidden border-2 bg-white shadow-sm transition-all cursor-pointer flex flex-col ${
                                 selectedDraftIds.has(draft.id)
                                   ? "border-blue-500 ring-2 ring-blue-200"
+                                  : kdpProblem
+                                    ? "border-orange-400 hover:border-orange-500"
                                   : exactMatch
                                     ? "border-violet-400 hover:border-violet-500"
                                     : rem?.risk === "high"
@@ -5572,19 +5643,33 @@ export default function BatchCoverReview() {
                                       <Check className="w-3.5 h-3.5" />
                                     </div>
                                   )}
-                                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold shadow ${
-                                    exactMatch
-                                      ? "bg-violet-600 text-white"
-                                      : rem?.risk === "high" ? "bg-red-600 text-white" : "bg-amber-500 text-white"
-                                  }`}>
-                                    {exactMatch ? "Exact Match" : rem?.risk === "high" ? "High Risk" : "Review"}
-                                  </span>
+                                  {kdpProblem ? (
+                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold shadow bg-orange-600 text-white" data-testid={`badge-kdp-problem-${draft.id}`}>
+                                      KDP Problem
+                                    </span>
+                                  ) : (
+                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold shadow ${
+                                      exactMatch
+                                        ? "bg-violet-600 text-white"
+                                        : rem?.risk === "high" ? "bg-red-600 text-white" : "bg-amber-500 text-white"
+                                    }`}>
+                                      {exactMatch ? "Exact Match" : rem?.risk === "high" ? "High Risk" : "Review"}
+                                    </span>
+                                  )}
                                   {(titleWorkshopRows[draft.id]?.reviewTitles || []).length > 0 && (
                                     <span className="px-2 py-0.5 rounded text-[10px] font-bold shadow bg-cyan-500 text-white" data-testid={`badge-new-titles-${draft.id}`}>
                                       New titles
                                     </span>
                                   )}
                                 </div>
+                                {(rem?.kdpLists?.length ?? 0) > 0 && (
+                                  <span
+                                    className="absolute bottom-2 left-2 px-2 py-0.5 rounded text-[10px] font-bold shadow bg-emerald-700 text-white"
+                                    data-testid={`badge-on-kdp-list-${draft.id}`}
+                                  >
+                                    On KDP/D2D list
+                                  </span>
+                                )}
                               </div>
                               <div className="p-2.5 flex-1 flex flex-col justify-between gap-2 bg-white">
                                 <div>
@@ -5593,11 +5678,21 @@ export default function BatchCoverReview() {
                                   <CoverTitleSourceLine draft={draft} variant="light" />
                                   {rem && (
                                     <p className={`text-[11px] rounded p-1.5 mt-1.5 leading-snug border ${
-                                      exactMatch
+                                      kdpProblem
+                                        ? "text-orange-950 bg-orange-50 border-orange-200"
+                                        : exactMatch
                                         ? "text-violet-950 bg-violet-50 border-violet-200"
                                         : "text-amber-900 bg-amber-50 border-amber-200"
                                     }`}>
                                       {rem.reason}
+                                    </p>
+                                  )}
+                                  {(rem?.kdpLists?.length ?? 0) > 0 && (
+                                    <p
+                                      className="text-[11px] rounded p-1.5 mt-1.5 leading-snug border text-emerald-950 bg-emerald-50 border-emerald-200"
+                                      data-testid={`text-kdp-lists-${draft.id}`}
+                                    >
+                                      On your upload list: {rem!.kdpLists!.join(", ")}. After you pick the new title, its KDP/D2D upload packet gets refreshed.
                                     </p>
                                   )}
                                 </div>
