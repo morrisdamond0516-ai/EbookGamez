@@ -815,3 +815,17 @@ mtime_ms = 1797214568743
 storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:a3aa5aa5-5b39-456a-a510-7a80e97ba33a/ee59af09-d064-467e-85c9-239038343c3c/c1f9d1a5-368a-4e3f-a65e-35969f062be4"
 storage_version_token = "1797214602300441"
 content_type = "image/png"
+
+[[outputs]]
+id = "KCmCV2xT40t4wrEVdr6Fg"
+uri = "file://exports/missing-illustrations.txt"
+type = "text"
+title = "Missing book pictures: file names"
+description = "199 picture file names to search for in your Cursor folder."
+logical_id = "a323d98f-e1a1-4571-b9de-8fef180dca6b"
+content_hash = "sha256:bdbfa9ff5d86c975414f5e505a28b205ef43fbfff1700401c9ead5aaeb5f2efc"
+size = 5566
+mtime_ms = 1798319523155
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:a3aa5aa5-5b39-456a-a510-7a80e97ba33a/a323d98f-e1a1-4571-b9de-8fef180dca6b/0cbf04f0-d8d2-46d9-b01e-dc71d814969a"
+storage_version_token = "1798319529153225"
+content_type = "text/plain"
