@@ -209,11 +209,15 @@ export default function MyAccount() {
                         </div>
                         {item.book && (
                           <div className="flex items-center gap-1">
-                            <Link href={`/read/book/${item.book.id}`}>
-                              <Button variant="ghost" size="sm" className="text-primary" data-testid={`button-read-${item.book.id}`}>
-                                <BookOpen className="h-4 w-4 mr-1" />Read
-                              </Button>
-                            </Link>
+                            {/* Download-only purchases cannot read online, so don't offer a button that would be refused. */}
+                            {(item.purchaseType !== "download" || item.book.genre?.startsWith("Classic") ||
+                              readingAccess.some((a: any) => a.bookId === item.book.id && new Date(a.expiresAt) > new Date())) && (
+                              <Link href={`/read/book/${item.book.id}`}>
+                                <Button variant="ghost" size="sm" className="text-primary" data-testid={`button-read-${item.book.id}`}>
+                                  <BookOpen className="h-4 w-4 mr-1" />Read
+                                </Button>
+                              </Link>
+                            )}
                             {(item.purchaseType === "download" || item.purchaseType === "bundle") && (
                               <>
                                 <Button
