@@ -857,3 +857,17 @@ mtime_ms = 1798348566623
 storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:a3aa5aa5-5b39-456a-a510-7a80e97ba33a/02313e1c-5840-458a-b72f-b4eec9c0d40b/ce827a6b-dd86-48a7-adef-5993ed141725"
 storage_version_token = "1798348572957669"
 content_type = "text/csv"
+
+[[outputs]]
+id = "52-kIv7NCBgQG50xcD5JQ"
+uri = "file://generated-artifacts/cover-update-backup-2026-12-26.json"
+type = "unspecified"
+title = "Cover URL restore map"
+description = "Previous development cover URLs and the matching live URLs for the 218 updated books, with SHA-256 hashes."
+logical_id = "f5c798ad-3f22-4d33-a405-c673c22f8fab"
+content_hash = "sha256:458b520f639ba4fc067d3a0303dcb88a483b98bdf7b6eb99eec8756d588f564a"
+size = 149792
+mtime_ms = 1798349513471
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:a3aa5aa5-5b39-456a-a510-7a80e97ba33a/f5c798ad-3f22-4d33-a405-c673c22f8fab/ba6dd899-7752-4385-af01-8f18fee2fe83"
+storage_version_token = "1798349716304783"
+content_type = "application/octet-stream"
