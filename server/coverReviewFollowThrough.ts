@@ -6,7 +6,8 @@
  * the current draft title and the latest cover save, including covers pulled
  * from live by the Replit development cover sync.
  */
-import { sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { books } from "@shared/schema";
 import { db } from "./storage";
 
 export type TitleReminderLike = {
@@ -87,6 +88,96 @@ export function coverTitleStateFromChangeLog(rows: CoverTitleChangeRow[]): {
   pendingIds.sort((a, b) => a - b);
   doneIds.sort((a, b) => a - b);
   return { pendingIds, doneIds };
+}
+
+export type CatalogRenameCandidate = {
+  id: number;
+  title: string | null;
+  sourceDraftId: number | null;
+};
+
+/**
+ * Pick the one storefront book a rename may update.
+ * Prefer the catalog row already linked to this draft. If none is linked, use a
+ * single unlinked row with the old title. Never choose a different linked book
+ * that merely shares the old title.
+ */
+export function chooseCatalogBookForRename(
+  rows: CatalogRenameCandidate[],
+  draftId: number,
+  oldTitle: string,
+  newTitle: string,
+): { id: number } | { skip: string } {
+  const linked = rows.filter((row) => row.sourceDraftId === draftId);
+  if (linked.length > 1) {
+    return { skip: "More than one catalog book is linked to this draft." };
+  }
+  if (linked.length === 1) {
+    const book = linked[0];
+    if (titlesMatch(book.title, oldTitle) || titlesMatch(book.title, newTitle)) {
+      return { id: book.id };
+    }
+    return { skip: "The linked catalog book does not have this draft's old or new title." };
+  }
+
+  const unlinkedSameTitle = rows.filter(
+    (row) => row.sourceDraftId == null && titlesMatch(row.title, oldTitle),
+  );
+  if (unlinkedSameTitle.length === 1) return { id: unlinkedSameTitle[0].id };
+  if (unlinkedSameTitle.length > 1) {
+    return { skip: "More than one unlinked catalog book still has the old title." };
+  }
+  return { skip: "No linked catalog book was found for this rename." };
+}
+
+export async function syncLinkedCatalogTitle(
+  draftId: number,
+  oldTitle: string,
+  newTitle: string,
+): Promise<{ updatedId: number | null; skipped?: string }> {
+  const linked = await db
+    .select({
+      id: books.id,
+      title: books.title,
+      sourceDraftId: books.sourceDraftId,
+    })
+    .from(books)
+    .where(eq(books.sourceDraftId, draftId));
+  const sameTitle = await db
+    .select({
+      id: books.id,
+      title: books.title,
+      sourceDraftId: books.sourceDraftId,
+    })
+    .from(books)
+    .where(sql`LOWER(TRIM(${books.title})) = LOWER(TRIM(${oldTitle}))`);
+  const byId = new Map<number, CatalogRenameCandidate>();
+  for (const row of [...linked, ...sameTitle]) byId.set(row.id, row);
+  const choice = chooseCatalogBookForRename([...byId.values()], draftId, oldTitle, newTitle);
+  if ("skip" in choice) {
+    console.warn(`[CoverReviewFollowThrough] Skipped catalog rename for draft #${draftId}: ${choice.skip}`);
+    return { updatedId: null, skipped: choice.skip };
+  }
+
+  await db
+    .update(books)
+    .set({
+      title: newTitle,
+      sourceDraftId: draftId,
+    })
+    .where(
+      and(
+        eq(books.id, choice.id),
+        sql`(
+          ${books.sourceDraftId} = ${draftId}
+          OR (
+            ${books.sourceDraftId} IS NULL
+            AND LOWER(TRIM(${books.title})) = LOWER(TRIM(${oldTitle}))
+          )
+        )`,
+      ),
+    );
+  return { updatedId: choice.id };
 }
 
 export async function loadCoverTitleFollowThrough(): Promise<{

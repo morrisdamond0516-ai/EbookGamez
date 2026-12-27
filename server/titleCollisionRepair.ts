@@ -8,7 +8,7 @@
 import OpenAI from "openai";
 import { db } from "./storage";
 import { draftEbooks, books } from "@shared/schema";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
   checkTitleOriginality,
   formatTitleCollisions,
@@ -339,47 +339,30 @@ export async function resolveTitleCollisionAndRepublish(
     const finalCover = coverUrl || fresh?.coverUrl || fresh?.backgroundUrl || null;
 
     if (draft.status === "published") {
-      // Already in catalog — sync title/cover; do not call publishDraft (throws if published)
-      const catalog =
-        (await contentStudio.findCatalogBookForDraft(draftId, newTitle)) ||
-        (await contentStudio.findCatalogBookForDraft(draftId, oldTitle));
-      const catalogDesc = contentStudio.getCatalogDescriptionFromDraft(newDescription, newTitle);
-      if (catalog) {
-        await db
-          .update(books)
-          .set({
-            title: newTitle,
-            coverUrl: finalCover || undefined,
-            description: catalogDesc || undefined,
-            sourceDraftId: draftId,
-          })
-          .where(eq(books.id, catalog.id));
-        publishedBookId = catalog.id;
-        steps.push(`Synced published catalog book #${catalog.id} with new title/cover`);
+      // Already in catalog — sync only the one linked store book.
+      const { syncLinkedCatalogTitle } = await import("./coverReviewFollowThrough");
+      const synced = await syncLinkedCatalogTitle(draftId, oldTitle, newTitle);
+      if (synced.updatedId) {
+        if (finalCover) {
+          await db
+            .update(books)
+            .set({ coverUrl: finalCover })
+            .where(eq(books.id, synced.updatedId));
+        }
+        publishedBookId = synced.updatedId;
+        steps.push(`Synced published catalog book #${synced.updatedId} with new title/cover`);
       } else {
-        steps.push("No linked catalog row found — updating any rows still on old title");
+        steps.push(synced.skipped || "No linked catalog row found for this rename");
       }
-      await db
-        .update(books)
-        .set({
-          title: newTitle,
-          coverUrl: finalCover || undefined,
-          description: catalogDesc,
-        })
-        .where(sql`LOWER(TRIM(${books.title})) = LOWER(TRIM(${oldTitle}))`);
-      steps.push("Updated any catalog rows that still had the old title");
     } else {
       publishedBookId = await contentStudio.publishDraft(draftId);
       steps.push(`Published as catalog book #${publishedBookId}`);
-      await db
-        .update(books)
-        .set({
-          title: newTitle,
-          coverUrl: finalCover || undefined,
-          description: contentStudio.getCatalogDescriptionFromDraft(newDescription, newTitle),
-        })
-        .where(sql`LOWER(TRIM(${books.title})) = LOWER(TRIM(${oldTitle}))`);
-      steps.push("Updated any catalog rows that still had the old title");
+      if (finalCover) {
+        await db
+          .update(books)
+          .set({ coverUrl: finalCover })
+          .where(eq(books.id, publishedBookId));
+      }
     }
   }
 

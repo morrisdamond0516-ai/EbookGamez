@@ -42,12 +42,29 @@ BEGIN
 
   IF NEW.status = 'published' AND (title_changed OR cover_changed) THEN
     UPDATE books b SET
-      title = NEW.title,
+      title = CASE WHEN title_changed THEN NEW.title ELSE b.title END,
       cover_url = CASE WHEN NEW.cover_url IS NOT NULL AND btrim(NEW.cover_url) <> '' THEN NEW.cover_url ELSE b.cover_url END,
       source_draft_id = NEW.id
     WHERE b.source_draft_id = NEW.id
-       OR (b.source_draft_id IS NULL AND lower(btrim(b.title)) = lower(btrim(OLD.title)));
+      AND (
+        lower(btrim(b.title)) = lower(btrim(OLD.title))
+        OR lower(btrim(b.title)) = lower(btrim(NEW.title))
+      );
     GET DIAGNOSTICS n = ROW_COUNT;
+    IF n = 0 THEN
+      UPDATE books b SET
+        title = CASE WHEN title_changed THEN NEW.title ELSE b.title END,
+        cover_url = CASE WHEN NEW.cover_url IS NOT NULL AND btrim(NEW.cover_url) <> '' THEN NEW.cover_url ELSE b.cover_url END,
+        source_draft_id = NEW.id
+      WHERE b.source_draft_id IS NULL
+        AND lower(btrim(b.title)) = lower(btrim(OLD.title))
+        AND (
+          SELECT COUNT(*) FROM books other
+          WHERE other.source_draft_id IS NULL
+            AND lower(btrim(other.title)) = lower(btrim(OLD.title))
+        ) = 1;
+      GET DIAGNOSTICS n = ROW_COUNT;
+    END IF;
     IF n > 0 THEN
       INSERT INTO book_change_log(draft_id, field, old_value, new_value)
       VALUES (NEW.id, 'storefront_synced',

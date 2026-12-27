@@ -2,10 +2,11 @@
  * Apply admin-reviewed titles to 1–20 selected drafts.
  * Search/preview happens first; this writes only after the admin clicks Apply.
  */
-import { eq, sql } from "drizzle-orm";
-import { draftEbooks, books } from "@shared/schema";
+import { eq } from "drizzle-orm";
+import { draftEbooks } from "@shared/schema";
 import { patchDraft, type PatchDraftDeps } from "./patchDraftHandler";
 import { isRetiredDuplicateStatus, retiredDuplicateRenameMessage } from "@shared/retiredDuplicateDraft";
+import { syncLinkedCatalogTitle } from "./coverReviewFollowThrough";
 
 export const TITLE_WORKSHOP_MAX = 20;
 
@@ -143,30 +144,7 @@ export async function applyReviewedTitles(
       }
 
       if (existing.status === "published") {
-        const catalog =
-          (await deps.findCatalogBookForDraft?.(item.id, oldTitle)) ||
-          (await deps.findCatalogBookForDraft?.(item.id, item.title));
-        const catalogDesc = deps.getCatalogDescriptionFromDraft?.(
-          patched.draft.description,
-          item.title,
-        );
-        if (catalog) {
-          await deps.db
-            .update(books)
-            .set({
-              title: item.title,
-              description: catalogDesc || undefined,
-              sourceDraftId: item.id,
-            })
-            .where(eq(books.id, catalog.id));
-        }
-        await deps.db
-          .update(books)
-          .set({
-            title: item.title,
-            description: catalogDesc,
-          })
-          .where(sql`LOWER(TRIM(${books.title})) = LOWER(TRIM(${oldTitle}))`);
+        await syncLinkedCatalogTitle(item.id, oldTitle, item.title);
       }
 
       succeededIds.push(item.id);

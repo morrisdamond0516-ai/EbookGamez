@@ -4911,30 +4911,8 @@ Respond in JSON format only:
           const { clearTitleRemindersForDrafts } = await import("./titleAudit");
           await clearTitleRemindersForDrafts([outcome.draft.id]);
           if (outcome.draft.status === "published") {
-            const catalog =
-              (await contentStudio.findCatalogBookForDraft(outcome.draft.id, oldTitle)) ||
-              (await contentStudio.findCatalogBookForDraft(outcome.draft.id, newTitle));
-            const catalogDesc = contentStudio.getCatalogDescriptionFromDraft(
-              outcome.draft.description,
-              newTitle,
-            );
-            if (catalog) {
-              await db
-                .update(books)
-                .set({
-                  title: newTitle,
-                  description: catalogDesc || undefined,
-                  sourceDraftId: outcome.draft.id,
-                })
-                .where(eq(books.id, catalog.id));
-            }
-            await db
-              .update(books)
-              .set({
-                title: newTitle,
-                description: catalogDesc,
-              })
-              .where(sql`LOWER(TRIM(${books.title})) = LOWER(TRIM(${oldTitle}))`);
+            const { syncLinkedCatalogTitle } = await import("./coverReviewFollowThrough");
+            await syncLinkedCatalogTitle(outcome.draft.id, oldTitle, newTitle);
           }
         }
         return res.json(outcome.draft);
