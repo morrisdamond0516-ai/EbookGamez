@@ -15,6 +15,7 @@ import { eq } from "drizzle-orm";
 import { draftEbooks } from "@shared/schema";
 import { replaceFirstH1, replaceOutlineTitle } from "./titleMismatchUtils";
 import { recordPreviousTitleInDescription } from "@shared/titleRepairMetadata";
+import { isRetiredDuplicateStatus, retiredDuplicateRenameMessage } from "@shared/retiredDuplicateDraft";
 
 export interface PatchDraftDeps {
   /** Drizzle DB instance (or compatible duck-type). */
@@ -30,7 +31,8 @@ export type PatchDraftError =
   | { kind: "invalid_title" }
   | { kind: "invalid_price" }
   | { kind: "invalid_genre" }
-  | { kind: "no_fields" };
+  | { kind: "no_fields" }
+  | { kind: "retired_duplicate"; message: string };
 
 export type PatchDraftOutcome =
   | { ok: true; draft: Record<string, any> }
@@ -60,6 +62,12 @@ export async function patchDraft(
   }
 
   const { title, suggestedPrice, genre } = body;
+  if (title !== undefined && isRetiredDuplicateStatus(existing.status)) {
+    return {
+      ok: false,
+      error: { kind: "retired_duplicate", message: retiredDuplicateRenameMessage(existing.description) },
+    };
+  }
 
   // Validate inputs
   if (title !== undefined && (typeof title !== "string" || title.trim().length === 0)) {

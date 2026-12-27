@@ -8537,7 +8537,7 @@ export async function rewriteIncompleteContent(): Promise<void> {
     if (wordCount < MIN_WORD_COUNT) return true;
     if (/to be continued|tbc|the story continues/i.test(d.content)) return true;
     return false;
-  }).filter(d => d.status !== "published");
+  }).filter(d => d.status !== "published" && d.status !== "duplicate");
 
   if (incomplete.length === 0) {
     throw new Error("All ebooks have complete content");
@@ -15611,7 +15611,8 @@ export type CoverTitleOverlayEra =
   | "replace-2026-12-11"
   | "embed-pre-2026-07-15"
   | "embed-2026-07-15"
-  | "embed-2026-12-11";
+  | "embed-2026-12-11"
+  | "embed-book-signature-2026-12-24";
 export type CoverTitlePaintMode = "main-only" | "full-shrink";
 export type CoverTitlePaintRequest = {
   mode?: CoverTitlePaintMode;
@@ -15634,6 +15635,7 @@ const COVER_TITLE_OVERLAY_ERAS: CoverTitleOverlayEra[] = [
   "embed-pre-2026-07-15",
   "embed-2026-07-15",
   "embed-2026-12-11",
+  "embed-book-signature-2026-12-24",
 ];
 
 export function normalizeCoverTitleOverlayEra(value: unknown): CoverTitleOverlayEra {
@@ -15648,6 +15650,17 @@ export function normalizeCoverTitleOverlayEra(value: unknown): CoverTitleOverlay
 
 export function isTitleEmbedSyncEra(era: CoverTitleOverlayEra): boolean {
   return era === "embed-pre-2026-07-15" || era === "embed-2026-07-15" || era === "embed-2026-12-11";
+}
+
+/** Embed #7: remake untitled cover art, then paint the title with Overlay #20. */
+export const BOOK_SIGNATURE_EMBED_ERA = "embed-book-signature-2026-12-24" as const;
+
+export function isBookSignatureEmbedEra(era: CoverTitleOverlayEra): boolean {
+  return era === BOOK_SIGNATURE_EMBED_ERA;
+}
+
+export function isTitleEmbedEra(era: CoverTitleOverlayEra): boolean {
+  return isTitleEmbedSyncEra(era) || isBookSignatureEmbedEra(era);
 }
 
 /** Word-for-word AI Title Overlay code from git, run on its own original path. */
@@ -16770,6 +16783,9 @@ export async function aiTitleOverlay(
   if (designSource && paintPath === "embed") {
     return applyTitleDesignEmbedExperiment(draftId, designSource, mode, titleSizePercent, customMainTitle, customSubtitle);
   }
+  if (isBookSignatureEmbedEra(requestedEra)) {
+    return applyBookSignatureEmbedEra(draftId, mode, titleSizePercent, customMainTitle, customSubtitle);
+  }
   if (isTitleEmbedSyncEra(era)) return applyTitleEmbedSyncEra(draftId, era);
   if (isOriginalOverlayEra(era)) {
     const size = typeof titleSizePercent === "string" ? Number(titleSizePercent) : titleSizePercent;
@@ -17171,8 +17187,8 @@ export async function aiReplaceCoverTitle(draftId: number, titleOverride?: strin
   if (!draft) throw new Error("Draft not found");
   const previousCoverUrl = draft.coverUrl;
   if (!previousCoverUrl) throw new Error("This ebook has no cover image to edit");
-  if (isTitleEmbedSyncEra(era) || era === "overlay-pre-2026-12-17" || isOriginalOverlayEra(era)) {
-    const coverUrl = await aiTitleOverlay(draftId, paint?.mode, titleSizePercent, paint?.customMainTitle, paint?.customSubtitle, era);
+  if (isBookSignatureEmbedEra(requestedEra) || isTitleEmbedSyncEra(era) || era === "overlay-pre-2026-12-17" || isOriginalOverlayEra(era)) {
+    const coverUrl = await aiTitleOverlay(draftId, paint?.mode, titleSizePercent, paint?.customMainTitle, paint?.customSubtitle, requestedEra);
     return { coverUrl, previousCoverUrl };
   }
   const sourceCoverUrl = previousCoverUrl;
@@ -21063,6 +21079,50 @@ export async function applyTitleEmbedSyncEra(draftId: number, era: CoverTitleOve
   }).where(eq(draftEbooks.id, draftId));
   console.log(`[Title-Embed-Sync] Era ${era} saved cover for draft ${draftId}: ${coverUrl}`);
   return coverUrl;
+}
+
+async function applyBookSignatureEmbedEra(
+  draftId: number,
+  mode?: "main-only" | "full-shrink",
+  titleSizePercent?: number | string,
+  customMainTitle?: string,
+  customSubtitle?: string,
+): Promise<string> {
+  const [draft] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
+  if (!draft) throw new Error("Draft not found");
+  const requestedStyle = (draft.coverStyleId || "cinematic-openai") as ModelStyleId;
+  const untitledSafeStyles: ModelStyleId[] = [
+    "replit-cinematic",
+    "cinematic-openai",
+    "artistic-painterly",
+    "artistic-compact",
+    "vivid-atmospheric",
+    "reference-inspired",
+    "vivid-painterly-pro",
+    "atmospheric-cinema",
+    "experimental-239",
+    "classic-library-239",
+    "test-style-a",
+    "test-style-b",
+    "test-style-c",
+    "test-style-d",
+    "test-style-g",
+    "test-style-h",
+  ];
+  // Some styles bake a title into the background. Overlay #20 needs untitled art to study.
+  const modelStyleId: ModelStyleId = untitledSafeStyles.includes(requestedStyle)
+    ? requestedStyle
+    : "cinematic-openai";
+  console.log(`[Title-Book-Signature-Embed] Draft ${draftId}: generating untitled art with ${modelStyleId}, then painting with Overlay #20`);
+  const regen = await regenerateSelectedBackgrounds([draftId], modelStyleId, false);
+  if (!regen.generated) {
+    throw new Error(regen.lastError || "Could not generate untitled cover art for Overlay #20 embed");
+  }
+  const [updated] = await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId));
+  if (!updated || !isCleanCoverBackgroundUrl(updated.backgroundUrl)) {
+    throw new Error("Untitled cover art was not saved for Overlay #20 embed");
+  }
+  return aiTitleOverlay(draftId, mode, titleSizePercent, customMainTitle, customSubtitle, BOOK_SIGNATURE_OVERLAY_ERA);
 }
 
 async function applyTitleDesignEmbedExperiment(

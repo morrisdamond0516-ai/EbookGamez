@@ -36,6 +36,7 @@ const TITLE_SOURCE_STEPS: TitleSourceStep[] = [
   { kind: "Embed", number: 4, promptId: "embed-2026-07-15", label: "July 15 Title Embed Sync", fromMs: t("2026-07-15T07:00:00Z") },
   { kind: "Embed", number: 5, promptId: "embed-2026-12-11", label: "December 11 Title Embed Sync", fromMs: t("2026-12-11T08:00:00Z") },
   { kind: "Embed", number: 6, promptId: "current-embed", label: "current code, embed experiment" },
+  { kind: "Embed", number: 7, promptId: "embed-book-signature-2026-12-24", label: "remake untitled art, then Overlay #20 book-signature title" },
   { kind: "Replace", number: 1, promptId: "replace:replace-2026-12-11", label: "December 11 title replace", fromMs: 0 },
   { kind: "Replace", number: 2, promptId: "replace:current", label: "current title replace" },
 ];

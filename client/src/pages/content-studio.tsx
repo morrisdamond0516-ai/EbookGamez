@@ -212,10 +212,11 @@ interface GenerationJob {
   createdAt: string;
 }
 
-import { PROD_PUSH_BATCH_SIZE } from "@shared/prodSyncMetadata";
+import { PROD_PULL_BATCH_SIZE, PROD_PUSH_BATCH_SIZE } from "@shared/prodSyncMetadata";
 
 const VISUAL_FIRST_GENRES = new Set(["Comics", "Graphic Novels", "Photography Books", "Coloring Books", "Art Books"]);
 const PUSH_TO_PROD_MAX = PROD_PUSH_BATCH_SIZE;
+const PULL_FROM_LIVE_MAX = PROD_PULL_BATCH_SIZE;
 const DEFAULT_PRODUCTION_URL = "https://ebookgamez.com";
 /** Same live DB as ebookgamez.com — preferred pull source from inside Replit. */
 const DEFAULT_REPLIT_APP_URL = "https://EbookGamez.replit.app";
@@ -486,8 +487,10 @@ function ContentStudioMain() {
     totalInserted: number;
     totalErrors: number;
     coversUploaded?: number;
+    coversSkipped?: number;
     coversMissing?: number;
     illustrationsUploaded?: number;
+    illustrationsSkipped?: number;
     illustrationsMissing?: number;
     illustrationsReferenced?: number;
     verification?: { title: string; onStorefront: boolean; hasCover: boolean }[];
@@ -874,7 +877,7 @@ function ContentStudioMain() {
     return list.filter(d => d.title.toLowerCase().includes(q) || d.genre?.toLowerCase().includes(q) || String(d.id) === q.trim());
   }, [drafts, studioSearchQuery, showTitleReminderOnly, titleReminderByDraftId]);
 
-  const unpublishedDrafts = useMemo(() => filteredDrafts.filter(d => d.status !== "published"), [filteredDrafts]);
+  const unpublishedDrafts = useMemo(() => filteredDrafts.filter(d => d.status !== "published" && d.status !== "duplicate"), [filteredDrafts]);
   const publishedDraftsAll = useMemo(() => filteredDrafts.filter(d => d.status === "published"), [filteredDrafts]);
   const publishedDrafts = useMemo(() => {
     if (publishedProdFilter === "need_push") return publishedDraftsAll.filter(d => d.needsProdPush);
@@ -1061,7 +1064,7 @@ function ContentStudioMain() {
     }
   }
 
-  /** Auto-push a queue mode in batches of 20 until empty or a batch fails storefront checks. */
+  /** Auto-push a queue mode in batches of PUSH_TO_PROD_MAX until empty or a batch fails storefront checks. */
   async function autoPushQueueToUrl(
     url: string,
     label: string,
@@ -2096,6 +2099,8 @@ function ContentStudioMain() {
         return <Badge className="bg-red-500/20 text-red-400 border-red-500/30"><XCircle className="h-3 w-3 mr-1" /> Failed</Badge>;
       case "published":
         return <Badge className="bg-purple-500/20 text-purple-400 border-purple-500/30"><Upload className="h-3 w-3 mr-1" /> Published</Badge>;
+      case "duplicate":
+        return <Badge className="bg-gray-500/20 text-gray-400 border-gray-500/30">Leftover copy</Badge>;
       default:
         return <Badge className="bg-gray-500/20 text-gray-400 border-gray-500/30"><Clock className="h-3 w-3 mr-1" /> {status}</Badge>;
     }
@@ -3017,7 +3022,7 @@ function ContentStudioMain() {
                     <p className="mt-1 text-blue-200/60">…and {pushToProdCounts.pending - 25} more</p>
                   )}
                   <p className="mt-2 text-blue-200/65">
-                    Auto-push sends the chosen queue in batches of {PUSH_TO_PROD_MAX} until empty (or a book fails storefront check).
+                    Auto-push sends the chosen queue in batches of {PUSH_TO_PROD_MAX} until empty (or a book fails storefront check). Pictures and covers already on the live site are skipped.
                   </p>
                 </div>
               )}
@@ -3345,7 +3350,7 @@ function ContentStudioMain() {
                       );
                       const body: Record<string, unknown> = {
                         productionUrl: liveUrl,
-                        limit: PUSH_TO_PROD_MAX,
+                        limit: PULL_FROM_LIVE_MAX,
                       };
                       if (selectedPublished.length > 0) {
                         // Local draft IDs ≠ live IDs — pull by title so rename history still matches.
@@ -3393,7 +3398,7 @@ function ContentStudioMain() {
                   {isPulling ? (
                     <><Loader2 className="h-3 w-3 animate-spin mr-1" />Pulling from live…</>
                   ) : (
-                    <><FileDown className="h-3 w-3 mr-1" />Pull from Live{selectedIds.size > 0 ? ` (${Math.min(selectedIds.size, PUSH_TO_PROD_MAX)} by title)` : " (recent 20)"}</>
+                    <><FileDown className="h-3 w-3 mr-1" />Pull from Live{selectedIds.size > 0 ? ` (${Math.min(selectedIds.size, PULL_FROM_LIVE_MAX)} by title)` : " (recent 20)"}</>
                   )}
                 </Button>
                 <p className="text-[10px] text-blue-200/55 max-w-xl">

@@ -3722,7 +3722,7 @@ Sitemap: https://ebookgamez.com/sitemap.xml
 
       let whereClause;
       if (statusFilter === "active") {
-        whereClause = sql`${draftEbooks.status} != 'published'`;
+        whereClause = sql`${draftEbooks.status} != 'published' AND ${draftEbooks.status} != 'duplicate'`;
       } else if (statusFilter === "published") {
         whereClause = eq(draftEbooks.status, "published");
       }
@@ -4897,6 +4897,7 @@ Respond in JSON format only:
         if (kind === "invalid_price") return res.status(400).json({ error: "Price must be a valid positive number" });
         if (kind === "invalid_genre") return res.status(400).json({ error: "Genre must be a non-empty string" });
         if (kind === "no_fields")  return res.status(400).json({ error: "No valid fields to update" });
+        if (kind === "retired_duplicate") return res.status(409).json({ error: outcome.error.message });
       }
       if (outcome.ok) return res.json(outcome.draft);
     } catch (error) {
@@ -5012,8 +5013,16 @@ Respond in JSON format only:
       const { kdpListsForDraft } = await import("@shared/kdpListMembership");
       const store = (await loadTitleAuditStore()) || (await runLibraryTitleAudit({ includeExternalCatalog: false }));
       const dismissedSet = new Set(store.dismissedDraftIds || []);
+      const duplicateIds = new Set(
+        (
+          await db
+            .select({ id: draftEbooks.id })
+            .from(draftEbooks)
+            .where(eq(draftEbooks.status, "duplicate"))
+        ).map((row) => row.id),
+      );
       const activeItems = store.items
-        .filter((item) => !dismissedSet.has(item.draftId))
+        .filter((item) => !dismissedSet.has(item.draftId) && !duplicateIds.has(item.draftId))
         .map((item) => ({ ...item, kdpLists: kdpListsForDraft(item.draftId) }));
       res.json({
         scannedAt: store.scannedAt,
@@ -6069,7 +6078,7 @@ Respond in JSON format only:
         coverUrl,
         draftId,
         buttonLabel,
-        kind: req.body?.titlePaintPath === "embed" || contentStudio.isTitleEmbedSyncEra(overlayEra) ? "Title Embed" : "Title Overlay",
+        kind: req.body?.titlePaintPath === "embed" || contentStudio.isTitleEmbedEra(overlayEra) ? "Title Embed" : "Title Overlay",
         promptId: overlayEra === "current" && req.body?.titlePaintPath === "embed" ? "current-embed" : overlayEra,
       });
       res.json({ coverUrl, madeBy: buttonLabel });
@@ -6117,7 +6126,7 @@ Respond in JSON format only:
         : `Replace Cover Title (${overlayEra})`;
       if (result?.coverUrl) {
         const { recordCoverTitleProvenance } = await import("./replitTitlePromptHistory");
-        const paintedByOverlay = contentStudio.isTitleEmbedSyncEra(overlayEra)
+        const paintedByOverlay = contentStudio.isTitleEmbedEra(overlayEra)
           || overlayEra === "overlay-pre-2026-12-17"
           || contentStudio.isOriginalOverlayEra(overlayEra)
           || overlayEra === contentStudio.CREATIVE_OVERLAY_ERA
@@ -6130,7 +6139,7 @@ Respond in JSON format only:
           coverUrl: result.coverUrl,
           draftId,
           buttonLabel,
-          kind: !paintedByOverlay ? "Replace Cover Title" : contentStudio.isTitleEmbedSyncEra(overlayEra) ? "Title Embed" : "Title Overlay",
+          kind: !paintedByOverlay ? "Replace Cover Title" : contentStudio.isTitleEmbedEra(overlayEra) ? "Title Embed" : "Title Overlay",
           promptId: paintedByOverlay ? overlayEra : overlayEra === "current" ? "replace:current" : "replace:replace-2026-12-11",
         });
       }
@@ -6172,7 +6181,7 @@ Respond in JSON format only:
             coverUrl,
             draftId,
             buttonLabel: typeof req.body?.buttonLabel === "string" && req.body.buttonLabel.trim() ? req.body.buttonLabel.trim() : `AI Title Overlay batch (${overlayEra})`,
-            kind: contentStudio.isTitleEmbedSyncEra(overlayEra) ? "Title Embed" : "Title Overlay",
+            kind: contentStudio.isTitleEmbedEra(overlayEra) ? "Title Embed" : "Title Overlay",
             promptId: overlayEra,
           });
           results.push({ id: draftId, success: true, coverUrl });
@@ -6411,14 +6420,14 @@ Respond in JSON format only:
       const totalResult = await db
         .select({ count: sql<number>`count(*)` })
         .from(draftEbooks)
-        .where(isNotNull(draftEbooks.backgroundUrl));
+        .where(and(isNotNull(draftEbooks.backgroundUrl), sql`${draftEbooks.status} != 'duplicate'`));
       const total = Number(totalResult[0]?.count || 0);
       
       // Get paginated drafts with backgrounds
       const drafts = await db
         .select(bgSelectFields)
         .from(draftEbooks)
-        .where(isNotNull(draftEbooks.backgroundUrl))
+        .where(and(isNotNull(draftEbooks.backgroundUrl), sql`${draftEbooks.status} != 'duplicate'`))
         .orderBy(desc(draftEbooks.id))
         .limit(limit)
         .offset(offset);
@@ -6559,14 +6568,15 @@ Respond in JSON format only:
       let drafts;
       if (filter === "unpublished") {
         drafts = await db.select(selectFields).from(draftEbooks)
-          .where(isNull(draftEbooks.publishedAt))
+          .where(and(isNull(draftEbooks.publishedAt), sql`${draftEbooks.status} != 'duplicate'`))
           .orderBy(desc(draftEbooks.id));
       } else if (filter === "published") {
         drafts = await db.select(selectFields).from(draftEbooks)
-          .where(isNotNull(draftEbooks.publishedAt))
+          .where(and(isNotNull(draftEbooks.publishedAt), sql`${draftEbooks.status} != 'duplicate'`))
           .orderBy(desc(draftEbooks.id));
       } else {
         drafts = await db.select(selectFields).from(draftEbooks)
+          .where(sql`${draftEbooks.status} != 'duplicate'`)
           .orderBy(desc(draftEbooks.id));
       }
       const { enrichDraftForCoverReview } = await import("./coverStorage");
@@ -11411,8 +11421,10 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
         readIllustrationBytesForSync,
         rewriteContentIllustrationUrls,
       } = await import("./illustrationSync");
+      const { liveAlreadyHasImage, livePublicImagePath } = await import("./prodSyncLiveFiles");
       const uploadedCoverFiles = new Set<string>();
       let coversUploaded = 0;
+      let coversSkipped = 0;
       let coversMissing = 0;
 
       console.log(`[PushToProd] Uploading covers for up to ${allDrafts.length} draft(s)…`);
@@ -11439,6 +11451,11 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
           }
           uploadedCoverFiles.add(file.filename);
           hadCoverFile = true;
+          if (await liveAlreadyHasImage(url, livePublicImagePath("covers", file.filename), file.buffer.length)) {
+            coversSkipped++;
+            console.log(`[PushToProd] Cover already on live, skipped: ${file.filename}`);
+            continue;
+          }
           try {
             console.log(`[PushToProd] Uploading cover ${file.filename} (${Math.round(file.buffer.length / 1024)}KB)…`);
             const coverResp = await fetch(`${url}/api/admin/receive-cover-file`, {
@@ -11463,11 +11480,12 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
         }
         if (!hadCoverFile) coversMissing++;
       }
-      console.log(`[PushToProd] Covers done: ${coversUploaded} uploaded, ${coversMissing} missing`);
+      console.log(`[PushToProd] Covers done: ${coversUploaded} uploaded, ${coversSkipped} already on live, ${coversMissing} missing`);
 
       // Upload in-book illustration PNGs (covers alone are not enough for illustrated books).
       const uploadedIllustFiles = new Set<string>();
       let illustrationsUploaded = 0;
+      let illustrationsSkipped = 0;
       let illustrationsMissing = 0;
       const illustNeeded = new Set<string>();
       for (const draft of allDrafts) {
@@ -11484,6 +11502,10 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
           continue;
         }
         uploadedIllustFiles.add(fname);
+        if (await liveAlreadyHasImage(url, livePublicImagePath("illustrations", file.filename), file.buffer.length)) {
+          illustrationsSkipped++;
+          continue;
+        }
         try {
           const illustResp = await fetch(`${url}/api/admin/receive-illustration-file`, {
             method: "POST",
@@ -11523,7 +11545,7 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
       }
       if (illustNeeded.size > 0) {
         console.log(
-          `[PushToProd] Illustrations: ${illustrationsUploaded} uploaded, ${illustrationsMissing} missing of ${illustNeeded.size} referenced`,
+          `[PushToProd] Illustrations: ${illustrationsUploaded} uploaded, ${illustrationsSkipped} already on live, ${illustrationsMissing} missing of ${illustNeeded.size} referenced`,
         );
         if (illustrationsMissing > 0) {
           warnings.push(
@@ -11741,7 +11763,7 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
             titleRepairsOnly ? "title_repairs" : "all",
           )
         : undefined;
-      const message = `Synced ${allDrafts.length} book(s) (${totalUpdated} draft rows updated, ${totalInserted} new, ${coversUploaded} covers uploaded, ${illustrationsUploaded} illustrations uploaded, ${verifiedOnStorefront}/${allDrafts.length} verified on storefront${totalErrors > 0 ? `, ${totalErrors} sync errors` : ""}${remainingPending != null ? `, ${remainingPending} still need push` : ""})`;
+      const message = `Synced ${allDrafts.length} book(s) (${totalUpdated} draft rows updated, ${totalInserted} new, ${coversUploaded} covers uploaded, ${coversSkipped} covers already on live, ${illustrationsUploaded} illustrations uploaded, ${illustrationsSkipped} illustrations already on live, ${verifiedOnStorefront}/${allDrafts.length} verified on storefront${totalErrors > 0 ? `, ${totalErrors} sync errors` : ""}${remainingPending != null ? `, ${remainingPending} still need push` : ""})`;
       console.log(`[PushToProd] Complete: ${message}`);
       if (warnings.length) console.warn("[PushToProd] Warnings:", warnings.join(" | "));
 
@@ -11779,8 +11801,10 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
         totalInserted,
         totalErrors,
         coversUploaded,
+        coversSkipped,
         coversMissing,
         illustrationsUploaded,
+        illustrationsSkipped,
         illustrationsMissing,
         illustrationsReferenced: illustNeeded.size,
         verification,

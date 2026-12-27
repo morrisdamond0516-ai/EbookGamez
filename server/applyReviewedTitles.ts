@@ -5,6 +5,7 @@
 import { eq, sql } from "drizzle-orm";
 import { draftEbooks, books } from "@shared/schema";
 import { patchDraft, type PatchDraftDeps } from "./patchDraftHandler";
+import { isRetiredDuplicateStatus, retiredDuplicateRenameMessage } from "@shared/retiredDuplicateDraft";
 
 export const TITLE_WORKSHOP_MAX = 20;
 
@@ -93,6 +94,14 @@ export async function applyReviewedTitles(
     const [existing] = await deps.db.select().from(draftEbooks).where(eq(draftEbooks.id, item.id));
     if (!existing) {
       results.push({ draftId: item.id, ok: false, error: "Draft not found" });
+      continue;
+    }
+    if (isRetiredDuplicateStatus(existing.status)) {
+      results.push({
+        draftId: item.id,
+        ok: false,
+        error: retiredDuplicateRenameMessage(existing.description),
+      });
       continue;
     }
 

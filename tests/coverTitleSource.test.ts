@@ -51,6 +51,7 @@ describe("describeCoverTitleSource", () => {
     expect(describeCoverTitleSource({ coverUrl: url }, { [url]: rec("current") })?.short).toBe("Overlay #14");
     expect(describeCoverTitleSource({ coverUrl: url }, { [url]: rec("replace-2026-12-11") })?.short).toBe("Replace #1");
     expect(titleSourceTag("Overlay", "overlay-original-2026-12-17")).toBe("Overlay #11");
+    expect(titleSourceTag("Embed", "embed-book-signature-2026-12-24")).toBe("Embed #7");
   });
 
   it("draft 145: Test D painted the title itself on Feb 12, before Title Embed Sync existed", () => {

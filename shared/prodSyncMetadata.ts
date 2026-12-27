@@ -4,7 +4,9 @@
  */
 
 /** Max books per production push batch (auto-queue uses this size repeatedly). */
-export const PROD_PUSH_BATCH_SIZE = 20;
+export const PROD_PUSH_BATCH_SIZE = 5;
+/** Pull from Live can stay larger; pull reads text and does not re-upload every picture. */
+export const PROD_PULL_BATCH_SIZE = 20;
 import crypto from "crypto";
 import { parseTitleRepairFromDescription } from "./titleRepairMetadata";
 
