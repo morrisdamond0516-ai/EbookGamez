@@ -673,6 +673,8 @@ export default function BatchCoverReview() {
   });
   const [coverTitlePending, setCoverTitlePending] = useState<CoverTitlePendingItem[]>(() => readCoverTitlePending());
   const [coverTitleDoneIds, setCoverTitleDoneIds] = useState<number[]>(() => readCoverTitleDone());
+  const [serverCoverTitlePendingIds, setServerCoverTitlePendingIds] = useState<number[]>([]);
+  const [serverCoverTitleDoneIds, setServerCoverTitleDoneIds] = useState<number[]>([]);
   const [titleReminders, setTitleReminders] = useState<{
     draftId: number;
     title: string;
@@ -724,8 +726,24 @@ export default function BatchCoverReview() {
     }
   };
 
+  const loadCoverTitleFollowThrough = async () => {
+    const adminToken = localStorage.getItem("ebgz_admin_token") || "";
+    try {
+      const r = await fetch("/api/content-studio/cover-title-follow-through", {
+        headers: { "x-admin-token": adminToken },
+      });
+      if (!r.ok) return;
+      const data = await r.json();
+      if (Array.isArray(data.pendingIds)) setServerCoverTitlePendingIds(data.pendingIds.map(Number).filter((id: number) => Number.isInteger(id) && id > 0));
+      if (Array.isArray(data.doneIds)) setServerCoverTitleDoneIds(data.doneIds.map(Number).filter((id: number) => Number.isInteger(id) && id > 0));
+    } catch {
+      // Leave existing state unchanged
+    }
+  };
+
   useEffect(() => {
     loadTitleReminders();
+    loadCoverTitleFollowThrough();
   }, []);
 
   useEffect(() => {
@@ -1128,6 +1146,12 @@ export default function BatchCoverReview() {
     });
   };
 
+  const finishCoverTitlePaint = (draftId: number) => {
+    markCoverTitleDone(draftId);
+    void loadCoverTitleFollowThrough();
+    void loadTitleReminders();
+  };
+
   const recordAppliedTitles = (results: { draftId: number; ok: boolean; skipped?: boolean; error?: string; oldTitle?: string; newTitle?: string }[]) => {
     const failed = results.filter((row) => !row.ok);
     if (failed.length > 0) {
@@ -1154,6 +1178,8 @@ export default function BatchCoverReview() {
     }
     queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
     queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts"] });
+    void loadTitleReminders();
+    void loadCoverTitleFollowThrough();
   };
 
   const applyTitleWorkshop = async () => {
@@ -1316,6 +1342,8 @@ export default function BatchCoverReview() {
         const updated = await res.json();
         setPreviewDraft((prev) => prev && prev.id === draftIdToSave ? { ...prev, title: updated.title } : prev);
         setPreviewTitleSaved(true);
+        void loadTitleReminders();
+        void loadCoverTitleFollowThrough();
         queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
         setTimeout(() => setPreviewTitleSaved(false), 2000);
       } catch {
@@ -2689,7 +2717,8 @@ export default function BatchCoverReview() {
       const eraLabel = COVER_TITLE_OVERLAY_ERAS.find((item) => item.id === overlayEra)?.buttonLabel || "AI Title Overlay";
       const response = await apiRequest("POST", `/api/content-studio/ai-title-overlay/${draftId}`, sendsCurrentTitleSize(overlayEra) ? { overlayEra, titleSizePercent: previewTitleSize, buttonLabel: eraLabel } : { overlayEra, buttonLabel: eraLabel });
       const data = await response.json();
-      toast({ title: `${eraLabel} applied`, description: "Title has been artistically added to the cover. Check the full title, then click Cover title is done." });
+      toast({ title: `${eraLabel} applied`, description: "Title has been artistically added to the cover. Check the full title on the new cover." });
+      if (data?.coverUrl) finishCoverTitlePaint(draftId);
       queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
       queryClient.invalidateQueries({ queryKey: ["/api/content-studio/cover-title-provenance"] });
     } catch (error: any) {
@@ -2720,6 +2749,7 @@ export default function BatchCoverReview() {
       });
       const data = await response.json();
       toast({ title: `${buttonLabel} applied`, description: "Check the title placement, color, and lettering on the cover." });
+      if (data.coverUrl) finishCoverTitlePaint(draftId);
       queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
       queryClient.invalidateQueries({ queryKey: ["/api/content-studio/cover-title-provenance"] });
       return data.coverUrl as string | undefined;
@@ -2749,8 +2779,9 @@ export default function BatchCoverReview() {
     setAiTitleOverlayLoading(prev => new Set(prev).add(draftId));
     try {
       const response = await apiRequest("POST", `/api/content-studio/ai-title-overlay/${draftId}`, replitHistoryRequestBody(entry, draft));
-      await response.json();
+      const data = await response.json();
       toast({ title: `${entry.buttonLabel} applied`, description: "The cover now shows a Made by label with this button's name." });
+      if (data?.coverUrl) finishCoverTitlePaint(draftId);
       queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
       queryClient.invalidateQueries({ queryKey: ["/api/content-studio/cover-title-provenance"] });
     } catch (error: any) {
@@ -2777,6 +2808,7 @@ export default function BatchCoverReview() {
       const data = await response.json();
       const eraLabel = COVER_TITLE_OVERLAY_ERAS.find((item) => item.id === overlayEra)?.buttonLabel || "AI Title Overlay";
       toast({ title: `${eraLabel} batch complete`, description: data.message });
+      void loadCoverTitleFollowThrough();
       queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts"] });
       queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
     } catch (error: any) {
@@ -2830,6 +2862,7 @@ export default function BatchCoverReview() {
             });
           }
           succeeded++;
+          finishCoverTitlePaint(draft.id);
           sameErrorCount = 0;
         } catch (error) {
           failed++;
@@ -2916,7 +2949,8 @@ export default function BatchCoverReview() {
       const data = await res.json();
       if (data.coverUrl) {
         setPreviewDraft({ ...previewDraft, coverUrl: data.coverUrl });
-        toast({ title: "Cover updated", description: `${buttonLabel} applied to ID ${previewDraft.id}. Check the full title on the cover, then click Cover title is done.` });
+        finishCoverTitlePaint(previewDraft.id);
+        toast({ title: "Cover updated", description: `${buttonLabel} applied to ID ${previewDraft.id}. Check the full title on the cover.` });
         queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
         queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts", "published"] });
         queryClient.invalidateQueries({ queryKey: ["/api/content-studio/cover-title-provenance"] });
@@ -2959,6 +2993,7 @@ export default function BatchCoverReview() {
       const data = await res.json();
       if (data.coverUrl) {
         setPreviewDraft({ ...previewDraft, coverUrl: data.coverUrl });
+        finishCoverTitlePaint(previewDraft.id);
         toast({ title: "Cover updated", description: `${entry.buttonLabel} applied to ID ${previewDraft.id}. The Made by label under the cover shows which button made it.` });
         queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
         queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts", "published"] });
@@ -3006,7 +3041,8 @@ export default function BatchCoverReview() {
       if (data.coverUrl) {
         const eraLabel = COVER_TITLE_OVERLAY_ERAS.find((item) => item.id === overlayEra)?.buttonLabel || "AI Title Overlay";
         setPreviewDraft({ ...previewDraft, coverUrl: data.coverUrl });
-        toast({ title: "Cover updated", description: `${eraLabel} applied to ID ${previewDraft.id}. Check the full title on the cover, then click Cover title is done.` });
+        finishCoverTitlePaint(previewDraft.id);
+        toast({ title: "Cover updated", description: `${eraLabel} applied to ID ${previewDraft.id}. Check the full title on the cover.` });
         queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
         queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts", "published"] });
         queryClient.invalidateQueries({ queryKey: ["/api/content-studio/cover-title-provenance"] });
@@ -3044,6 +3080,7 @@ export default function BatchCoverReview() {
       const data = await res.json();
       if (data.coverUrl) {
         setPreviewDraft({ ...previewDraft, title: newTitle, coverUrl: data.coverUrl });
+        finishCoverTitlePaint(previewDraft.id);
         toast({ title: "Cover title replaced", description: `${eraLabel} saved a new cover for ID ${previewDraft.id}. Check the spelling before approving.` });
         queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
         queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts", "published"] });
@@ -3360,16 +3397,20 @@ export default function BatchCoverReview() {
   }, [drafts, titleWorkshopRows]);
 
   const changeCoverTitleDrafts = useMemo(() => {
-    const pendingIds = new Set(coverTitlePending.map((item) => item.id));
-    const doneIds = new Set(coverTitleDoneIds);
+    const pendingIds = new Set([
+      ...coverTitlePending.map((item) => item.id),
+      ...serverCoverTitlePendingIds,
+    ]);
+    const doneIds = new Set([...coverTitleDoneIds, ...serverCoverTitleDoneIds]);
     return drafts.filter((draft) => {
+      if (serverCoverTitleDoneIds.includes(draft.id)) return false;
       if (doneIds.has(draft.id)) return false;
       if (pendingIds.has(draft.id)) return true;
       const reviews = titleWorkshopRows[draft.id]?.reviewTitles || [];
       const current = (draft.title || "").trim().toLowerCase();
       return reviews.some((item) => item.title.trim().toLowerCase() === current);
     });
-  }, [drafts, coverTitlePending, coverTitleDoneIds, titleWorkshopRows]);
+  }, [drafts, coverTitlePending, coverTitleDoneIds, serverCoverTitlePendingIds, serverCoverTitleDoneIds, titleWorkshopRows]);
 
   const searchResults = useMemo(() => {
     if (!searchQuery.trim()) return [];
@@ -6783,6 +6824,8 @@ export default function BatchCoverReview() {
                                           next.delete(draft.id);
                                           return next;
                                         });
+                                        void loadTitleReminders();
+                                        void loadCoverTitleFollowThrough();
                                         queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
               queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts", "published"] });
                                       } catch {
@@ -7261,6 +7304,8 @@ export default function BatchCoverReview() {
                           if (!response.ok) throw new Error(data.error || "Failed to apply this title.");
                           setPreviewDraft({ ...previewDraft, title: data.title });
                           setPreviewEditTitle(data.title);
+                          void loadTitleReminders();
+                          void loadCoverTitleFollowThrough();
                           queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
                           queryClient.invalidateQueries({ queryKey: ["/api/content-studio/drafts"] });
                         } catch (error) {

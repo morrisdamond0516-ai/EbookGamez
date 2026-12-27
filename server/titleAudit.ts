@@ -570,6 +570,44 @@ export async function clearTitleRemindersForDrafts(draftIds: number[]): Promise<
 }
 
 /**
+ * Drop or refresh saved title-adjustment reminders so Cover Review follows the
+ * current draft title after a rename, including titles changed outside the workshop.
+ */
+export async function reconcileTitleRemindersWithCurrentDrafts(): Promise<TitleAuditStore | null> {
+  const existing = await loadTitleAuditStore();
+  if (!existing) return null;
+  const { reconcileRemindersWithCurrentTitles } = await import("./coverReviewFollowThrough");
+  const drafts = await db
+    .select({
+      id: draftEbooks.id,
+      title: draftEbooks.title,
+      status: draftEbooks.status,
+      genre: draftEbooks.genre,
+    })
+    .from(draftEbooks);
+  const reconciled = reconcileRemindersWithCurrentTitles(existing.items, drafts);
+  if (reconciled.removedDraftIds.length === 0) {
+    const same = reconciled.items.every((item, index) => {
+      const previous = existing.items[index];
+      return previous
+        && previous.draftId === item.draftId
+        && previous.title === item.title
+        && previous.status === item.status
+        && previous.genre === item.genre;
+    }) && reconciled.items.length === existing.items.length;
+    if (same) return existing;
+  }
+  const removed = new Set(reconciled.removedDraftIds);
+  const updated: TitleAuditStore = {
+    ...existing,
+    items: reconciled.items,
+    dismissedDraftIds: existing.dismissedDraftIds.filter((id) => !removed.has(id)),
+  };
+  await saveTitleAuditStore(updated);
+  return updated;
+}
+
+/**
  * Scan all non-classic, non-educational books in draft_ebooks at $0 AI cost and save reminders in app_settings.
  * When includeExternalCatalog is true, checks titles across the eligible
  * library against the public book catalogs and stores in TITLE_CATALOGS.

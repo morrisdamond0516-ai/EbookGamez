@@ -4888,6 +4888,11 @@ Respond in JSON format only:
     if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
     try {
       const { patchDraft } = await import("./patchDraftHandler");
+      const { titlesMatch } = await import("./coverReviewFollowThrough");
+      const draftId = parseInt(req.params.id, 10);
+      const [before] = Number.isInteger(draftId)
+        ? await db.select().from(draftEbooks).where(eq(draftEbooks.id, draftId))
+        : [];
       const outcome = await patchDraft(req.params.id, req.body, { db });
       if (!outcome.ok) {
         const { kind } = outcome.error;
@@ -4899,7 +4904,41 @@ Respond in JSON format only:
         if (kind === "no_fields")  return res.status(400).json({ error: "No valid fields to update" });
         if (kind === "retired_duplicate") return res.status(409).json({ error: outcome.error.message });
       }
-      if (outcome.ok) return res.json(outcome.draft);
+      if (outcome.ok) {
+        const oldTitle = String(before?.title || "");
+        const newTitle = String(outcome.draft.title || "");
+        if (typeof req.body?.title === "string" && !titlesMatch(oldTitle, newTitle)) {
+          const { clearTitleRemindersForDrafts } = await import("./titleAudit");
+          await clearTitleRemindersForDrafts([outcome.draft.id]);
+          if (outcome.draft.status === "published") {
+            const catalog =
+              (await contentStudio.findCatalogBookForDraft(outcome.draft.id, oldTitle)) ||
+              (await contentStudio.findCatalogBookForDraft(outcome.draft.id, newTitle));
+            const catalogDesc = contentStudio.getCatalogDescriptionFromDraft(
+              outcome.draft.description,
+              newTitle,
+            );
+            if (catalog) {
+              await db
+                .update(books)
+                .set({
+                  title: newTitle,
+                  description: catalogDesc || undefined,
+                  sourceDraftId: outcome.draft.id,
+                })
+                .where(eq(books.id, catalog.id));
+            }
+            await db
+              .update(books)
+              .set({
+                title: newTitle,
+                description: catalogDesc,
+              })
+              .where(sql`LOWER(TRIM(${books.title})) = LOWER(TRIM(${oldTitle}))`);
+          }
+        }
+        return res.json(outcome.draft);
+      }
     } catch (error) {
       console.error("Error updating draft:", error);
       res.status(500).json({ error: "Failed to update draft" });
@@ -5008,10 +5047,13 @@ Respond in JSON format only:
   app.get("/api/content-studio/title-reminders", async (req, res) => {
     if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
     try {
-      const { loadTitleAuditStore, runLibraryTitleAudit } = await import("./titleAudit");
+      const { loadTitleAuditStore, runLibraryTitleAudit, reconcileTitleRemindersWithCurrentDrafts } = await import("./titleAudit");
       const { getTitleOnlineSearchStatus } = await import("./titleOnlineSearchJob");
       const { kdpListsForDraft } = await import("@shared/kdpListMembership");
-      const store = (await loadTitleAuditStore()) || (await runLibraryTitleAudit({ includeExternalCatalog: false }));
+      const store =
+        (await reconcileTitleRemindersWithCurrentDrafts()) ||
+        (await loadTitleAuditStore()) ||
+        (await runLibraryTitleAudit({ includeExternalCatalog: false }));
       const dismissedSet = new Set(store.dismissedDraftIds || []);
       const duplicateIds = new Set(
         (
@@ -5114,6 +5156,19 @@ Respond in JSON format only:
     } catch (error: any) {
       console.error("[TitleReminders] Dismiss error:", error);
       res.status(500).json({ error: error.message });
+    }
+  });
+
+  // GET /api/content-studio/cover-title-follow-through
+  // Which drafts still need a cover title after a rename, and which already have a newer cover.
+  app.get("/api/content-studio/cover-title-follow-through", async (req, res) => {
+    if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
+    try {
+      const { loadCoverTitleFollowThrough } = await import("./coverReviewFollowThrough");
+      res.json(await loadCoverTitleFollowThrough());
+    } catch (error: any) {
+      console.error("[CoverTitleFollowThrough] Load error:", error);
+      res.status(500).json({ error: error.message || "Failed to load cover-title follow-through" });
     }
   });
 
