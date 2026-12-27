@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchBooksByTitleAndAuthor } from "../server/liveCoverAutoSync";
+import { isNewLiveCover, matchBooksByTitleAndAuthor } from "../server/liveCoverAutoSync";
 
 describe("live cover title and author matching", () => {
   it("matches a book by normalized title and author rather than environment IDs", () => {
@@ -37,5 +37,14 @@ describe("live cover title and author matching", () => {
     ];
 
     expect(matchBooksByTitleAndAuthor(development, live)).toEqual([]);
+  });
+});
+
+describe("when a live cover is pulled", () => {
+  it("pulls only a live cover address that has not been reconciled", () => {
+    expect(isNewLiveCover(undefined, "/a.png")).toBe(true);
+    expect(isNewLiveCover("/a.png", "/b.png")).toBe(true);
+    // unchanged on live: a newer or restored development cover is left alone
+    expect(isNewLiveCover("/a.png", "/a.png")).toBe(false);
   });
 });

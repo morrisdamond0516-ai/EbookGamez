@@ -20,7 +20,6 @@ const LIVE_BASE = (
   process.env.SYNC_BASE_URL ||
   "https://ebookgamez.com"
 ).replace(/\/$/, "");
-const CHECK_INTERVAL_MS = 10 * 60 * 1000;
 const IMAGE_SIZE_LIMIT = 25 * 1024 * 1024;
 
 type MatchableBook = {
@@ -40,6 +39,32 @@ type LocalBook = {
   draftCoverUrl: string | null;
 };
 
+/** book_change_log field holding the last live cover address already reconciled for a draft. */
+const SEEN_FIELD = "live_cover_seen";
+
+/**
+ * Act only when live has a cover we have not reconciled yet. Otherwise a newer
+ * cover made in development (or a restored one) would be reverted on every scan.
+ */
+export function isNewLiveCover(lastSeenUrl: string | undefined, liveUrl: string): boolean {
+  return lastSeenUrl !== liveUrl;
+}
+
+async function loadSeenLiveCovers(): Promise<Map<number, string>> {
+  const result: any = await db.execute(
+    sql`SELECT DISTINCT ON (draft_id) draft_id, new_value FROM book_change_log
+        WHERE field = ${SEEN_FIELD} ORDER BY draft_id, id DESC`,
+  );
+  return new Map((result.rows ?? result).map((row: any) => [Number(row.draft_id), String(row.new_value)]));
+}
+
+async function recordSeenLiveCover(draftId: number, liveUrl: string): Promise<void> {
+  await db.execute(
+    sql`INSERT INTO book_change_log (draft_id, field, old_value, new_value)
+        VALUES (${draftId}, ${SEEN_FIELD}, NULL, ${liveUrl})`,
+  );
+}
+
 type CoverPair = {
   development: LocalBook;
   live: MatchableBook;
@@ -48,7 +73,6 @@ type CoverPair = {
 type CoverRef = {
   url: string;
   filename: string;
-  storagePath: string;
 };
 
 function cleanKeyPart(value: unknown): string {
@@ -131,7 +155,6 @@ function getCoverRef(rawUrl: string, baseUrl: string, allowAnyOrigin = false): C
     return {
       url: parsed.toString(),
       filename: safe,
-      storagePath: `public/covers/${safe}`,
     };
   } catch {
     return null;
@@ -208,8 +231,8 @@ async function saveRecoveryCopy(
   const hash = sha256(buffer);
   const ext = path.extname(originalUrl.split("?")[0]) || ".png";
   const date = new Date().toISOString().replace(/[:.]/g, "-");
-  const filename = `${safeSlug(title)}-${date}-${hash.slice(0, 16)}${ext}`;
-  const recoveryUrl = `/objstore/covers/_recovery/${filename}`;
+  const filename = `recovery-${safeSlug(title)}-${date}-${hash.slice(0, 16)}${ext}`;
+  const recoveryUrl = `/objstore/covers/${filename}`;
   const extension = ext.toLowerCase();
   const contentType =
     extension === ".jpg" || extension === ".jpeg"
@@ -219,7 +242,7 @@ async function saveRecoveryCopy(
         : extension === ".gif"
           ? "image/gif"
           : "image/png";
-  const uploaded = await uploadToObjStore(buffer, `public/covers/_recovery/${filename}`, contentType);
+  const uploaded = await uploadToObjStore(buffer, `public/covers/${filename}`, contentType);
   if (!uploaded) return null;
   const verify = await downloadBufferFromObjStore(recoveryUrl);
   return verify && sha256(verify) === hash ? recoveryUrl : null;
@@ -442,8 +465,22 @@ export async function runLiveCoverAutoSync(): Promise<{ matched: number; updated
     let updated = 0;
     let unchanged = 0;
     let skipped = 0;
+    const seen = await loadSeenLiveCovers();
     for (const pair of pairs) {
-      const result = await syncOnePair(pair);
+      const draftId = pair.development.sourceDraftId;
+      const liveUrl = coverUrl(pair.live);
+      if (draftId && liveUrl && !isNewLiveCover(seen.get(draftId), liveUrl)) {
+        unchanged++;
+        continue;
+      }
+      let result: "updated" | "same" | "skipped";
+      try {
+        result = await syncOnePair(pair);
+        if (draftId && result !== "skipped") await recordSeenLiveCover(draftId, liveUrl);
+      } catch (error: any) {
+        console.warn(`[LiveCoverSync] Skipped "${pair.development.title}": ${error?.message || error}`);
+        result = "skipped";
+      }
       if (result === "updated") updated++;
       else if (result === "same") unchanged++;
       else skipped++;
@@ -469,9 +506,7 @@ export function startLiveCoverAutoSync(): void {
     console.log("[LiveCoverSync] Automatic live-cover checks are disabled by configuration.");
     return;
   }
-  console.log("[LiveCoverSync] Checking live covers on startup and every 10 minutes; live data is read-only.");
+  console.log("[LiveCoverSync] Checking live covers once after startup; live data is read-only.");
   const firstCheck = setTimeout(() => void runLiveCoverAutoSync(), 20_000);
   firstCheck.unref?.();
-  const interval = setInterval(() => void runLiveCoverAutoSync(), CHECK_INTERVAL_MS);
-  interval.unref?.();
 }
