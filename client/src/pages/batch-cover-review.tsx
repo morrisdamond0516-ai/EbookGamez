@@ -42,7 +42,8 @@ type CoverTitleOverlayEra =
   | "replace-2026-12-11"
   | "embed-pre-2026-07-15"
   | "embed-2026-07-15"
-  | "embed-2026-12-11";
+  | "embed-2026-12-11"
+  | "embed-book-signature-2026-12-24";
 
 const COVER_TITLE_OVERLAY_ERAS: { id: CoverTitleOverlayEra; buttonLabel: string; detail: string; kind: "overlay" | "replace" | "embed" }[] = [
   { id: "current", buttonLabel: `${titleSourceTag("Overlay", "current")} · AI Title Overlay`, detail: "Current overlay code", kind: "overlay" },
@@ -60,7 +61,20 @@ const COVER_TITLE_OVERLAY_ERAS: { id: CoverTitleOverlayEra; buttonLabel: string;
   { id: "embed-pre-2026-07-15", buttonLabel: `${titleSourceTag("Embed", "embed-pre-2026-07-15")} · Title Embed Sync — June 26, 2026`, detail: "Exact June 26 framed Title Embed Sync prompt. Remakes the cover art.", kind: "embed" },
   { id: "embed-2026-07-15", buttonLabel: `${titleSourceTag("Embed", "embed-2026-07-15")} · Title Embed Sync — July 15, 2026`, detail: "Exact July 15 full-bleed Title Embed Sync prompt. Remakes the cover art.", kind: "embed" },
   { id: "embed-2026-12-11", buttonLabel: `${titleSourceTag("Embed", "embed-2026-12-11")} · Title Embed Sync — December 11, 2026`, detail: "Exact December 11 Title Embed Sync prompt. Remakes the cover art.", kind: "embed" },
+  { id: "embed-book-signature-2026-12-24", buttonLabel: `${titleSourceTag("Embed", "embed-book-signature-2026-12-24")} · Title Embed Sync — Overlay #20 Book signature`, detail: "Remakes untitled cover art, then paints the title with Overlay #20: the art director designs lettering from the book's concept and outline, and every title line stays on one centered axis. Uses 2 image credits.", kind: "embed" },
 ];
+
+const BOOK_SIGNATURE_EMBED_ERA: CoverTitleOverlayEra = "embed-book-signature-2026-12-24";
+
+function sendsCurrentTitleSize(era: CoverTitleOverlayEra) {
+  return usesCurrentOverlayPath(era) || era === BOOK_SIGNATURE_EMBED_ERA;
+}
+
+function embedRemakeCreditNote(era: CoverTitleOverlayEra) {
+  return era === BOOK_SIGNATURE_EMBED_ERA
+    ? "This uses 2 image-AI credits: one to remake untitled cover art, then Overlay #20 paints the title."
+    : "This uses one image-AI credit and paints a new cover with the title baked in.";
+}
 
 /** Overlays #15–#20 run the current (#14) path, so they get the same size, subtitle, and replace handling. */
 function usesCurrentOverlayPath(era: CoverTitleOverlayEra) {
@@ -2669,11 +2683,11 @@ export default function BatchCoverReview() {
   };
 
   const handleAiTitleOverlay = async (draftId: number, overlayEra: CoverTitleOverlayEra = "current") => {
-    if (coverTitleEraKind(overlayEra) === "embed" && !confirm(`Remake this cover with ${COVER_TITLE_OVERLAY_ERAS.find((item) => item.id === overlayEra)?.buttonLabel}?\n\nThis uses one image-AI credit and paints a new cover with the title baked in.`)) return;
+    if (coverTitleEraKind(overlayEra) === "embed" && !confirm(`Remake this cover with ${COVER_TITLE_OVERLAY_ERAS.find((item) => item.id === overlayEra)?.buttonLabel}?\n\n${embedRemakeCreditNote(overlayEra)}`)) return;
     setAiTitleOverlayLoading(prev => new Set(prev).add(draftId));
     try {
       const eraLabel = COVER_TITLE_OVERLAY_ERAS.find((item) => item.id === overlayEra)?.buttonLabel || "AI Title Overlay";
-      const response = await apiRequest("POST", `/api/content-studio/ai-title-overlay/${draftId}`, usesCurrentOverlayPath(overlayEra) ? { overlayEra, titleSizePercent: previewTitleSize, buttonLabel: eraLabel } : { overlayEra, buttonLabel: eraLabel });
+      const response = await apiRequest("POST", `/api/content-studio/ai-title-overlay/${draftId}`, sendsCurrentTitleSize(overlayEra) ? { overlayEra, titleSizePercent: previewTitleSize, buttonLabel: eraLabel } : { overlayEra, buttonLabel: eraLabel });
       const data = await response.json();
       toast({ title: `${eraLabel} applied`, description: "Title has been artistically added to the cover. Check the full title, then click Cover title is done." });
       queryClient.invalidateQueries({ queryKey: ["/api/content-studio/ready-for-review"] });
@@ -2755,11 +2769,11 @@ export default function BatchCoverReview() {
       toast({ title: "No covers selected", description: "Select covers first", variant: "destructive" });
       return;
     }
-    if (coverTitleEraKind(overlayEra) === "embed" && !confirm(`Remake ${selectedIds.length} cover${selectedIds.length === 1 ? "" : "s"} with ${COVER_TITLE_OVERLAY_ERAS.find((item) => item.id === overlayEra)?.buttonLabel}?\n\nThis uses image credits and paints new covers with the title baked in.`)) return;
+    if (coverTitleEraKind(overlayEra) === "embed" && !confirm(`Remake ${selectedIds.length} cover${selectedIds.length === 1 ? "" : "s"} with ${COVER_TITLE_OVERLAY_ERAS.find((item) => item.id === overlayEra)?.buttonLabel}?\n\n${overlayEra === BOOK_SIGNATURE_EMBED_ERA ? "This uses 2 image credits per cover: one to remake untitled art, then Overlay #20 paints the title." : "This uses image credits and paints new covers with the title baked in."}`)) return;
     setBatchAiOverlayPending(true);
     selectedIds.forEach(id => setAiTitleOverlayLoading(prev => new Set(prev).add(id)));
     try {
-      const response = await apiRequest("POST", "/api/content-studio/ai-title-overlay-batch", usesCurrentOverlayPath(overlayEra) ? { draftIds: selectedIds, overlayEra, titleSizePercent: previewTitleSize } : { draftIds: selectedIds, overlayEra });
+      const response = await apiRequest("POST", "/api/content-studio/ai-title-overlay-batch", sendsCurrentTitleSize(overlayEra) ? { draftIds: selectedIds, overlayEra, titleSizePercent: previewTitleSize } : { draftIds: selectedIds, overlayEra });
       const data = await response.json();
       const eraLabel = COVER_TITLE_OVERLAY_ERAS.find((item) => item.id === overlayEra)?.buttonLabel || "AI Title Overlay";
       toast({ title: `${eraLabel} batch complete`, description: data.message });
@@ -2798,13 +2812,13 @@ export default function BatchCoverReview() {
         const draft = books[index];
         try {
           const titleHasSubtitle = /[:]| - /.test(draft.title || "");
-          const overlayMode = usesCurrentOverlayPath(overlayEra) && titleHasSubtitle ? "full-shrink" : undefined;
+          const overlayMode = sendsCurrentTitleSize(overlayEra) && titleHasSubtitle ? "full-shrink" : undefined;
           const kind = coverTitleEraKind(overlayEra);
           if (!titleDesignSource && (kind === "replace" || (usesCurrentOverlayPath(overlayEra) && !hasCleanCoverBackground(draft)))) {
             await apiRequest("POST", `/api/content-studio/ai-replace-cover-title/${draft.id}`, {
               title: draft.title,
               overlayEra,
-              titleSizePercent: usesCurrentOverlayPath(overlayEra) ? previewTitleSize : undefined,
+              titleSizePercent: sendsCurrentTitleSize(overlayEra) ? previewTitleSize : undefined,
             });
           } else {
             await apiRequest("POST", `/api/content-studio/ai-title-overlay/${draft.id}`, {
@@ -2962,7 +2976,7 @@ export default function BatchCoverReview() {
     const kind = coverTitleEraKind(overlayEra);
     if (kind !== "embed" && !previewOverlayMode) return;
     if (kind === "overlay" && !(previewDraft.backgroundUrl || previewDraft.coverUrl)) return;
-    if (kind === "embed" && !confirm(`Remake this cover with ${COVER_TITLE_OVERLAY_ERAS.find((item) => item.id === overlayEra)?.buttonLabel}?\n\nThis uses one image-AI credit and paints a new cover with the title baked in.`)) return;
+    if (kind === "embed" && !confirm(`Remake this cover with ${COVER_TITLE_OVERLAY_ERAS.find((item) => item.id === overlayEra)?.buttonLabel}?\n\n${embedRemakeCreditNote(overlayEra)}`)) return;
     if (previewEditTitle.trim() !== previewDraft.title && previewEditTitle.trim().length > 0) {
       try {
         const res = await apiRequest("PATCH", `/api/content-studio/drafts/${previewDraft.id}`, {

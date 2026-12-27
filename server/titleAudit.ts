@@ -18,6 +18,7 @@ import { sql } from "drizzle-orm";
 import { db } from "./storage";
 import { draftEbooks } from "@shared/schema";
 import { isEducationalDraft } from "@shared/educationalBookQuality";
+import { isRetiredDuplicateStatus } from "@shared/retiredDuplicateDraft";
 import {
   TITLE_CATALOG_COUNT,
   catalogSourceLabel,
@@ -602,7 +603,10 @@ export async function runLibraryTitleAudit(options?: {
     .from(draftEbooks);
 
   const eligible = rows.filter(
-    (r) => !isClassicOrPublicDomainGenre(r.genre) && !isEducationalTitleAuditDraft(r),
+    (r) =>
+      !isRetiredDuplicateStatus(r.status) &&
+      !isClassicOrPublicDomainGenre(r.genre) &&
+      !isEducationalTitleAuditDraft(r),
   );
   const flaggedById = new Map<number, TitleReminderItem>();
   const now = new Date().toISOString();
