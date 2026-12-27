@@ -1172,11 +1172,21 @@ async function applyPromoSchemaChanges(): Promise<void> {
     console.error("[Startup] loadStartupAutoResumeSetting failed (treated as OFF):", e.message);
   }
   // Automatic draft -> storefront sync + change log (database trigger, idempotent).
+  let bookSyncTriggerReady = false;
   try {
     const { ensureBookSyncTrigger } = await import("./bookSyncTrigger");
     await ensureBookSyncTrigger();
+    bookSyncTriggerReady = true;
   } catch (e: any) {
     console.error("[Startup] ensureBookSyncTrigger failed:", e.message);
+  }
+  if (bookSyncTriggerReady) {
+    try {
+      const { startLiveCoverAutoSync } = await import("./liveCoverAutoSync");
+      startLiveCoverAutoSync();
+    } catch (e: any) {
+      console.warn("[Startup] Could not start automatic live-cover checks:", e.message);
+    }
   }
   // Run cover-path migration in background — does not block server startup.
   // Guarded against overlapping runs via _fixLocalCoverPathsRunning.
