@@ -843,3 +843,17 @@ mtime_ms = 1798343967599
 storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:a3aa5aa5-5b39-456a-a510-7a80e97ba33a/345917ca-9bee-45fc-a3d1-58a7177f8cff/04ade901-9583-43eb-89f7-c4f5b70aae67"
 storage_version_token = "1798343977345994"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "DUgFABgKHIgtT4A2dGz2d"
+uri = "file://generated-artifacts/live-vs-replit-dev-covers-2026-12-26.csv"
+type = "table"
+title = "Live vs Replit development cover report"
+description = "722 books matched by title and author, with cover filenames, file hashes and status"
+logical_id = "02313e1c-5840-458a-b72f-b4eec9c0d40b"
+content_hash = "sha256:c1602f6a8c42c42251689352fedef3a72c743ad9a9e15afabff7c8db8c2c2c2b"
+size = 261429
+mtime_ms = 1798348566623
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:a3aa5aa5-5b39-456a-a510-7a80e97ba33a/02313e1c-5840-458a-b72f-b4eec9c0d40b/ce827a6b-dd86-48a7-adef-5993ed141725"
+storage_version_token = "1798348572957669"
+content_type = "text/csv"
