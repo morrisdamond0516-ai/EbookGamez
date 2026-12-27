@@ -617,27 +617,61 @@ app.get('/objstore/illustrations/:filename', async (req, res) => {
 
 // Serve coloring book pages from Replit Object Storage.
 // Pages are uploaded to GCS at generation time; this route streams them back.
+// Local Cursor (no GCS): serve cached files, otherwise fetch from live and cache.
 app.get('/objstore/coloring-pages/:draftId/:filename', async (req, res) => {
   try {
     const { draftId, filename } = req.params;
-    if (!draftId || !filename) return res.status(400).send("Missing params");
+    if (!/^\d+$/.test(draftId || "") || !/^page-\d{3}\.png$/i.test(filename || "")) {
+      return res.status(400).send("Invalid coloring page path");
+    }
+
+    const localPath = path.join(process.cwd(), "uploads", "coloring-pages", draftId, filename);
+    if (fs.existsSync(localPath) && fs.statSync(localPath).size > 500) {
+      res.set({
+        "Content-Type": "image/png",
+        "Cache-Control": "public, max-age=2592000, immutable",
+        "X-Coloring-Source": "local",
+      });
+      return res.sendFile(localPath);
+    }
 
     const { getSharedStorageClient, getObjStoreBucketName } = await import("./objectStorage");
     const bucketName = getObjStoreBucketName();
-    if (!bucketName) return res.status(500).send("Object storage not configured");
+    if (!bucketName) {
+      const liveBase = (process.env.SYNC_BASE_URL || process.env.COVER_SYNC_BASE_URL || "https://ebookgamez.com").replace(
+        /\/$/,
+        "",
+      );
+      try {
+        const liveRes = await fetch(
+          `${liveBase}/objstore/coloring-pages/${encodeURIComponent(draftId)}/${encodeURIComponent(filename)}`,
+          { signal: AbortSignal.timeout(60_000) },
+        );
+        if (liveRes.ok) {
+          const buf = Buffer.from(await liveRes.arrayBuffer());
+          if (buf.length > 500) {
+            fs.mkdirSync(path.dirname(localPath), { recursive: true });
+            fs.writeFileSync(localPath, buf);
+            res.set({
+              "Content-Type": "image/png",
+              "Cache-Control": "public, max-age=86400",
+              "X-Coloring-Source": "production-fallback",
+            });
+            return res.send(buf);
+          }
+        }
+      } catch (e: any) {
+        console.warn(`[ColorPageServe] Live fallback failed for ${draftId}/${filename}: ${e?.message || e}`);
+      }
+      console.warn(`[ColorPageServe] Not in local uploads and object storage not configured: ${draftId}/${filename}`);
+      return res.status(404).send("Coloring page not found");
+    }
 
     const storageClient = getSharedStorageClient();
     const remotePath = `public/coloring-pages/${draftId}/${filename}`;
     const file = storageClient.bucket(bucketName).file(remotePath);
     const [exists] = await file.exists();
     if (!exists) {
-      // Fallback: try local file
-      const localPath = path.join(process.cwd(), "uploads", "coloring-pages", draftId, filename);
-      if (fs.existsSync(localPath)) {
-        res.set("Content-Type", "image/png");
-        res.sendFile(localPath);
-        return;
-      }
       console.warn(`[ColorPageServe] Not found: ${remotePath}`);
       return res.status(404).send("Coloring page not found");
     }

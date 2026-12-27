@@ -10767,11 +10767,18 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
   /** Upsert drafts received from Cursor push or Live pull (shared by receive + pull). */
   async function applyReceivedDraftSyncBatch(
     drafts: any[],
-    options?: { matchByTitleOnly?: boolean },
+    options?: { matchByTitleOnly?: boolean; reservedCurrentTitles?: string[] },
   ): Promise<{ updated: number; inserted: number; errors: number }> {
     let updated = 0, inserted = 0, errors = 0;
     const { getPreviousTitlesFromDescription } = await import("@shared/titleRepairMetadata");
+    const {
+      canMatchPreviousSyncTitle,
+      choosePreviousTitleFallback,
+      findExactTitleRecord,
+      titlesEqualForSync,
+    } = await import("@shared/draftSyncTitleMatch");
     const matchByTitleOnly = !!options?.matchByTitleOnly;
+    const reservedCurrentTitles = options?.reservedCurrentTitles;
 
     const clean = (s: string | null | undefined) =>
       s ? s.replace(/\u0000/g, "") : s;
@@ -10779,6 +10786,19 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
     try {
       await db.execute(sql`SELECT setval('draft_ebooks_id_seq', COALESCE((SELECT MAX(id) FROM draft_ebooks), 1))`);
     } catch (_) { /* non-fatal */ }
+
+    const localDraftRows = await db
+      .select({
+        id: draftEbooks.id,
+        title: draftEbooks.title,
+        description: draftEbooks.description,
+      })
+      .from(draftEbooks);
+    const localTitleRecords = localDraftRows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      previousTitles: getPreviousTitlesFromDescription(row.description),
+    }));
 
     for (const d of drafts) {
       try {
@@ -10819,45 +10839,59 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
             .where(eq(draftEbooks.id, hintedProdDraftId))
             .limit(1);
           if (byId) {
-            const titleOk =
-              byId.title.trim().toLowerCase() === title.toLowerCase() ||
-              previousTitles.some((t) => byId.title.trim().toLowerCase() === t.toLowerCase());
-            if (titleOk) {
+            const exactOk = titlesEqualForSync(byId.title, title);
+            const previousOk = previousTitles.some(
+              (prev) =>
+                titlesEqualForSync(byId.title, prev) &&
+                canMatchPreviousSyncTitle({
+                  incomingTitle: title,
+                  previousTitle: prev,
+                  localRecords: localTitleRecords,
+                  reservedCurrentTitles,
+                }),
+            );
+            if (exactOk || previousOk) {
               existing = { id: byId.id };
               matchHow = `productionDraftId=#${byId.id}`;
             }
           }
         }
         if (!existing) {
-          for (const prev of previousTitles) {
-            const [byPrev] = await db
-              .select({ id: draftEbooks.id })
-              .from(draftEbooks)
-              .where(sql`LOWER(TRIM(${draftEbooks.title})) = LOWER(TRIM(${prev}))`)
-              .limit(1);
-            if (byPrev) {
-              existing = byPrev;
-              matchHow = `previousTitle="${prev.slice(0, 40)}"`;
-              break;
-            }
+          const byTitle = findExactTitleRecord(localTitleRecords, title);
+          if (byTitle) {
+            existing = { id: byTitle.id };
+            matchHow = "exactTitle";
           }
         }
         if (!existing) {
-          const [byTitle] = await db
-            .select({ id: draftEbooks.id })
-            .from(draftEbooks)
-            .where(eq(draftEbooks.title, title))
-            .limit(1);
-          if (byTitle) {
-            existing = byTitle;
-            matchHow = "exactTitle";
+          const fallback = choosePreviousTitleFallback({
+            incomingTitle: title,
+            previousTitles,
+            localRecords: localTitleRecords,
+            reservedCurrentTitles,
+          });
+          if (fallback) {
+            existing = { id: fallback.record.id };
+            matchHow = `previousTitle="${fallback.previousTitle.slice(0, 40)}"`;
           }
         }
 
         if (productionBookId != null) {
           const linkedBook = await storage.getBookById(productionBookId);
-          const allowedTitles = [title, ...previousTitles].map(t => t.trim().toLowerCase());
-          if (linkedBook && !allowedTitles.includes(linkedBook.title.trim().toLowerCase())) {
+          const catalogTitleOk =
+            !!linkedBook &&
+            (titlesEqualForSync(linkedBook.title, title) ||
+              previousTitles.some(
+                (prev) =>
+                  titlesEqualForSync(linkedBook.title, prev) &&
+                  canMatchPreviousSyncTitle({
+                    incomingTitle: title,
+                    previousTitle: prev,
+                    localRecords: localTitleRecords,
+                    reservedCurrentTitles,
+                  }),
+              ));
+          if (linkedBook && !catalogTitleOk) {
             throw new Error("Catalog identity mismatch: refusing to overwrite an unrelated book");
           }
         }
@@ -10886,6 +10920,14 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
           await db.update(draftEbooks).set(patch).where(eq(draftEbooks.id, existing.id));
           draftId = existing.id;
           updated++;
+          const updatedRecord = {
+            id: draftId,
+            title,
+            previousTitles: getPreviousTitlesFromDescription(description),
+          };
+          const updatedIdx = localTitleRecords.findIndex((row) => row.id === draftId);
+          if (updatedIdx >= 0) localTitleRecords[updatedIdx] = updatedRecord;
+          else localTitleRecords.push(updatedRecord);
           console.log(`[SyncReceive] Updated draft #${draftId} via ${matchHow} → "${title.slice(0, 50)}"`);
         } else {
           const [newDraft] = await db.insert(draftEbooks).values({
@@ -10902,6 +10944,11 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
           }).returning({ id: draftEbooks.id });
           draftId = newDraft.id;
           inserted++;
+          localTitleRecords.push({
+            id: draftId,
+            title,
+            previousTitles: getPreviousTitlesFromDescription(description),
+          });
           console.log(`[SyncReceive] Inserted draft #${draftId} "${title.slice(0, 50)}"`);
         }
 
@@ -10925,6 +10972,7 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
                 description: bookDesc,
                 previousTitles,
                 productionBookId,
+                reservedCurrentTitles,
               });
             }
           } catch (catalogErr: any) {
@@ -10946,7 +10994,7 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
 
   // POST /api/admin/receive-draft-sync
   // Receives batches of draft content from the dev environment and upserts them into this
-  // database. Match order: productionDraftId → previousTitles → exact title → insert.
+  // database. Match order: productionDraftId → exact current title → previousTitles → insert.
   app.post("/api/admin/receive-draft-sync", async (req, res) => {
     if (!isAdminAuthenticated(req)) return res.status(401).json({ error: "Unauthorized" });
     try {
@@ -10954,7 +11002,14 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
       if (!Array.isArray(drafts) || drafts.length === 0) {
         return res.status(400).json({ error: "No drafts provided" });
       }
-      const result = await applyReceivedDraftSyncBatch(drafts);
+      const reservedDrafts = await db
+        .select({ title: draftEbooks.title })
+        .from(draftEbooks)
+        .where(eq(draftEbooks.status, "published"));
+      const reservedBooks = await db.select({ title: books.title }).from(books);
+      const result = await applyReceivedDraftSyncBatch(drafts, {
+        reservedCurrentTitles: [...reservedDrafts, ...reservedBooks].map((row) => row.title),
+      });
       res.json(result);
     } catch (err: any) {
       console.error("[SyncReceive] Fatal error:", err.message);
@@ -11147,8 +11202,47 @@ Be friendly, helpful, and concise. Keep responses under 150 words unless the cus
         });
       }
 
-      // Title/previousTitle match only — live draft IDs collide with other envs.
-      const result = await applyReceivedDraftSyncBatch(liveDrafts, { matchByTitleOnly: true });
+      let reservedCurrentTitles: string[] = [];
+      try {
+        const liveBooksResp = await fetch(`${url}/api/books`, { signal: AbortSignal.timeout(30000) });
+        if (liveBooksResp.ok) {
+          const liveBooks = (await liveBooksResp.json()) as { title?: string }[] | { books?: { title?: string }[] };
+          const list = Array.isArray(liveBooks) ? liveBooks : liveBooks.books ?? [];
+          reservedCurrentTitles = list.map((book) => String(book.title || "")).filter(Boolean);
+        }
+      } catch (liveTitleErr: any) {
+        console.warn(`[PullFromProd] Could not load live titles for match safety: ${liveTitleErr.message}`);
+      }
+
+      // Title match only — live draft IDs collide with other envs. Exact current title first.
+      const result = await applyReceivedDraftSyncBatch(liveDrafts, {
+        matchByTitleOnly: true,
+        reservedCurrentTitles,
+      });
+      const coloringLive = liveDrafts.filter((d) => String(d.genre || "").toLowerCase().includes("coloring"));
+      if (coloringLive.length > 0) {
+        const { coloringPageCountFromContent, pullColoringPagesFromLive } = await import("./pullColoringPages");
+        for (const liveDraft of coloringLive) {
+          const liveTitle = String(liveDraft.title || "").trim();
+          if (!liveTitle || typeof liveDraft.id !== "number") continue;
+          const [localDraft] = await db
+            .select({ id: draftEbooks.id, content: draftEbooks.content })
+            .from(draftEbooks)
+            .where(sql`LOWER(TRIM(${draftEbooks.title})) = LOWER(TRIM(${liveTitle}))`)
+            .limit(1);
+          if (!localDraft) continue;
+          const pulledPages = await pullColoringPagesFromLive({
+            localDraftId: localDraft.id,
+            liveDraftId: liveDraft.id,
+            pageCount: coloringPageCountFromContent(localDraft.content || liveDraft.content),
+            liveBase: url,
+          });
+          console.log(
+            `[PullFromProd] Coloring pages for "${liveTitle.slice(0, 50)}": downloaded=${pulledPages.downloaded} skipped=${pulledPages.skipped} failed=${pulledPages.failed.length}`,
+          );
+        }
+      }
+
       const message = `Pulled ${liveDrafts.length} book(s) from live → ${result.updated} updated, ${result.inserted} inserted, ${result.errors} errors`;
       console.log(`[PullFromProd] ${message}`);
       res.json({

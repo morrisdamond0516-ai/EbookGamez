@@ -18,6 +18,8 @@ import {
   pictureBookStoreIssues,
   usesPictureBookStoreDesign,
 } from "@shared/childrensBookProfiles";
+import fs from "fs";
+import path from "path";
 
 export type CrossPlatformDraft = {
   id: number;
@@ -81,9 +83,10 @@ export async function assessDraftPackQuality(
   const warnings: string[] = [];
 
   const pictureBook = usesPictureBookStoreDesign(content, genre);
+  const coloringBook = genre.toLowerCase().includes("coloring");
   if (pictureBook) {
     blockers.push(...pictureBookStoreIssues(content, genre));
-  } else if (words < 1000) {
+  } else if (!coloringBook && words < 1000) {
     blockers.push(`Manuscript too thin (${words} words)`);
   }
 
@@ -96,6 +99,16 @@ export async function assessDraftPackQuality(
 
   for (const issue of getVisualPublishBlockers(content, genre)) {
     blockers.push(issue);
+  }
+
+  if (coloringBook) {
+    const pageDir = path.join(process.cwd(), "uploads", "coloring-pages", String(draft.id));
+    const localPages = fs.existsSync(pageDir)
+      ? fs.readdirSync(pageDir).filter((f) => /^page-\d{3}\.png$/i.test(f)).length
+      : 0;
+    if (localPages === 0) {
+      warnings.push("Coloring pages are stored separately from the manuscript; none cached locally yet");
+    }
   }
 
   const scan = await scanContentCompleteness([draft.id]);

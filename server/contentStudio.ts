@@ -47,6 +47,8 @@ import {
   getCharacterBibleForDraftId,
 } from "./characterBible";
 import { isCleanCoverBackgroundUrl } from "@shared/coverTitleBackground";
+import { canMatchPreviousSyncTitle } from "@shared/draftSyncTitleMatch";
+import { getPreviousTitlesFromDescription } from "@shared/titleRepairMetadata";
 import {
   normalizeCoverTitleDesignSource,
   normalizeCoverTitlePaintPath,
@@ -6705,6 +6707,11 @@ export function checkIllustrationQuality(
     return { issues, hasBlockingIssues };
   }
 
+  // Coloring books keep finished pages in uploads/coloring-pages, not [ILLUSTRATION:] markers.
+  if ((genre || "").toLowerCase().includes("coloring")) {
+    return { issues, hasBlockingIssues };
+  }
+
   const resolvedIllus =
     (content.match(/\[ILLUSTRATION:\s*\/(?:uploads|objstore)\/illustrations\//g) || []).length;
   if (isJournalGenre(genre) && resolvedIllus >= 20) {
@@ -7076,6 +7083,7 @@ export async function scanContentCompleteness(draftIds?: number[]): Promise<Arra
 
     const chapterSpec = getGenreChapterSpec(genre);
     const isPictureBook = isChildrensPictureBookContent(content, genre);
+    const isColoring = genre.toLowerCase().includes("coloring");
     const outline = draft.outline || "";
     const words = content.split(/\s+/).length;
 
@@ -7108,7 +7116,7 @@ export async function scanContentCompleteness(draftIds?: number[]): Promise<Arra
 
     const outlineChapterNums = [...outline.matchAll(/chapter\s+(\d+)/gi)].map(m => parseInt(m[1]));
     const plannedCount = outlineChapterNums.length > 0 ? Math.max(...outlineChapterNums) : 0;
-    if (plannedCount > 0 && chapterCount < plannedCount) {
+    if (!isColoring && plannedCount > 0 && chapterCount < plannedCount) {
       const existingNums = chapterMatches.map(m => parseInt(m[1]));
       const missing = [];
       for (let i = 1; i <= plannedCount; i++) {
@@ -14741,6 +14749,7 @@ export async function findCatalogBookForPublishedSync(
   devDraftId?: number,
   previousTitles?: string[],
   productionBookId?: number,
+  reservedCurrentTitles?: string[],
 ): Promise<{ id: number; title: string } | null> {
   // Explicit catalog id from push probe (rename-safe)
   if (productionBookId != null && Number.isInteger(productionBookId) && productionBookId > 0) {
@@ -14749,41 +14758,143 @@ export async function findCatalogBookForPublishedSync(
       .from(books)
       .where(eq(books.id, productionBookId))
       .limit(1);
-    if (byId) return byId;
+    if (byId) {
+      const exactOk = catalogLinkMatchesDraftTitle(byId.title, draftTitle);
+      const previousOk = (previousTitles || []).some((prev) =>
+        catalogLinkMatchesDraftTitle(byId.title, prev),
+      );
+      // Title check happens after previous-title safety is known; exact current title is enough.
+      if (exactOk) return byId;
+      if (previousOk) {
+        const localDraftRows = await db
+          .select({
+            id: draftEbooks.id,
+            title: draftEbooks.title,
+            description: draftEbooks.description,
+          })
+          .from(draftEbooks);
+        const localTitleRecords = localDraftRows.map((row) => ({
+          id: row.id,
+          title: row.title,
+          previousTitles: getPreviousTitlesFromDescription(row.description),
+        }));
+        const allowedPrev = (previousTitles || []).some(
+          (prev) =>
+            catalogLinkMatchesDraftTitle(byId.title, prev) &&
+            canMatchPreviousSyncTitle({
+              incomingTitle: draftTitle,
+              previousTitle: prev,
+              localRecords: localTitleRecords,
+              reservedCurrentTitles,
+            }),
+        );
+        if (allowedPrev) return byId;
+      }
+    }
   }
 
   const byProdDraft = await findCatalogBookBySourceDraftId(productionDraftId);
   if (byProdDraft) {
     // After a rename, live catalog still has the OLD title while payload has the NEW one.
     // If this production draft is already linked, trust the link (IDs are live-side).
+    if (catalogLinkMatchesDraftTitle(byProdDraft.title, draftTitle)) {
+      return { id: byProdDraft.id, title: byProdDraft.title };
+    }
     if (
-      catalogLinkMatchesDraftTitle(byProdDraft.title, draftTitle) ||
       (previousTitles || []).some((t) => catalogLinkMatchesDraftTitle(byProdDraft.title, t))
     ) {
-      return { id: byProdDraft.id, title: byProdDraft.title };
+      const localDraftRows = await db
+        .select({
+          id: draftEbooks.id,
+          title: draftEbooks.title,
+          description: draftEbooks.description,
+        })
+        .from(draftEbooks);
+      const localTitleRecords = localDraftRows.map((row) => ({
+        id: row.id,
+        title: row.title,
+        previousTitles: getPreviousTitlesFromDescription(row.description),
+      }));
+      const allowedPrev = (previousTitles || []).some(
+        (prev) =>
+          catalogLinkMatchesDraftTitle(byProdDraft.title, prev) &&
+          canMatchPreviousSyncTitle({
+            incomingTitle: draftTitle,
+            previousTitle: prev,
+            localRecords: localTitleRecords,
+            reservedCurrentTitles,
+          }),
+      );
+      if (allowedPrev) return { id: byProdDraft.id, title: byProdDraft.title };
     }
     // Linked draft id with unrelated title = ID collision across DBs — do not reuse.
   }
 
   if (devDraftId != null && devDraftId !== productionDraftId) {
     const byDevDraft = await findCatalogBookBySourceDraftId(devDraftId);
-    if (
-      byDevDraft &&
-      (catalogLinkMatchesDraftTitle(byDevDraft.title, draftTitle) ||
-        (previousTitles || []).some((t) => catalogLinkMatchesDraftTitle(byDevDraft.title, t)))
-    ) {
+    if (byDevDraft && catalogLinkMatchesDraftTitle(byDevDraft.title, draftTitle)) {
       return { id: byDevDraft.id, title: byDevDraft.title };
     }
-  }
-
-  // Match storefront row still carrying a pre-rename title
-  for (const prev of previousTitles || []) {
-    const byPrev = await findExactCatalogBookForDraftTitle(prev);
-    if (byPrev) return { id: byPrev.id, title: byPrev.title };
+    if (
+      byDevDraft &&
+      (previousTitles || []).some((t) => catalogLinkMatchesDraftTitle(byDevDraft.title, t))
+    ) {
+      const localDraftRows = await db
+        .select({
+          id: draftEbooks.id,
+          title: draftEbooks.title,
+          description: draftEbooks.description,
+        })
+        .from(draftEbooks);
+      const localTitleRecords = localDraftRows.map((row) => ({
+        id: row.id,
+        title: row.title,
+        previousTitles: getPreviousTitlesFromDescription(row.description),
+      }));
+      const allowedPrev = (previousTitles || []).some(
+        (prev) =>
+          catalogLinkMatchesDraftTitle(byDevDraft.title, prev) &&
+          canMatchPreviousSyncTitle({
+            incomingTitle: draftTitle,
+            previousTitle: prev,
+            localRecords: localTitleRecords,
+            reservedCurrentTitles,
+          }),
+      );
+      if (allowedPrev) return { id: byDevDraft.id, title: byDevDraft.title };
+    }
   }
 
   const exact = await findExactCatalogBookForDraftTitle(draftTitle);
   if (exact) return { id: exact.id, title: exact.title };
+
+  // Pre-rename storefront title, only when that old title is not a different book.
+  const localDraftRows = await db
+    .select({
+      id: draftEbooks.id,
+      title: draftEbooks.title,
+      description: draftEbooks.description,
+    })
+    .from(draftEbooks);
+  const localTitleRecords = localDraftRows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    previousTitles: getPreviousTitlesFromDescription(row.description),
+  }));
+  for (const prev of previousTitles || []) {
+    if (
+      !canMatchPreviousSyncTitle({
+        incomingTitle: draftTitle,
+        previousTitle: prev,
+        localRecords: localTitleRecords,
+        reservedCurrentTitles,
+      })
+    ) {
+      continue;
+    }
+    const byPrev = await findExactCatalogBookForDraftTitle(prev);
+    if (byPrev) return { id: byPrev.id, title: byPrev.title };
+  }
 
   const norm = draftTitle.trim().toLowerCase();
   if (norm.length < 10) return null;
@@ -14818,6 +14929,7 @@ export async function upsertCatalogBookFromPublishedSync(params: {
   description: string;
   previousTitles?: string[];
   productionBookId?: number;
+  reservedCurrentTitles?: string[];
 }): Promise<{ bookId: number; matchedBy: string }> {
   const category = mapGenreToCategory(params.genre);
   const bookCoverUrl = params.coverUrl || "";
@@ -14831,6 +14943,7 @@ export async function upsertCatalogBookFromPublishedSync(params: {
     params.devDraftId,
     params.previousTitles,
     params.productionBookId,
+    params.reservedCurrentTitles,
   );
 
   const bookPatch = {
@@ -15061,6 +15174,9 @@ export async function pushPublishedDraftToStorefront(
 /** Shared publish gate for visual genres — activity books, children's fiction, etc. */
 export function getVisualPublishBlockers(content: string, genre: string | null | undefined): string[] {
   const g = genre || "";
+  if (g.toLowerCase().includes("coloring")) {
+    return [];
+  }
   if (isActivityOrWorkbookGenre(g)) {
     return getActivityBookPublishBlockers(content, g);
   }
